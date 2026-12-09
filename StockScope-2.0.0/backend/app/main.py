@@ -284,10 +284,11 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
              fundamental: float | None = Query(None, ge=0, le=100), sentiment: float | None = Query(None, ge=0, le=100),
              risk: float | None = Query(None, ge=0, le=100), strong_buy: float | None = Query(None, ge=1, le=100),
              buy: float | None = Query(None, ge=1, le=100), hold: float | None = Query(None, ge=1, le=100),
+             fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
              device: str = Depends(auth)):
     try:
         return svc.analyze_stock(symbol, market_param(market), weights_q(technical, fundamental, sentiment, risk),
-                                 thresholds=thresholds_q(strong_buy, buy, hold))
+                                 thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except DataUnavailable as exc:
