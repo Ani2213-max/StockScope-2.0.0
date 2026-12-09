@@ -34,7 +34,7 @@ fun SettingsScreen(vm: AppViewModel) {
         ScCard {
             OutlinedTextField(url, { url = it.trim() }, label = { Text("Backend URL (https)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(key, { key = it.trim() }, label = { Text("API key") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            Text("The key is stored encrypted on this phone and is never part of the app download. Use the STOCKSCOPE_API_KEY you set on your server.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            Text("This connection is only for market data, watchlists, and portfolio sync. Offline Stock Assistant chat does not use this server, an AI API key, or a subscription. Leave the API key blank if your data server does not require one.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
             Button(onClick = { vm.saveConnection(url, key) }, modifier = Modifier.fillMaxWidth()) { Text("Save and test connection") }
             when (val st = info) {
                 Load.Loading -> LoadingBox("Testing...")
