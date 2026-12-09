@@ -19,7 +19,7 @@ internal object LocalStockAssistant {
         val score = display(data.get("score"))
         val verdict = display(data.get("verdict"))
         val risk = display(data.get("risk_level"))
-        val price = display(data.get("price") ?: data.getAsJsonObject("quote")?.get("price"))
+        val quote = data.getAsJsonObject("quote")\n        val price = display(data.get("price") ?: quote?.get("price"))\n        val delayLabel = display(quote?.get("delay_label"))\n        val quoteTime = display(quote?.get("as_of_utc"))
         val summary = display(data.get("summary"))
         val bull = display(data.get("bull_case"))
         val bear = display(data.get("bear_case"))
