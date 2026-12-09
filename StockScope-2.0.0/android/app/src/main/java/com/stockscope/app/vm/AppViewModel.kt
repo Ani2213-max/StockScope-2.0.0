@@ -57,6 +57,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val notifications = MutableStateFlow<Load>(Load.Idle)
     val scans = MutableStateFlow<Load>(Load.Idle)
     val detail = MutableStateFlow<Load>(Load.Idle)
+    val liveQuote = MutableStateFlow<Load>(Load.Idle)
     val backtest = MutableStateFlow<Load>(Load.Idle)
     val sizing = MutableStateFlow<Load>(Load.Idle)
     val explain = MutableStateFlow<Load>(Load.Idle)
@@ -146,7 +147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateFilters(f: ScreenerFilters, reload: Boolean = true) { filters.value = f; if (reload) loadScreener() }
 
-    fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
+    fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {\n        api.get("api/quote/${symbol.trim().uppercase()}", mapOf("market" to mkt), useCache = false)\n    }\n\n    fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
         val key = "$mkt:$symbol"
         if (!force && key == detailKey && detail.value is Load.Ok) return
         detailKey = key
@@ -184,7 +185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // No backend, API key, subscription, or network call is used for chat.
                 val question = history.lastOrNull { it.role == "user" }?.content.orEmpty()
-                val reply = LocalStockAssistant.answer(question, symbol, mkt, analysis)
+                val context = analysis?.deepCopy() ?: JsonObject()\n                (liveQuote.value as? Load.Ok)?.obj?.let { quote ->\n                    context.add("quote", quote.deepCopy())\n                    quote.num("price")?.let { context.addProperty("price", it) }\n                }\n                val reply = LocalStockAssistant.answer(question, symbol, mkt, context)
                 if (stockChat.value.key == expectedKey) {
                     stockChat.value = stockChat.value.copy(
                         messages = stockChat.value.messages + StockChatLine("assistant", reply),
@@ -262,7 +263,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveConnection(url: String, key: String) {
         settings.baseUrl = url
         settings.apiKey = key
-        listOf(home, discover, lowRisk, screener, watchlist, portfolio, alerts, notifications, scans, detail).forEach { it.value = Load.Idle }
+        listOf(home, discover, lowRisk, screener, watchlist, portfolio, alerts, notifications, scans, detail, liveQuote).forEach { it.value = Load.Idle }
         testConnection()
     }
 
