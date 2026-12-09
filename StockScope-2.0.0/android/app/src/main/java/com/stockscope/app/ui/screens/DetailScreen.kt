@@ -21,7 +21,11 @@ import com.stockscope.app.vm.Load
 @Composable
 fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () -> Unit, onOpenChat: () -> Unit) {
     val state by vm.detail.collectAsState()
-    LaunchedEffect(symbol, market) { vm.loadDetail(symbol, market); vm.loadExplain() }
+    val quoteState by vm.liveQuote.collectAsState()
+    LaunchedEffect(symbol, market) {
+        vm.loadDetail(symbol, market); vm.loadQuote(symbol, market); vm.loadExplain()
+        while (true) { kotlinx.coroutines.delay(60_000); vm.loadQuote(symbol, market) }
+    }
     var showAdd by remember { mutableStateOf(false) }
     if (showAdd) AddPositionDialog(market, initialSymbol = symbol, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
     Page(displaySymbol(symbol), vm, onRefresh = { vm.loadDetail(symbol, market, force = true); vm.loadQuote(symbol, market) }, actions = {
@@ -66,8 +70,8 @@ private fun AiEntryCard(symbol: String, onOpenChat: () -> Unit) {
 }
 
 @Composable
-private fun Header(a: JsonObject) {
-    val q = a.obj("quote")
+private fun Header(a: JsonObject, freshQuote: JsonObject? = null) {
+    val q = freshQuote ?: a.obj("quote")
     val cur = a.str("currency")
     ScCard {
         Text(a.str("name") ?: a.str("symbol") ?: "", style = MaterialTheme.typography.titleLarge)
@@ -77,6 +81,8 @@ private fun Header(a: JsonObject) {
             ChangeText(q.num("change"), q.num("change_pct"))
         }
         QuoteChips(q)
+        q?.str("delay_label")?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = SC.Amber) }
+        q?.str("as_of_utc")?.let { Text("Quote timestamp: $it", style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
         q?.let { Text("Day range ${fmtNum(it.num("day_low"))} - ${fmtNum(it.num("day_high"))} | Volume ${fmtCompact(it.num("volume"))}", style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
     }
 }
