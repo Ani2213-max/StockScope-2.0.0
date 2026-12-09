@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "StockScope-2.0.0/android/**"
+      - "StockScope-2.0.0/backend/**"
+      - "StockScope-2.0.0/render.yaml"
       - ".github/workflows/android-apk.yml"
 
 permissions:
