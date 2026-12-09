@@ -1,0 +1,27 @@
+# ---- Security (required in production) ----
+# Shared key the Android app sends as X-API-Key. Generate: python -c "import secrets;print(secrets.token_urlsafe(32))"
+STOCKSCOPE_API_KEY=
+RATE_LIMIT_PER_MIN=120
+
+# ---- Optional data providers (everything works without them) ----
+FINNHUB_API_KEY=
+FMP_API_KEY=
+FRED_API_KEY=
+NEWSAPI_API_KEY=
+ANTHROPIC_API_KEY=          # optional Claude summaries and StockScope AI chat; keep server-side only
+CLAUDE_MODEL=claude-haiku-5-5
+
+# ---- App settings ----
+STOCKSCOPE_DB=./data/stockscope.db
+CACHE_TTL_SECONDS=900
+REQUEST_TIMEOUT_SECONDS=12
+DEFAULT_MARKET=US
+SCORE_WEIGHTS=technical=30,fundamental=35,sentiment=15,risk=20
+VERDICT_THRESHOLDS=strong_buy=85,buy=70,hold=45
+
+# ---- Daily scans: S&P 500, NASDAQ 100 and Nifty 50 starter baskets plus every device's watchlist ----
+ENABLE_DAILY_SCAN=true
+DAILY_SCAN_UTC=12:00
+
+# ---- Optional Firebase push: paste the service-account JSON on one line ----
+FCM_SERVICE_ACCOUNT_JSON=

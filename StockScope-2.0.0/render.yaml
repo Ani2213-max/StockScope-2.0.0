@@ -1,0 +1,33 @@
+# Render Blueprint: New > Blueprint > pick this repo. A persistent disk requires a paid instance type (starter).
+services:
+  - type: web
+    name: stockscope-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: stockscope-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: STOCKSCOPE_API_KEY
+        generateValue: true        # copy this value into the app: Settings > API key
+      - key: RATE_LIMIT_PER_MIN
+        value: "120"
+      - key: ENABLE_DAILY_SCAN
+        value: "true"
+      - key: FINNHUB_API_KEY
+        sync: false
+      - key: FMP_API_KEY
+        sync: false
+      - key: FRED_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CLAUDE_MODEL
+        value: claude-haiku-5-5
+      - key: FCM_SERVICE_ACCOUNT_JSON
+        sync: false

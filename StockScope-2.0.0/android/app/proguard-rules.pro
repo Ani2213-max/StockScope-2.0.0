@@ -1,0 +1,4 @@
+-keep class com.google.gson.** { *; }
+-dontwarn okhttp3.**
+-dontwarn org.conscrypt.**
+-dontwarn com.google.errorprone.annotations.**

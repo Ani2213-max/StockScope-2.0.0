@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+
+REQUIRED_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
+
+
+def _series(frame: pd.DataFrame, col: str) -> pd.Series:
+    if col not in frame.columns:
+        return pd.Series(np.nan, index=frame.index, dtype=float)
+    return pd.to_numeric(frame[col], errors="coerce").astype(float)
+
+
+def calculate_indicators(history: pd.DataFrame) -> pd.DataFrame:
+    """Calculate common daily indicators with no forward-looking values."""
+    if history is None or history.empty or "Close" not in history:
+        raise ValueError("Price history must contain at least one Close value")
+    df = history.copy().sort_index()
+    for col in REQUIRED_COLUMNS:
+        if col not in df.columns:
+            df[col] = np.nan
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    close, high, low, volume = _series(df, "Close"), _series(df, "High"), _series(df, "Low"), _series(df, "Volume")
+
+    # Trend averages
+    for period in (20, 50, 200):
+        df[f"SMA_{period}"] = close.rolling(period, min_periods=period).mean()
+        df[f"EMA_{period}"] = close.ewm(span=period, adjust=False, min_periods=period).mean()
+
+    # RSI (Wilder smoothing)
+    delta = close.diff()
+    gain = delta.clip(lower=0)
+    loss = -delta.clip(upper=0)
+    avg_gain = gain.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    avg_loss = loss.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    rs = avg_gain / avg_loss.replace(0, np.nan)
+    rsi = 100 - (100 / (1 + rs))
+    rsi = rsi.mask((avg_loss == 0) & (avg_gain > 0), 100)
+    rsi = rsi.mask((avg_gain == 0) & (avg_loss > 0), 0)
+    rsi = rsi.mask((avg_gain == 0) & (avg_loss == 0), 50)
+    df["RSI_14"] = rsi
+
+    # MACD 12/26/9
+    ema12 = close.ewm(span=12, adjust=False, min_periods=12).mean()
+    ema26 = close.ewm(span=26, adjust=False, min_periods=26).mean()
+    df["MACD"] = ema12 - ema26
+    df["MACD_SIGNAL"] = df["MACD"].ewm(span=9, adjust=False, min_periods=9).mean()
+    df["MACD_HIST"] = df["MACD"] - df["MACD_SIGNAL"]
+
+    # Bollinger Bands
+    mid = close.rolling(20, min_periods=20).mean()
+    std = close.rolling(20, min_periods=20).std(ddof=0)
+    df["BB_MIDDLE"] = mid
+    df["BB_UPPER"] = mid + 2 * std
+    df["BB_LOWER"] = mid - 2 * std
+    df["BB_WIDTH_PCT"] = (df["BB_UPPER"] - df["BB_LOWER"]) / mid.replace(0, np.nan) * 100
+
+    # True range, ATR, directional movement / ADX
+    prev_close = close.shift(1)
+    tr = pd.concat([(high - low), (high - prev_close).abs(), (low - prev_close).abs()], axis=1).max(axis=1)
+    df["TR"] = tr
+    atr = tr.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+    df["ATR_14"] = atr
+    plus_dm = high.diff()
+    minus_dm = -low.diff()
+    plus_dm = plus_dm.where((plus_dm > minus_dm) & (plus_dm > 0), 0.0)
+    minus_dm = minus_dm.where((minus_dm > plus_dm) & (minus_dm > 0), 0.0)
+    plus_di = 100 * plus_dm.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean() / atr.replace(0, np.nan)
+    minus_di = 100 * minus_dm.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean() / atr.replace(0, np.nan)
+    dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    df["PLUS_DI"] = plus_di
+    df["MINUS_DI"] = minus_di
+    df["ADX_14"] = dx.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
+
+    # Volume trend and simple support/resistance bands; these are lookback extrema, not guarantees.
+    df["VOLUME_SMA_20"] = volume.rolling(20, min_periods=20).mean()
+    df["VOLUME_RATIO"] = volume / df["VOLUME_SMA_20"].replace(0, np.nan)
+    df["SUPPORT_20"] = low.rolling(20, min_periods=5).min()
+    df["RESISTANCE_20"] = high.rolling(20, min_periods=5).max()
+    df["SUPPORT_60"] = low.rolling(60, min_periods=10).min()
+    df["RESISTANCE_60"] = high.rolling(60, min_periods=10).max()
+    df["ATR_PCT"] = atr / close.replace(0, np.nan) * 100
+    df["GOLDEN_CROSS"] = (df["SMA_50"] > df["SMA_200"]) & (df["SMA_50"].shift(1) <= df["SMA_200"].shift(1))
+    df["DEATH_CROSS"] = (df["SMA_50"] < df["SMA_200"]) & (df["SMA_50"].shift(1) >= df["SMA_200"].shift(1))
+    return df.replace([np.inf, -np.inf], np.nan)
+
+
+def latest_indicators(frame: pd.DataFrame) -> dict:
+    row = frame.iloc[-1]
+    fields = [
+        "Close", "Open", "High", "Low", "Volume", "RSI_14", "MACD", "MACD_SIGNAL", "MACD_HIST",
+        "BB_UPPER", "BB_MIDDLE", "BB_LOWER", "BB_WIDTH_PCT", "SMA_20", "SMA_50", "SMA_200",
+        "EMA_20", "EMA_50", "EMA_200", "ADX_14", "ATR_14", "ATR_PCT", "VOLUME_SMA_20", "VOLUME_RATIO",
+        "SUPPORT_20", "RESISTANCE_20", "SUPPORT_60", "RESISTANCE_60", "PLUS_DI", "MINUS_DI",
+    ]
+    output = {}
+    for key in fields:
+        value = row.get(key)
+        output[key.lower()] = float(value) if pd.notna(value) else None
+    recent = frame.tail(20)
+    output["golden_cross"] = bool(recent["GOLDEN_CROSS"].fillna(False).any())   # within last 20 sessions
+    output["death_cross"] = bool(recent["DEATH_CROSS"].fillna(False).any())
+    s50, s200 = output.get("sma_50"), output.get("sma_200")
+    output["trend_state"] = ("golden (50d above 200d)" if s50 > s200 else "death (50d below 200d)") if s50 is not None and s200 is not None else "unavailable (needs 200 bars)"
+    hist = frame["MACD_HIST"].dropna().tail(4)
+    output["macd_cross_up"] = bool(len(hist) >= 2 and hist.iloc[-1] > 0 >= hist.iloc[-2]) or bool(len(hist) >= 3 and hist.iloc[-1] > 0 >= hist.iloc[-3])
+    output["macd_cross_down"] = bool(len(hist) >= 2 and hist.iloc[-1] < 0 <= hist.iloc[-2]) or bool(len(hist) >= 3 and hist.iloc[-1] < 0 <= hist.iloc[-3])
+    vol = frame["Volume"]
+    v20, v60 = vol.tail(20).mean(), vol.tail(60).mean()
+    output["volume_trend_20_60"] = float(v20 / v60) if len(vol.dropna()) >= 60 and v60 else None
+    output["bars"] = int(frame["Close"].notna().sum())
+    return output
