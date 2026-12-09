@@ -154,7 +154,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         detail.value = Load.Idle
         backtest.value = Load.Idle
         sizing.value = Load.Idle
-        load(detail) { api.get("api/analysis/${symbol.trim().uppercase()}", mapOf("market" to mkt) + scoreParams()) }
+        load(detail) { api.get("api/analysis/${symbol.trim().uppercase()}", mapOf("market" to mkt, "fresh" to if (force) "true" else null) + scoreParams()) }
     }
 
     fun prepareStockChat(symbol: String, mkt: String) {
