@@ -38,18 +38,18 @@ internal object LocalStockAssistant {
         }
 
         val response = when {
-            listOf("risk", "downside", "danger", "loss", "volatile").any(q::contains) ->
+            listOf("risk", "downside", "danger", "loss", "volatile").any { q.contains(it) } ->
                 section("Main risks", risks) + section("Bear case", bear) + section("Data limitations", missing)
-            listOf("buy", "add", "wait", "sell", "hold", "should i", "worth").any(q::contains) ->
+            listOf("buy", "add", "wait", "sell", "hold", "should i", "worth").any { q.contains(it) } ->
                 "Evidence to consider:\n" + section("Bull case", bull) + section("Bear case", bear) +
                     section("Key risks", risks) +
                     "\nA Buy/Hold/Avoid label is a screening signal, not a prediction. Compare the current price with your time horizon, diversification, and ability to tolerate losses. This score alone cannot determine a suitable trade."
-            listOf("score", "verdict", "rating", "why").any(q::contains) ->
+            listOf("score", "verdict", "rating", "why").any { q.contains(it) } ->
                 section("Summary", summary) + section("Fundamental evidence", fundamentals) +
                     section("Technical indicators", technicals) + section("Unavailable data", missing)
-            listOf("fundamental", "revenue", "profit", "earnings", "valuation", "debt").any(q::contains) ->
+            listOf("fundamental", "revenue", "profit", "earnings", "valuation", "debt").any { q.contains(it) } ->
                 section("Fundamental evidence", fundamentals) + section("Summary", summary) + section("Missing components", missing)
-            listOf("technical", "chart", "indicator", "momentum", "rsi", "moving average").any(q::contains) ->
+            listOf("technical", "chart", "indicator", "momentum", "rsi", "moving average").any { q.contains(it) } ->
                 section("Technical evidence", technicals) + section("Summary", summary)
             else ->
                 section("Current assessment", summary) + section("Bull case", bull) +
