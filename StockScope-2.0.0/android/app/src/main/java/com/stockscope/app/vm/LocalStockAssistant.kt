@@ -63,7 +63,7 @@ internal object LocalStockAssistant {
         return intro + "\n\n" + response.trim() +
             "\n\nQuote status: " + delayLabel + "." +
             (if (quoteTime != "Not available") " Quote timestamp: " + quoteTime + "." else "") +
-            "\n\nOffline mode: this answer is generated on your phone from the latest quote and StockScope analysis loaded in the app. It is not ChatGPT or a cloud AI model. Verify important figures before acting.
+            "\n\nOffline mode: this answer is generated on your phone from the latest quote and StockScope analysis loaded in the app. It is not ChatGPT or a cloud AI model. Verify important figures before acting."
     }
 
     private fun section(label: String, value: String): String =
