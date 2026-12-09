@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from . import service as svc
 from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS
 from .backtest import run_backtest
-from .config import (ANTHROPIC_API_KEY, API_KEY, CLAUDE_MODEL, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
+from .config import (GEMINI_API_KEY, GEMINI_MODEL, API_KEY, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
                      FMP_API_KEY, FRED_API_KEY, NEWSAPI_API_KEY, RATE_LIMIT_PER_MIN)
 from .db import init_db, purge_expired_cache
 from .providers import DataUnavailable
@@ -208,8 +208,8 @@ def config_status(device: str = Depends(auth)):
             "finnhub": "configured" if FINNHUB_API_KEY else "not configured (optional)",
             "fmp": "configured" if FMP_API_KEY else "not configured (optional)",
             "newsapi": "configured" if NEWSAPI_API_KEY else "not configured (optional)",
-            "claude": "configured" if ANTHROPIC_API_KEY else "not configured (optional)"},
-        "ai_chat": "enabled" if ANTHROPIC_API_KEY else "not configured",
+            "gemini": "configured" if GEMINI_API_KEY else "not configured (optional)"},
+        "ai_chat": "enabled" if GEMINI_API_KEY else "not configured",
         "daily_scan_enabled": ENABLE_DAILY_SCAN, "daily_scan_utc": DAILY_SCAN_UTC,
         "disclaimer": DISCLAIMER}
 
@@ -353,8 +353,8 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
     """Context-aware AI chat, available only from a selected stock's detail experience."""
     if not ai_chat_limiter.allow(device):
         raise HTTPException(429, "AI chat limit reached. Please wait a minute before sending another message.")
-    if not ANTHROPIC_API_KEY:
-        raise HTTPException(503, "AI chat is not enabled on this StockScope server. The server owner must configure ANTHROPIC_API_KEY.")
+    if not GEMINI_API_KEY:
+        raise HTTPException(503, "AI chat is not enabled. The server owner must configure GEMINI_API_KEY in Google AI Studio.")
     try:
         market = market_param(item.market)
         normalized = svc.normalize_symbol(item.symbol, market)
@@ -377,7 +377,6 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
         "selected_stock_analysis": context,
         "saved_portfolio_position": position,
     }, ensure_ascii=False, separators=(",", ":"), default=str)
-    # Keep provider requests bounded even if a client submits an unexpectedly large analysis object.
     if len(context_json) > 14000:
         context_json = context_json[:14000] + " [context truncated]"
 
@@ -391,44 +390,53 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
         "and timeframe only when those details are needed. Explain both upside and downside, distinguish facts from "
         "interpretation, and avoid guarantees or certainty. Never claim that you placed an order. Do not give a blanket "
         "buy/sell command; frame choices with conditions, risks, and what evidence would change the view. This is "
-        "educational research, not personalized financial advice. Keep answers concise unless the user asks for depth.\n\n"
-        f"Selected security: {item.symbol.upper()} ({market}); provider ticker: {normalized}.\n"
+        "educational research, not personalized financial advice. Keep answers concise unless the user asks for depth.\\n\\n"
+        f"Selected security: {item.symbol.upper()} ({market}); provider ticker: {normalized}.\\n"
         f"StockScope context (JSON): {context_json}"
     )
+    contents = [
+        {"role": "model" if message.role == "assistant" else "user",
+         "parts": [{"text": message.content.strip()}]}
+        for message in item.messages[-12:]
+    ]
     payload = {
-        "model": CLAUDE_MODEL,
-        "max_tokens": 900,
-        "system": system_prompt,
-        "messages": [{"role": m.role, "content": m.content.strip()} for m in item.messages[-12:]],
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": contents,
+        "generationConfig": {"maxOutputTokens": 900, "temperature": 0.3},
     }
     try:
         with httpx.Client(timeout=50) as client:
             response = client.post(
-                "https://api.anthropic.com/v1/messages",
-                headers={
-                    "x-api-key": ANTHROPIC_API_KEY,
-                    "anthropic-version": "2023-06-01",
-                    "content-type": "application/json",
-                },
+                f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+                headers={"x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json"},
                 json=payload,
             )
             response.raise_for_status()
             data = response.json()
-        blocks = data.get("content", []) if isinstance(data, dict) else []
-        reply = "\n".join(str(b.get("text", "")) for b in blocks if isinstance(b, dict) and b.get("type") == "text").strip()
+        candidates = data.get("candidates", []) if isinstance(data, dict) else []
+        parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+        reply = "\\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
         if not reply:
-            raise ValueError("The AI provider returned an empty answer")
-        return {"reply": reply, "provider": "Anthropic", "model": CLAUDE_MODEL,
+            feedback = data.get("promptFeedback", {}) if isinstance(data, dict) else {}
+            reason = feedback.get("blockReason")
+            detail = f"Gemini blocked the prompt ({reason})." if reason else "Gemini returned an empty answer."
+            raise ValueError(detail)
+        return {"reply": reply, "provider": "Google Gemini", "model": GEMINI_MODEL,
                 "position_context": position}
     except httpx.HTTPStatusError as exc:
-        log.warning("AI chat provider returned HTTP %s", exc.response.status_code)
-        raise HTTPException(502, "The AI provider could not complete the reply. Check the server AI configuration and try again.") from exc
+        status = exc.response.status_code
+        log.warning("Gemini chat provider returned HTTP %s", status)
+        if status == 429:
+            raise HTTPException(429, "Gemini free-tier limit reached. Please wait and try again later.") from exc
+        if status in (401, 403):
+            raise HTTPException(502, "Gemini rejected the API key or this project is not eligible for the selected free model. Check Google AI Studio.") from exc
+        raise HTTPException(502, "Gemini could not complete the reply. Please retry.") from exc
     except (httpx.RequestError, ValueError) as exc:
-        log.warning("AI chat request failed: %s", exc)
+        log.warning("Gemini chat request failed: %s", exc)
         raise HTTPException(502, "StockScope AI is temporarily unavailable. Please retry in a moment.") from exc
-    except Exception as exc:
+    except Exception:
         log.exception("Unexpected StockScope AI chat failure")
-        raise HTTPException(502, "StockScope AI could not complete the reply. Please retry.") from exc
+        raise HTTPException(502, "StockScope AI could not complete the reply. Please retry.")
 
 
 @app.get("/api/screener")
