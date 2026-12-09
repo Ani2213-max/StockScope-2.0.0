@@ -24,11 +24,11 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
     LaunchedEffect(symbol, market) { vm.loadDetail(symbol, market); vm.loadExplain() }
     var showAdd by remember { mutableStateOf(false) }
     if (showAdd) AddPositionDialog(market, initialSymbol = symbol, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
-    Page(displaySymbol(symbol), vm, onRefresh = { vm.loadDetail(symbol, market, force = true) }, actions = {
+    Page(displaySymbol(symbol), vm, onRefresh = { vm.loadDetail(symbol, market, force = true); vm.loadQuote(symbol, market) }, actions = {
         TextButton(onClick = onBack) { Text("Back") }
     }) {
         LoadView(state, { vm.loadDetail(symbol, market, force = true) }) { a ->
-            Header(a)
+            Header(a, (quoteState as? Load.Ok)?.obj)
             AiEntryCard(symbol, onOpenChat)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.addToWatchlist(symbol, market) }, Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Watch", maxLines = 1) }
