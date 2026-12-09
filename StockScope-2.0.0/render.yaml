@@ -15,15 +15,7 @@ services:
         value: "120"
       - key: ENABLE_DAILY_SCAN
         value: "false"
-      - key: FINNHUB_API_KEY
-        sync: false
-      - key: FMP_API_KEY
-        sync: false
-      - key: FRED_API_KEY
-        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
-      - key: FCM_SERVICE_ACCOUNT_JSON
-        sync: false
