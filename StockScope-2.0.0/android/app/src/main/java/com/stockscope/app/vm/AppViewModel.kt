@@ -147,7 +147,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateFilters(f: ScreenerFilters, reload: Boolean = true) { filters.value = f; if (reload) loadScreener() }
 
-    fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {\n        api.get("api/quote/${symbol.trim().uppercase()}", mapOf("market" to mkt), useCache = false)\n    }\n\n    fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
+    fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
+        api.get("api/quote/${symbol.trim().uppercase()}", mapOf("market" to mkt), useCache = false)
+    }
+
+    fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
         val key = "$mkt:$symbol"
         if (!force && key == detailKey && detail.value is Load.Ok) return
         detailKey = key
@@ -185,7 +189,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // No backend, API key, subscription, or network call is used for chat.
                 val question = history.lastOrNull { it.role == "user" }?.content.orEmpty()
-                val context = analysis?.deepCopy() ?: JsonObject()\n                (liveQuote.value as? Load.Ok)?.obj?.let { quote ->\n                    context.add("quote", quote.deepCopy())\n                    quote.num("price")?.let { context.addProperty("price", it) }\n                }\n                val reply = LocalStockAssistant.answer(question, symbol, mkt, context)
+                val context = analysis?.deepCopy() ?: JsonObject()
+                (liveQuote.value as? Load.Ok)?.obj?.let { quote ->
+                    context.add("quote", quote.deepCopy())
+                    quote.num("price")?.let { context.addProperty("price", it) }
+                }
+                val reply = LocalStockAssistant.answer(question, symbol, mkt, context)
                 if (stockChat.value.key == expectedKey) {
                     stockChat.value = stockChat.value.copy(
                         messages = stockChat.value.messages + StockChatLine("assistant", reply),
