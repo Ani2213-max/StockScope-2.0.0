@@ -95,6 +95,62 @@ class ApiClient(
         }
     }
 
+    /** Direct Yahoo quote fetch so quote refresh does not require a StockScope backend. */
+    suspend fun yahooQuote(symbol: String): ApiResult = withContext(Dispatchers.IO) {
+        val ticker = symbol.trim().uppercase()
+        val url = "https://query1.finance.yahoo.com/v8/finance/chart/$ticker".toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("range", "5d")?.addQueryParameter("interval", "1d")
+            ?.addQueryParameter("includePrePost", "false")?.build()
+            ?: throw ApiException("Invalid stock symbol.")
+        val req = Request.Builder().url(url).header("Accept", "application/json")
+            .header("User-Agent", "Mozilla/5.0").get().build()
+        try {
+            http.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) throw ApiException("Yahoo Finance quote unavailable (${resp.code}).")
+                val root = parseJson(body).asObjOrNull() ?: throw ApiException("Yahoo Finance returned an unreadable quote.")
+                val chart = root.obj("chart")
+                val result = chart?.el("result")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()
+                    ?: throw ApiException(chart?.obj("error")?.str("description") ?: "No quote found for $ticker.")
+                val meta = result.obj("meta") ?: throw ApiException("Yahoo Finance quote metadata unavailable.")
+                val price = meta.num("regularMarketPrice")
+                    ?: result.obj("indicators")?.el("quote")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()?.el("close")?.asJsonArray?.lastOrNull()?.asDouble
+                    ?: throw ApiException("No current price returned for $ticker.")
+                val previous = meta.num("chartPreviousClose") ?: meta.num("previousClose")
+                val asOf = meta.num("regularMarketTime")
+                val now = System.currentTimeMillis() / 1000.0
+                val age = asOf?.let { ((now - it) / 60.0).coerceAtLeast(0.0) }
+                val session = meta.str("marketState") ?: "Unknown"
+                val closed = session.equals("CLOSED", true)
+                val status = if (closed) "last_close" else if (age != null && age > 60) "stale" else "delayed"
+                val label = when (status) {
+                    "last_close" -> "Market closed: last available price (not live)"
+                    "stale" -> "Stale quote: timestamp is over 60 minutes old"
+                    else -> "Yahoo Finance quote; may be delayed (not exchange real-time)"
+                }
+                val change = previous?.let { price - it }
+                val quote = JsonObject().apply {
+                    addProperty("symbol", ticker); addProperty("price", price)
+                    previous?.let { addProperty("previous_close", it) }
+                    change?.let { addProperty("change", it); if (previous != null && previous != 0.0) addProperty("change_pct", it / previous * 100.0) }
+                    meta.str("currency")?.let { addProperty("currency", it) }
+                    asOf?.let { addProperty("as_of_utc", java.time.Instant.ofEpochSecond(it.toLong()).toString()) }
+                    addProperty("retrieved_at_utc", java.time.Instant.now().toString())
+                    age?.let { addProperty("age_minutes", it) }
+                    addProperty("market_session", session); addProperty("data_status", status); addProperty("delay_label", label)
+                    addProperty("provider", "Yahoo Finance chart API (direct from device)")
+                    meta.num("regularMarketDayHigh")?.let { addProperty("day_high", it) }
+                    meta.num("regularMarketDayLow")?.let { addProperty("day_low", it) }
+                    meta.num("regularMarketVolume")?.let { addProperty("volume", it) }
+                    meta.str("fullExchangeName")?.let { addProperty("exchange", it) }
+                    meta.str("longName")?.let { addProperty("name", it) }
+                }
+                ApiResult(quote)
+            }
+        } catch (e: IOException) {
+            throw ApiException("Cannot reach Yahoo Finance (${e.message ?: "network error"}).")
+        }
+    }
     suspend fun get(path: String, query: Map<String, String?> = emptyMap(), useCache: Boolean = true): ApiResult =
         withContext(Dispatchers.IO) {
             val url = buildUrl(path, query)
