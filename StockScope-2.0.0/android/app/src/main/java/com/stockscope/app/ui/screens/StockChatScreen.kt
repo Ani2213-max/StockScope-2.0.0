@@ -33,7 +33,7 @@ import com.stockscope.app.vm.StockChatLine
 fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: () -> Unit) {
     val detailState by vm.detail.collectAsState()
     val portfolioState by vm.portfolio.collectAsState()
-    val chat by vm.stockChat.collectAsState()
+    val chat by vm.stockChat.collectAsState()\n    val quoteState by vm.liveQuote.collectAsState()
     var draft by remember(symbol, market) { mutableStateOf("") }
     val listState = rememberLazyListState()
     val analysis = (detailState as? Load.Ok)?.obj
@@ -71,7 +71,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SC.Text) }
             Column(Modifier.weight(1f)) {
                 Text("Offline Stock Assistant", style = MaterialTheme.typography.titleLarge)
-                Text("${displaySymbol(symbol)} · ${if (market == "IN") "India" else "US market"}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                Text("${displaySymbol(symbol)} · ${if (market == "IN") "India" else "US market"}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)\n                (quoteState as? Load.Ok)?.obj?.let { q ->\n                    Text("${fmtPrice(q.num("price"), q.str("currency") ?: if (market == "IN") "INR" else "USD")}  ·  ${q.str("delay_label") ?: "Quote status unavailable"}", style = MaterialTheme.typography.labelSmall, color = SC.Amber)\n                }
             }
             Icon(Icons.Default.AutoAwesome, null, tint = SC.Blue, modifier = Modifier.padding(end = 10.dp).size(22.dp))
         }
