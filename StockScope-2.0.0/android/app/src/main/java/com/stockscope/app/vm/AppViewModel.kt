@@ -148,7 +148,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateFilters(f: ScreenerFilters, reload: Boolean = true) { filters.value = f; if (reload) loadScreener() }
 
     fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
-        api.get("api/quote/${symbol.trim().uppercase()}", mapOf("market" to mkt), useCache = false)
+        api.yahooQuote(if (mkt.equals("IN", true) && !symbol.endsWith(".NS", true) && !symbol.endsWith(".BO", true)) "${symbol.trim().uppercase()}.NS" else symbol)
     }
 
     fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
