@@ -90,7 +90,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
                         Chip("Linked", SC.Green)
                     }
                     Text("${fmtNum(quantity, 4).trimEnd('0').trimEnd('.')} shares · average entry ${fmtPrice(averageCost, currency)}", style = MaterialTheme.typography.bodyMedium)
-                    Text("The assistant can use your saved holding when reviewing this stock.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                    Text("Your saved holding is shown for reference. Include your entry price and quantity in your question for position-specific analysis.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
                 }
             } else if (portfolioState is Load.Ok) {
                 Text("No saved $symbol position. Include your entry price and quantity in your question for position-specific analysis.", color = SC.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
