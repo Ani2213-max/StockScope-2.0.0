@@ -70,7 +70,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SC.Text) }
             Column(Modifier.weight(1f)) {
-                Text("StockScope AI", style = MaterialTheme.typography.titleLarge)
+                Text("Offline Stock Assistant", style = MaterialTheme.typography.titleLarge)
                 Text("${displaySymbol(symbol)} · ${if (market == "IN") "India" else "US market"}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
             }
             Icon(Icons.Default.AutoAwesome, null, tint = SC.Blue, modifier = Modifier.padding(end = 10.dp).size(22.dp))
@@ -106,7 +106,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
                     item {
                         ScCard {
                             Text("Ask anything about $symbol", style = MaterialTheme.typography.titleMedium)
-                            Text("StockScope AI can explain the analysis, review your saved position, compare risks, and help you think through different scenarios. It uses the analysis available in this app; market data can be delayed. Your question and selected-stock context are sent to the server's configured AI provider to generate a reply.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
+                            Text("The offline assistant explains the stock analysis already loaded in this app, including the score, evidence, bull case, bear case, and risks. No AI subscription, account, API key, or chat server is used. It is a rule-based helper, not a ChatGPT-style language model. Market data can be delayed.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
                             Text("Try asking", color = SC.Blue, style = MaterialTheme.typography.labelMedium)
                             FlowRowCompat {
                                 SuggestionChip("Review my position") {
@@ -187,7 +187,7 @@ private fun ChatBubble(line: StockChatLine) {
             border = androidx.compose.foundation.BorderStroke(1.dp, if (user) SC.Blue.copy(alpha = 0.35f) else SC.Outline),
         ) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (user) "YOU" else "STOCKSCOPE AI", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(if (user) "YOU" else "OFFLINE STOCK ASSISTANT", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(line.content, color = SC.Text, style = MaterialTheme.typography.bodyMedium)
             }
         }
