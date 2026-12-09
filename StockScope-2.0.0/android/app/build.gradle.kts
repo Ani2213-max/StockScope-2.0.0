@@ -21,8 +21,8 @@ android {
         applicationId = "com.stockscope.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.0.1"
         buildConfigField("String", "DEFAULT_API_URL", "\"$apiUrl\"")
     }
 

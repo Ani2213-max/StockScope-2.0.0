@@ -34,14 +34,19 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
     val detailState by vm.detail.collectAsState()
     val portfolioState by vm.portfolio.collectAsState()
     val chat by vm.stockChat.collectAsState()
+    val quoteState by vm.liveQuote.collectAsState()
     var draft by remember(symbol, market) { mutableStateOf("") }
     val listState = rememberLazyListState()
     val analysis = (detailState as? Load.Ok)?.obj
 
     LaunchedEffect(symbol, market) {
         vm.prepareStockChat(symbol, market)
+        vm.loadQuote(symbol, market)
         if (vm.portfolio.value !is Load.Ok) vm.loadPortfolio()
         if (vm.detail.value !is Load.Ok) vm.loadDetail(symbol, market)
+    }
+    LaunchedEffect(symbol, market) {
+        while (true) { kotlinx.coroutines.delay(60_000); vm.loadQuote(symbol, market) }
     }
     LaunchedEffect(chat.messages.size, chat.loading, chat.error) {
         val count = (if (chat.messages.isEmpty()) 1 else 0) + chat.messages.size + (if (chat.loading) 1 else 0) + (if (chat.error != null) 1 else 0)
@@ -70,8 +75,11 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SC.Text) }
             Column(Modifier.weight(1f)) {
-                Text("StockScope AI", style = MaterialTheme.typography.titleLarge)
+                Text("Offline Stock Assistant", style = MaterialTheme.typography.titleLarge)
                 Text("${displaySymbol(symbol)} · ${if (market == "IN") "India" else "US market"}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                (quoteState as? Load.Ok)?.obj?.let { q ->
+                    Text("${fmtPrice(q.num("price"), q.str("currency") ?: if (market == "IN") "INR" else "USD")}  ·  ${q.str("delay_label") ?: "Quote status unavailable"}", style = MaterialTheme.typography.labelSmall, color = SC.Amber)
+                }
             }
             Icon(Icons.Default.AutoAwesome, null, tint = SC.Blue, modifier = Modifier.padding(end = 10.dp).size(22.dp))
         }
@@ -90,7 +98,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
                         Chip("Linked", SC.Green)
                     }
                     Text("${fmtNum(quantity, 4).trimEnd('0').trimEnd('.')} shares · average entry ${fmtPrice(averageCost, currency)}", style = MaterialTheme.typography.bodyMedium)
-                    Text("The assistant can use your saved holding when reviewing this stock.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                    Text("Your saved holding is shown for reference. Include your entry price and quantity in your question for position-specific analysis.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
                 }
             } else if (portfolioState is Load.Ok) {
                 Text("No saved $symbol position. Include your entry price and quantity in your question for position-specific analysis.", color = SC.Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
@@ -106,7 +114,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
                     item {
                         ScCard {
                             Text("Ask anything about $symbol", style = MaterialTheme.typography.titleMedium)
-                            Text("StockScope AI can explain the analysis, review your saved position, compare risks, and help you think through different scenarios. It uses the analysis available in this app; market data can be delayed. Your question and selected-stock context are sent to the server's configured AI provider to generate a reply.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
+                            Text("The offline assistant uses the latest quote refreshed about once a minute, plus the loaded stock analysis. Yahoo Finance data may be delayed and is not exchange real-time. No AI subscription or API key is required. This is a rule-based helper, not ChatGPT.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
                             Text("Try asking", color = SC.Blue, style = MaterialTheme.typography.labelMedium)
                             FlowRowCompat {
                                 SuggestionChip("Review my position") {
@@ -187,7 +195,7 @@ private fun ChatBubble(line: StockChatLine) {
             border = androidx.compose.foundation.BorderStroke(1.dp, if (user) SC.Blue.copy(alpha = 0.35f) else SC.Outline),
         ) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (user) "YOU" else "STOCKSCOPE AI", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(if (user) "YOU" else "OFFLINE STOCK ASSISTANT", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(line.content, color = SC.Text, style = MaterialTheme.typography.bodyMedium)
             }
         }

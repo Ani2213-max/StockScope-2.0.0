@@ -57,6 +57,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val notifications = MutableStateFlow<Load>(Load.Idle)
     val scans = MutableStateFlow<Load>(Load.Idle)
     val detail = MutableStateFlow<Load>(Load.Idle)
+    val liveQuote = MutableStateFlow<Load>(Load.Idle)
     val backtest = MutableStateFlow<Load>(Load.Idle)
     val sizing = MutableStateFlow<Load>(Load.Idle)
     val explain = MutableStateFlow<Load>(Load.Idle)
@@ -146,6 +147,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateFilters(f: ScreenerFilters, reload: Boolean = true) { filters.value = f; if (reload) loadScreener() }
 
+    fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
+        api.yahooQuote(if (mkt.equals("IN", true) && !symbol.endsWith(".NS", true) && !symbol.endsWith(".BO", true)) "${symbol.trim().uppercase()}.NS" else symbol)
+    }
+
     fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
         val key = "$mkt:$symbol"
         if (!force && key == detailKey && detail.value is Load.Ok) return
@@ -153,7 +158,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         detail.value = Load.Idle
         backtest.value = Load.Idle
         sizing.value = Load.Idle
-        load(detail) { api.get("api/analysis/${symbol.trim().uppercase()}", mapOf("market" to mkt) + scoreParams()) }
+        load(detail) { api.get("api/analysis/${symbol.trim().uppercase()}", mapOf("market" to mkt, "fresh" to if (force) "true" else null) + scoreParams()) }
     }
 
     fun prepareStockChat(symbol: String, mkt: String) {
@@ -182,38 +187,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val expectedKey = "${mkt.uppercase()}:${symbol.uppercase()}"
         viewModelScope.launch {
             try {
-                val messages = JsonArray()
-                history.takeLast(12).forEach { line ->
-                    messages.add(JsonObject().apply { addProperty("role", line.role); addProperty("content", line.content) })
+                // No backend, API key, subscription, or network call is used for chat.
+                val question = history.lastOrNull { it.role == "user" }?.content.orEmpty()
+                val context = analysis?.deepCopy() ?: JsonObject()
+                (liveQuote.value as? Load.Ok)?.obj?.let { quote ->
+                    context.add("quote", quote.deepCopy())
+                    quote.num("price")?.let { context.addProperty("price", it) }
                 }
-                val context = JsonObject()
-                val allowed = listOf(
-                    "symbol", "market", "name", "sector", "industry", "currency", "price", "score", "verdict",
-                    "confidence", "risk_level", "horizon", "summary", "signal_valid", "generated_at_utc", "quote",
-                    "dimensions", "indicators", "fundamentals", "sentiment", "trade_plan", "bull_case", "bear_case",
-                    "key_risks", "fundamental_reasons", "evidence", "market_context", "unavailable_components", "sources",
-                )
-                allowed.forEach { field -> analysis?.get(field)?.let { context.add(field, it.deepCopy()) } }
-                val body = JsonObject().apply {
-                    addProperty("symbol", symbol.trim().uppercase())
-                    addProperty("market", mkt.uppercase())
-                    add("messages", messages)
-                    add("stock_context", context)
-                }
-                val response = api.post("api/chat/stock", body).obj
-                val reply = response.str("reply")?.takeIf { it.isNotBlank() }
-                    ?: throw ApiException("StockScope AI returned an empty answer.")
+                val reply = LocalStockAssistant.answer(question, symbol, mkt, context)
                 if (stockChat.value.key == expectedKey) {
                     stockChat.value = stockChat.value.copy(
                         messages = stockChat.value.messages + StockChatLine("assistant", reply),
                         loading = false,
                         error = null,
-                        positionContext = response.obj("position_context"),
+                        positionContext = null,
                     )
                 }
             } catch (e: Exception) {
                 if (stockChat.value.key == expectedKey) {
-                    stockChat.value = stockChat.value.copy(loading = false, error = e.message ?: "StockScope AI is unavailable. Try again.")
+                    stockChat.value = stockChat.value.copy(loading = false, error = e.message ?: "Offline assistant is unavailable.")
                 }
             }
         }
@@ -280,7 +272,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveConnection(url: String, key: String) {
         settings.baseUrl = url
         settings.apiKey = key
-        listOf(home, discover, lowRisk, screener, watchlist, portfolio, alerts, notifications, scans, detail).forEach { it.value = Load.Idle }
+        listOf(home, discover, lowRisk, screener, watchlist, portfolio, alerts, notifications, scans, detail, liveQuote).forEach { it.value = Load.Idle }
         testConnection()
     }
 
