@@ -106,7 +106,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
                     item {
                         ScCard {
                             Text("Ask anything about $symbol", style = MaterialTheme.typography.titleMedium)
-                            Text("The offline assistant explains the stock analysis already loaded in this app, including the score, evidence, bull case, bear case, and risks. No AI subscription, account, API key, or chat server is used. It is a rule-based helper, not a ChatGPT-style language model. Market data can be delayed.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
+                            Text("The offline assistant uses the latest quote refreshed about once a minute, plus the loaded stock analysis. Yahoo Finance data may be delayed and is not exchange real-time. No AI subscription or API key is required. This is a rule-based helper, not ChatGPT.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
                             Text("Try asking", color = SC.Blue, style = MaterialTheme.typography.labelMedium)
                             FlowRowCompat {
                                 SuggestionChip("Review my position") {
