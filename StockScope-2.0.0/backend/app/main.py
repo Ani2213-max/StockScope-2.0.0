@@ -402,7 +402,7 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": contents,
-        "generationConfig": {"maxOutputTokens": 900, "temperature": 0.3},
+        "generationConfig": {"maxOutputTokens": 1200, "thinkingConfig": {"thinkingLevel": "low"}},
     }
     try:
         with httpx.Client(timeout=50) as client:
