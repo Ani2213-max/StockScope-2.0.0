@@ -306,6 +306,10 @@ private fun IndicatorSection(a: JsonObject, vm: AppViewModel, symbol: String, ma
                 "Volume vs 20-bar average: ${ind.num("volume_ratio")?.let { String.format("%.2fx", it) } ?: UNAVAILABLE}  |  Confidence estimate: ${ind.num("breakout_confidence")?.let { "${it.toInt()}%" } ?: UNAVAILABLE}",
                 style = MaterialTheme.typography.bodySmall, color = SC.Muted,
             )
+            Text(
+                "Pattern candidate: ${(ind.str("chart_pattern") ?: "none").replace('_', ' ')}  |  Heuristic strength: ${ind.num("pattern_strength")?.let { "${it.toInt()}%" } ?: "0%"}",
+                style = MaterialTheme.typography.bodySmall, color = SC.Muted,
+            )
         }
         ScCard {
             Text("Additional indicators", style = MaterialTheme.typography.titleSmall)
