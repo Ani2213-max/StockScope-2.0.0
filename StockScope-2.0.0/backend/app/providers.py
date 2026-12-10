@@ -183,7 +183,7 @@ class ProviderHub:
 
     def get_benchmark_history(self, market: str) -> pd.DataFrame | None:
         try:
-            return self.get_history("^NSEI" if market == "IN" else "SPY", "1y")[0]
+            return self.get_history("SPY", "1y")[0]
         except Exception as exc:
             log.info("Benchmark unavailable: %s", exc)
             return None
@@ -403,9 +403,9 @@ class ProviderHub:
         # Google News RSS (aggregates Reuters and other publishers); Reuters' own public RSS has been retired.
         try:
             import feedparser
-            term = symbol.replace(".NS", "").replace(".BO", "")
-            query = f"{term}+stock" + ("+NSE" if symbol.endswith((".NS", ".BO")) else "")
-            region = "&hl=en-IN&gl=IN&ceid=IN:en" if symbol.endswith((".NS", ".BO")) else "&hl=en-US&gl=US&ceid=US:en"
+            term = symbol
+            query = f"{term}+stock"
+            region = "&hl=en-US&gl=US&ceid=US:en"
             feed = feedparser.parse(f"https://news.google.com/rss/search?q={query}{region}")
             for entry in feed.entries[:limit]:
                 src = (entry.get("source") or {}).get("title") or "Google News"
@@ -582,7 +582,7 @@ class ProviderHub:
         return keyword_sentiment(news)
 
     def market_context(self) -> dict[str, Any]:
-        tickers = ["SPY", "QQQ", "IWM", "^VIX", "^TNX", "^NSEI", "^BSESN", "XLY", "XLP", "XLE", "XLF", "XLK", "XLV", "XLI", "XLB", "XLU", "XLRE"]
+        tickers = ["SPY", "QQQ", "IWM", "^VIX", "^TNX", "XLY", "XLP", "XLE", "XLF", "XLK", "XLV", "XLI", "XLB", "XLU", "XLRE"]
         context: dict[str, Any] = {"indices": {}, "sectors": {}, "macro": self.get_macro(), "source": "Yahoo Finance via yfinance where available"}
         for ticker in tickers:
             try:
@@ -595,7 +595,7 @@ class ProviderHub:
                 item = {"last": float(closes.iloc[-1]), "change_1m_pct": float(change_1m),
                         "change_3m_pct": float(change_3m) if change_3m is not None else None,
                         "above_50d": bool(closes.iloc[-1] > closes.rolling(50).mean().iloc[-1]), "source": source}
-                if ticker in ("SPY", "QQQ", "IWM", "^VIX", "^TNX", "^NSEI", "^BSESN"):
+                if ticker in ("SPY", "QQQ", "IWM", "^VIX", "^TNX"):
                     context["indices"][ticker] = item
                 else:
                     context["sectors"][ticker] = item
