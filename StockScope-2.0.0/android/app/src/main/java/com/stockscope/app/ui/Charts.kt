@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -76,15 +77,31 @@ fun PriceChart(
 ) {
     if (bars.size < 2) return
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(color = SC.Muted, fontSize = 9.sp)
+    val labelStyle = remember { TextStyle(color = SC.Muted, fontSize = 9.sp) }
+    // Range and overlay series depend only on the data and options, not pointer position.
+    val rawRange = remember(bars, showBands) {
+        var lo = Double.MAX_VALUE
+        var hi = -Double.MAX_VALUE
+        bars.forEach { b ->
+            lo = min(lo, min(b.low ?: b.close!!, b.close!!))
+            hi = max(hi, max(b.high ?: b.close, b.close))
+            if (showBands) {
+                b.bbLower?.let { lo = min(lo, it) }
+                b.bbUpper?.let { hi = max(hi, it) }
+            }
+        }
+        lo to hi
+    }
+    val sma20 = remember(bars) { bars.map { it.sma20 } }
+    val sma50 = remember(bars) { bars.map { it.sma50 } }
+    val sma200 = remember(bars) { bars.map { it.sma200 } }
+    val bbUpper = remember(bars) { bars.map { it.bbUpper } }
+    val bbLower = remember(bars) { bars.map { it.bbLower } }
     Canvas(modifier.fillMaxWidth().height(220.dp).selectIndex(bars.size, onSelect)) {
         val padRight = 46.dp.toPx()
         val plotW = size.width - padRight
-        var lo = Double.MAX_VALUE; var hi = -Double.MAX_VALUE
-        bars.forEach { b ->
-            lo = min(lo, min(b.low ?: b.close!!, b.close!!)); hi = max(hi, max(b.high ?: b.close, b.close))
-            if (showBands) { b.bbLower?.let { lo = min(lo, it) }; b.bbUpper?.let { hi = max(hi, it) } }
-        }
+        var lo = rawRange.first
+        var hi = rawRange.second
         if (hi <= lo) { hi = lo + 1 }
         val pad = (hi - lo) * 0.05; lo -= pad; hi += pad
         fun y(v: Double) = size.height - ((v - lo) / (hi - lo)).toFloat() * size.height
@@ -119,10 +136,10 @@ fun PriceChart(
         // indicator overlays are drawn inside the plot width only
         val plot = { vals: List<Double?>, c: Color -> line(vals, lo, hi, c, 2f, plotW, size.height) }
         if (showSma) {
-            plot(bars.map { it.sma20 }, SC.Amber); plot(bars.map { it.sma50 }, SC.Blue); plot(bars.map { it.sma200 }, SC.Purple)
+            plot(sma20, SC.Amber); plot(sma50, SC.Blue); plot(sma200, SC.Purple)
         }
         if (showBands) {
-            plot(bars.map { it.bbUpper }, SC.Neutral.copy(alpha = 0.7f)); plot(bars.map { it.bbLower }, SC.Neutral.copy(alpha = 0.7f))
+            plot(bbUpper, SC.Neutral.copy(alpha = 0.7f)); plot(bbLower, SC.Neutral.copy(alpha = 0.7f))
         }
         selected?.let { i ->
             val x = step * i + step / 2
