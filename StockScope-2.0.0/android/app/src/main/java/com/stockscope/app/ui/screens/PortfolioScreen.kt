@@ -36,12 +36,30 @@ fun PortfolioScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
             val positions = o.objs("positions")
             if (positions.isEmpty()) EmptyNote("No positions yet. Tap Add to record a purchase: symbol, quantity and your average purchase price.")
             totals?.keySet()?.forEach { cur -> TotalsCard(cur, totals.obj(cur)!!) }
+            o.obj("combined")?.let { CombinedTotalsCard(it) }
             if (positions.isNotEmpty()) SectionTitle("Positions")
             positions.forEach { p -> PositionCard(p, onOpen = { openStock(p.str("symbol") ?: "", p.str("market") ?: "US") }, onDelete = { p.num("id")?.let { vm.deletePosition(it.toInt()) } }) }
             o.strs("notes").forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
         }
         SectionTitle("Position size calculator")
         PositionSizer(vm)
+    }
+}
+
+@Composable
+fun CombinedTotalsCard(t: JsonObject) {
+    val base = t.str("base_currency") ?: "CAD"
+    ScCard {
+        Text("All holdings ($base)", style = MaterialTheme.typography.titleSmall)
+        KV("Invested (cost basis)", fmtPrice(t.num("invested"), base))
+        KV("Market value", fmtPrice(t.num("market_value"), base))
+        val pl = t.num("unrealized_pl")
+        KV("Unrealized P/L", fmtPrice(pl, base) + "  " + fmtPct(t.num("unrealized_pl_pct")), SC.change(pl))
+        val rate = t.num("usd_cad_rate")
+        if (rate != null) {
+            val asOf = t.str("fx_as_of")?.let { " | as of " + fmtTimestamp(it) } ?: ""
+            Text("USD/CAD ${fmtNum(rate, 4)}$asOf", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        }
     }
 }
 
@@ -105,7 +123,7 @@ fun AddPositionDialog(defaultMarket: String, initialSymbol: String = "", onDismi
         title = { Text("Add position") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SelectChip("US", market == "US") { market = "US" }; SelectChip("India", market == "IN") { market = "IN" } }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SelectChip("US", market == "US") { market = "US" }; SelectChip("Canada", market == "CA") { market = "CA" } }
                 OutlinedTextField(symbol, { symbol = it.uppercase().take(20) }, label = { Text("Symbol") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
                 OutlinedTextField(qty, { qty = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, label = { Text("Quantity") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedTextField(cost, { cost = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, label = { Text("Average purchase price") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
