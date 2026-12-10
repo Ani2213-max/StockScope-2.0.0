@@ -62,6 +62,10 @@ def technical_score(ind: dict[str, Any]) -> tuple[float, list[str]]:
         score += 7 if close > sma20 else -5
         reasons.append("Price is above the 20-day average" if close > sma20 else "Price is below the 20-day average")
     if close and sma50:
+        reasons.append("Price is above the 50-day average" if close > sma50 else "Price is below the 50-day average")
+    if close and sma200:
+        reasons.append("Price is above the 200-day average" if close > sma200 else "Price is below the 200-day average")
+    if close and sma50:
         score += 8 if close > sma50 else -7
     if close and sma200:
         score += 10 if close > sma200 else -10
@@ -87,6 +91,10 @@ def technical_score(ind: dict[str, Any]) -> tuple[float, list[str]]:
     if macd_hist is not None:
         score += 8 if macd_hist > 0 else -6
         reasons.append("MACD histogram is positive" if macd_hist > 0 else "MACD histogram is negative")
+    if ind.get("macd_cross_up"):
+        reasons.append("MACD crossed above its signal line recently, a bullish momentum clue that needs confirmation")
+    elif ind.get("macd_cross_down"):
+        reasons.append("MACD crossed below its signal line recently, a bearish momentum clue that needs confirmation")
     if adx is not None:
         if adx >= 25:
             score += 5 if (_num(ind.get("plus_di")) or 0) > (_num(ind.get("minus_di")) or 0) else -4
@@ -211,7 +219,7 @@ def risk_score(ind: dict[str, Any], f: dict[str, Any], context: dict[str, Any]) 
 
 INDICATOR_EXPLAINERS = {
     "rsi_14": "RSI (14): momentum oscillator from 0 to 100. Above 70 is often called overbought, below 30 oversold. In strong trends it can stay extreme for a long time.",
-    "macd": "MACD: 12-day EMA minus 26-day EMA, with a 9-day signal line. The histogram turning positive suggests improving momentum; it lags price.",
+    "macd": "MACD compares the 12-day and 26-day exponential averages; its signal line is a 9-day average of MACD. MACD crossing above the signal line is a bullish momentum clue; crossing below is bearish. The clue is more convincing when MACD is above or below zero and price trend, volume and ADX agree. Crosses lag and can whipsaw in sideways markets; they are not probabilities.",
     "bollinger": "Bollinger Bands: 20-day average plus/minus 2 standard deviations. Price near the upper band shows strength or stretch; narrow bands often precede larger moves.",
     "sma": "SMA 20/50/200: simple moving averages of closing price. Price above a rising average indicates an uptrend over that window.",
     "ema": "EMA 20/50/200: exponential averages that weight recent prices more, so they react faster than SMAs.",
