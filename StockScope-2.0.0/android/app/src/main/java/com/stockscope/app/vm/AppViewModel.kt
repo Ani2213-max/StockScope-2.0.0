@@ -45,7 +45,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsStore(app)
     private val api = ApiClient(settings, app.cacheDir)
 
-    val market = MutableStateFlow("US")
+    val market = MutableStateFlow(if (settings.market.equals("CA", true)) "CA" else "US")
     val home = MutableStateFlow<Load>(Load.Idle)
     val discover = MutableStateFlow<Load>(Load.Idle)
     val lowRisk = MutableStateFlow<Load>(Load.Idle)
@@ -107,8 +107,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setMarket(m: String) {
-        market.value = "US"; settings.market = "US"
-        home.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle; screener.value = Load.Idle; watchlist.value = Load.Idle
+        val selected = if (m.equals("CA", true)) "CA" else "US"
+        if (market.value == selected) return
+        market.value = selected
+        settings.market = selected
+        home.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle
+        screener.value = Load.Idle; watchlist.value = Load.Idle; detail.value = Load.Idle
+        liveQuote.value = Load.Idle; backtest.value = Load.Idle; detailKey = null
     }
 
     fun loadHome() = load(home) { api.get("api/home", mapOf("market" to market.value)) }
@@ -147,8 +152,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateFilters(f: ScreenerFilters, reload: Boolean = true) { filters.value = f; if (reload) loadScreener() }
 
+    private fun yahooTicker(symbol: String, mkt: String): String {
+        val ticker = symbol.trim().uppercase()
+        return if (mkt.equals("CA", true) && !ticker.endsWith(".TO") && !ticker.endsWith(".V") && !ticker.endsWith(".CN")) "$ticker.TO" else ticker
+    }
+
     fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
-        api.yahooQuote(symbol.trim().uppercase())
+        api.yahooQuote(yahooTicker(symbol, mkt))
     }
 
     fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
@@ -192,6 +202,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 (liveQuote.value as? Load.Ok)?.obj?.let { quote ->
                     context.add("quote", quote.deepCopy())
                     quote.num("price")?.let { context.addProperty("price", it) }
+                }
+                val owned = (portfolio.value as? Load.Ok)?.obj?.objs("positions").orEmpty().filter {
+                    (it.str("symbol") ?: "").equals(symbol, true) &&
+                        (it.str("market") ?: "US").equals(mkt, true)
+                }
+                val shares = owned.sumOf { it.num("quantity") ?: 0.0 }
+                val costBasis = owned.sumOf { (it.num("quantity") ?: 0.0) * (it.num("avg_cost") ?: 0.0) }
+                if (shares > 0.0) {
+                    val currentPrice = (liveQuote.value as? Load.Ok)?.obj?.num("price")
+                    val holding = JsonObject().apply {
+                        addProperty("quantity", shares)
+                        addProperty("average_entry_price", if (costBasis > 0) costBasis / shares else 0.0)
+                        addProperty("cost_basis", costBasis)
+                        owned.firstOrNull()?.str("currency")?.let { addProperty("currency", it) }
+                        if (currentPrice != null) {
+                            addProperty("current_price", currentPrice)
+                            addProperty("market_value", shares * currentPrice)
+                            addProperty("unrealized_pl", shares * currentPrice - costBasis)
+                            if (costBasis > 0) addProperty("unrealized_pl_pct", (shares * currentPrice - costBasis) / costBasis * 100.0)
+                        }
+                    }
+                    context.add("saved_portfolio_position", holding)
                 }
                 val chatMessages = JsonArray().apply {
                     history.takeLast(12).forEach { line ->
