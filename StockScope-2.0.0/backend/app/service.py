@@ -608,6 +608,16 @@ def evaluate_alert(alert: dict[str, Any], a: dict[str, Any]) -> str | None:
         return f"{sym} had a 50-day SMA golden cross above its 200-day SMA within the last 20 sessions."
     if kind == "death_cross" and ind.get("death_cross"):
         return f"{sym} had a 50-day SMA death cross below its 200-day SMA within the last 20 sessions."
+    if kind == "breakout_up" and ind.get("breakout_up"):
+        level = ind.get("breakout_level")
+        return f"{sym} broke above its prior 20-bar range high" + (f" near {level:.2f}." if level is not None else ".")
+    if kind == "breakout_down" and ind.get("breakout_down"):
+        level = ind.get("breakdown_level")
+        return f"{sym} broke below its prior 20-bar range low" + (f" near {level:.2f}." if level is not None else ".")
+    if kind == "bb_squeeze" and ind.get("bb_squeeze"):
+        return f"{sym} Bollinger bandwidth is in a low-volatility squeeze; wait for direction confirmation."
+    if kind == "supertrend_bull" and ind.get("supertrend_bull"):
+        return f"{sym} Supertrend (10,3) is bullish."
     if kind == "unusual_volume":
         vr = ind.get("volume_ratio")
         if vr is not None and vr >= (th or 2.0):
