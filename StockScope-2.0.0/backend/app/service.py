@@ -26,19 +26,27 @@ DEFAULT_DEVICE = "local"
 
 # ---------------------------------------------------------------- symbols
 def normalize_symbol(symbol: str, market: str = "US") -> str:
+    """Return the Yahoo Finance provider ticker for a US or Canadian listing."""
     value = re.sub(r"\s+", "", symbol.upper())
     if not re.fullmatch(r"[A-Z0-9.^=_&-]{1,20}", value):
         raise ValueError("Invalid ticker symbol")
     market = market.upper()
+    if market == "CA":
+        if value.endswith((".TO", ".V", ".CN")):
+            return value
+        if re.search(r"\.[A-Z]{2}$", value):
+            raise ValueError("Use .TO (TSX), .V (TSXV), or .CN (CSE) for Canadian listings")
+        return value + ".TO"
     if market != "US":
-        raise ValueError("StockScope 3.0 supports US-listed symbols only")
-    if re.search(r"\.[A-Z]{2}$", value):
-        raise ValueError("Unsupported exchange suffix; use a US-listed ticker symbol")
+        raise ValueError("Supported markets are US and CA")
+    if re.search(r"\.(TO|V|CN|NS|BO)$", value) or re.search(r"\.[A-Z]{2}$", value):
+        raise ValueError("Use a US-listed ticker without a Canadian or unsupported exchange suffix")
     return value
 
 
 def display_symbol(symbol: str, market: str) -> str:
-    return symbol
+    value = symbol.upper()
+    return value[:-3] if market.upper() == "CA" and value.endswith(".TO") else value
 
 
 def provider_symbol(symbol: str, market: str) -> str:
@@ -69,7 +77,7 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     normalized = normalize_symbol(symbol, market)
     normalize_weights(weights)           # validates numeric input
     normalize_thresholds(thresholds)     # raises ValueError on bad config
-    ckey = f"analysis:{normalized}:{_weights_key(weights, thresholds)}"
+    ckey = f"analysis:{market}:{normalized}:{_weights_key(weights, thresholds)}"
     if use_cache:
         cached = cache_get(ckey)
         if cached:
@@ -154,7 +162,7 @@ def _universe_peers(result: dict[str, Any], have: list[dict[str, Any]], need: in
     """Find same-sector peers by profiling the first liquid members of the market's starter universe (bounded time)."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
     from .universes import UNIVERSES
-    uni = "SP500"
+    uni = "TSX50" if result["market"] == "CA" else "SP500"
     taken = {result["symbol"]} | {r["symbol"] for r in have}
     cands = [normalize_symbol(x, result["market"]) for x in UNIVERSES[uni]["symbols"][:24]]
     cands = [c for c in cands if c.split(".")[0] not in {t.split(".")[0] for t in taken}][:18]
@@ -427,7 +435,7 @@ def add_position(symbol: str, market: str, quantity: float, avg_cost: float, cur
         raise ValueError("Quantity must be positive and average cost cannot be negative")
     market = market.upper()
     sym = display_symbol(normalize_symbol(symbol, market), market)
-    cur = currency or "USD"
+    cur = currency or ("CAD" if market == "CA" else "USD")
     with db_session() as conn:
         conn.execute("INSERT INTO portfolio_positions(device_id,symbol,market,quantity,avg_cost,currency,created_at) VALUES(?,?,?,?,?,?,?)",
                      (device_id, sym, market, quantity, avg_cost, cur, time.time()))
@@ -518,7 +526,7 @@ def portfolio_view(device_id: str = DEFAULT_DEVICE) -> dict[str, Any]:
         mv = metrics.get(row["currency"], {}).get("market_value")
         row["allocation_pct"] = round(row["market_value"] / mv * 100, 1) if row.get("market_value") and mv else None
     return {"positions": enriched, "totals": metrics,
-            "notes": ["All positions are US-listed and reported in USD; no currency conversion is applied.",
+            "notes": ["USD and CAD holdings are valued separately; no currency conversion is applied.",
                       "Market values use the latest available (possibly delayed) quote; see each position's quote label."]}
 
 
@@ -703,7 +711,7 @@ def register_device(device_id: str, fcm_token: str | None) -> None:
 # ---------------------------------------------------------------- home
 def home_view(market: str, device_id: str) -> dict[str, Any]:
     market = market.upper()
-    idx_syms = [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")]
+    idx_syms = ([("^GSPTSE", "S&P/TSX Composite"), ("XIU.TO", "S&P/TSX 60 ETF"), ("^VIX", "VIX")]\n                if market == "CA" else [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")])
     indices = []
     for sym, label in idx_syms:
         try:
@@ -740,7 +748,7 @@ def market_news(market: str) -> dict[str, Any]:
     if cached:
         return cached
     try:
-        items, _ = HUB.get_news("SPY", 14)
+        items, _ = HUB.get_news("XIC.TO" if market.upper() == "CA" else "SPY", 14)
     except Exception:
         items = []
     from .sentiment import keyword_sentiment
