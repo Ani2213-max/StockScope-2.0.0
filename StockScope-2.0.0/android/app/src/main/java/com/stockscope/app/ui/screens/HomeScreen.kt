@@ -18,11 +18,12 @@ import com.stockscope.app.ui.theme.SC
 import com.stockscope.app.vm.AppViewModel
 
 @Composable
-fun HomeScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
+fun HomeScreen(vm: AppViewModel, openStock: (String, String) -> Unit, openDiscover: () -> Unit = {}) {
     val market by vm.market.collectAsState()
     val state by vm.home.collectAsState()
     LaunchedEffect(market) { vm.loadHome() }
     Page("StockScope", vm, showMarket = true, onRefresh = { vm.loadHome() }) {
+        OutlinedButton(onClick = openDiscover, modifier = Modifier.fillMaxWidth()) { Text("Discover ranked stock ideas") }
         LoadView(state, { vm.loadHome() }) { h ->
             SectionTitle("Market overview")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
