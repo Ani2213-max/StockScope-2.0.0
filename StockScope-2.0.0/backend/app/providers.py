@@ -247,7 +247,7 @@ class ProviderHub:
             except Exception as exc:
                 log.info("Yahoo profile unavailable for %s: %s", symbol, exc)
 
-        data = self._normalize_fundamentals(data)
+        data = self._normalize_fundamentals(data, symbol)
         try:  # crumb-free statement-derived ratios fill any field the other sources left empty
             price = None
             try:
@@ -277,7 +277,7 @@ class ProviderHub:
                 return value
         return None
 
-    def _normalize_fundamentals(self, raw: dict[str, Any]) -> dict[str, Any]:
+    def _normalize_fundamentals(self, raw: dict[str, Any], symbol: str = "") -> dict[str, Any]:
         profile = (raw.get("profile") or [{}])[0] if raw.get("profile") else {}
         ratios = (raw.get("ratios") or [{}])[0] if raw.get("ratios") else {}
         metrics_fmp = (raw.get("key_metrics") or [{}])[0] if raw.get("key_metrics") else {}
