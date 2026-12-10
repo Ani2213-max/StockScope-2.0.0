@@ -187,25 +187,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val expectedKey = "${mkt.uppercase()}:${symbol.uppercase()}"
         viewModelScope.launch {
             try {
-                // No backend, API key, subscription, or network call is used for chat.
                 val question = history.lastOrNull { it.role == "user" }?.content.orEmpty()
                 val context = analysis?.deepCopy() ?: JsonObject()
                 (liveQuote.value as? Load.Ok)?.obj?.let { quote ->
                     context.add("quote", quote.deepCopy())
                     quote.num("price")?.let { context.addProperty("price", it) }
                 }
-                val reply = LocalStockAssistant.answer(question, symbol, mkt, context)
+                val chatMessages = JsonArray().apply {
+                    history.takeLast(12).forEach { line ->
+                        add(jsonObj("role" to line.role, "content" to line.content))
+                    }
+                }
+                val remote = runCatching {
+                    api.post("api/chat/stock", jsonObj(
+                        "symbol" to symbol.trim().uppercase(),
+                        "market" to mkt.uppercase(),
+                        "messages" to chatMessages,
+                        "stock_context" to context,
+                    )).obj
+                }.getOrNull()
+                val reply = remote?.str("reply")?.takeIf { it.isNotBlank() }
+                    ?: LocalStockAssistant.answer(question, symbol, mkt, context)
                 if (stockChat.value.key == expectedKey) {
                     stockChat.value = stockChat.value.copy(
                         messages = stockChat.value.messages + StockChatLine("assistant", reply),
                         loading = false,
                         error = null,
-                        positionContext = null,
+                        positionContext = remote?.obj("position_context"),
                     )
                 }
             } catch (e: Exception) {
                 if (stockChat.value.key == expectedKey) {
-                    stockChat.value = stockChat.value.copy(loading = false, error = e.message ?: "Offline assistant is unavailable.")
+                    stockChat.value = stockChat.value.copy(loading = false, error = e.message ?: "StockScope AI is unavailable.")
                 }
             }
         }
