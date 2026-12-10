@@ -27,7 +27,7 @@ fun PortfolioScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     val market by vm.market.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadPortfolio() }
-    if (showAdd) AddPositionDialog(onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
+    if (showAdd) AddPositionDialog(initialMarket = market, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
     Page("Portfolio", vm, onRefresh = { vm.loadPortfolio() }, actions = {
         FilledTonalButton(onClick = { showAdd = true }, contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Add") }
     }) {
@@ -94,8 +94,9 @@ fun PositionCard(p: JsonObject, onOpen: () -> Unit, onDelete: () -> Unit) {
 }
 
 @Composable
-fun AddPositionDialog(initialSymbol: String = "", onDismiss: () -> Unit, onAdd: (String, String, Double, Double) -> Unit) {
+fun AddPositionDialog(initialSymbol: String = "", initialMarket: String = "US", onDismiss: () -> Unit, onAdd: (String, String, Double, Double) -> Unit) {
     var symbol by remember { mutableStateOf(initialSymbol) }
+    var selectedMarket by remember(initialMarket) { mutableStateOf(if (initialMarket == "CA") "CA" else "US") }
     var qty by remember { mutableStateOf("") }
     var cost by remember { mutableStateOf("") }
     val valid = symbol.isNotBlank() && (qty.toDoubleOrNull() ?: 0.0) > 0 && (cost.toDoubleOrNull() ?: 0.0) > 0
@@ -104,12 +105,18 @@ fun AddPositionDialog(initialSymbol: String = "", onDismiss: () -> Unit, onAdd: 
         title = { Text("Add position") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(symbol, { symbol = it.uppercase().take(20) }, label = { Text("Symbol") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
+                Text("Listing market", style = MaterialTheme.typography.labelMedium, color = SC.Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SelectChip("US", selectedMarket == "US") { selectedMarket = "US" }
+                    SelectChip("Canada", selectedMarket == "CA") { selectedMarket = "CA" }
+                }
+                OutlinedTextField(symbol, { symbol = it.uppercase().take(20) }, label = { Text("Ticker symbol") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
+                Text(if (selectedMarket == "CA") "Canadian default is TSX (.TO). Use .V for TSXV or .CN for CSE." else "Use a US-listed ticker symbol.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
                 OutlinedTextField(qty, { qty = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, label = { Text("Quantity") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedTextField(cost, { cost = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, label = { Text("Average purchase price") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             }
         },
-        confirmButton = { TextButton(enabled = valid, onClick = { onAdd(symbol, "US", qty.toDouble(), cost.toDouble()) }) { Text("Add") } },
+        confirmButton = { TextButton(enabled = valid, onClick = { onAdd(symbol, selectedMarket, qty.toDouble(), cost.toDouble()) }) { Text("Add") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
