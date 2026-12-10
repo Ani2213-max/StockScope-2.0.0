@@ -64,7 +64,7 @@ fun AlertsScreen(vm: AppViewModel) {
             if (kind == "verdict") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SelectChip("Buy or better", verdict == "Buy") { verdict = "Buy" }; SelectChip("Strong Buy only", verdict == "Strong Buy") { verdict = "Strong Buy" } }
             val th = threshold.toDoubleOrNull()
             val ok = symbol.isNotBlank() && (!needsThreshold || th != null)
-            Button(enabled = ok, onClick = { vm.createAlert(symbol, market, kind, if (needsThreshold) th else null, if (kind == "verdict") verdict else null); symbol = ""; threshold = "" }, modifier = Modifier.fillMaxWidth()) { Text("Create alert (${if (market == "IN") "India" else "US"})") }
+            Button(enabled = ok, onClick = { vm.createAlert(symbol, market, kind, if (needsThreshold) th else null, if (kind == "verdict") verdict else null); symbol = ""; threshold = "" }, modifier = Modifier.fillMaxWidth()) { Text("Create US market alert") }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
