@@ -1,6 +1,12 @@
 package com.stockscope.app.ui
 
 import android.net.Uri
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -52,14 +58,15 @@ fun AppRoot(vm: AppViewModel) {
                     Row(Modifier.fillMaxWidth().background(Color0F1A33).height(58.dp)) {
                         DESTS.forEach { d ->
                             val selected = route == d.route || (d.route == "more" && (route == "screener" || route == "alerts" || route == "settings"))
+                            val tint by animateColorAsState(if (selected) SC.Blue else SC.Muted, tween(180), label = "tabTint")
                             Column(
                                 Modifier.weight(1f).fillMaxHeight().clickable {
                                     nav.navigate(d.route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
                                 },
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                             ) {
-                                Icon(d.icon, d.label, tint = if (selected) SC.Blue else SC.Muted, modifier = Modifier.size(21.dp))
-                                Text(d.label, fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, color = if (selected) SC.Blue else SC.Muted)
+                                Icon(d.icon, d.label, tint = tint, modifier = Modifier.size(21.dp))
+                                Text(d.label, fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, color = tint)
                             }
                         }
                     }
@@ -67,7 +74,13 @@ fun AppRoot(vm: AppViewModel) {
             }
         },
     ) { pad ->
-        NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad).statusBarsPadding()) {
+        NavHost(
+            nav, startDestination = "home", modifier = Modifier.padding(pad).statusBarsPadding(),
+            enterTransition = { fadeIn(tween(220)) },
+            exitTransition = { fadeOut(tween(140)) },
+            popEnterTransition = { fadeIn(tween(220)) },
+            popExitTransition = { fadeOut(tween(140)) },
+        ) {
             composable("home") { HomeScreen(vm, openStock) }
             composable("discover") { DiscoverScreen(vm, openStock) }
             composable("screener") { ScreenerScreen(vm, openStock) }
@@ -82,14 +95,24 @@ fun AppRoot(vm: AppViewModel) {
                     onSettings = { nav.navigate("settings") },
                 )
             }
-            composable("detail/{market}/{symbol}", arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType })) { e ->
+            composable(
+                "detail/{market}/{symbol}",
+                arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType }),
+                enterTransition = { slideInHorizontally(tween(260)) { it / 8 } + fadeIn(tween(260)) },
+                popExitTransition = { slideOutHorizontally(tween(220)) { it / 8 } + fadeOut(tween(180)) },
+            ) { e ->
                 val market = e.arguments?.getString("market") ?: "US"
                 val symbol = Uri.decode(e.arguments?.getString("symbol") ?: "")
                 DetailScreen(vm, symbol, market, onBack = { nav.popBackStack() }, onOpenChat = {
                     nav.navigate("stock-chat/$market/${Uri.encode(symbol)}")
                 })
             }
-            composable("stock-chat/{market}/{symbol}", arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType })) { e ->
+            composable(
+                "stock-chat/{market}/{symbol}",
+                arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType }),
+                enterTransition = { slideInHorizontally(tween(260)) { it / 8 } + fadeIn(tween(260)) },
+                popExitTransition = { slideOutHorizontally(tween(220)) { it / 8 } + fadeOut(tween(180)) },
+            ) { e ->
                 StockChatScreen(
                     vm,
                     Uri.decode(e.arguments?.getString("symbol") ?: ""),
