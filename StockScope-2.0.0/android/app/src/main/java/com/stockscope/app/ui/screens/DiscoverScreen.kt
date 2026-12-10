@@ -38,17 +38,17 @@ fun DiscoverScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     val low by vm.lowRisk.collectAsState()
     val scans by vm.scans.collectAsState()
     LaunchedEffect(market) { vm.loadDiscover() }
-    Page("Discover", vm, showMarket = true, onRefresh = { vm.loadDiscover() }) {
+    Page("Discover", vm, showMarket = false, onRefresh = { vm.loadDiscover() }) {
         SymbolSearch(market, onGo = { openStock(it, market) })
         Text(
-            if (market == "IN") "India: use NSE tickers (RELIANCE, TCS) or add .BO for BSE (RELIANCE.BO)." else "Search any US-listed ticker for a full research report.",
+            "Search any US-listed ticker for a full research report.",
             style = MaterialTheme.typography.bodySmall, color = SC.Muted,
         )
 
         SectionTitle("Scans")
         ScCard {
             val runs = (scans as? com.stockscope.app.vm.Load.Ok)?.obj?.objs("runs").orEmpty()
-            val universes = if (market == "IN") listOf("NIFTY50" to "Nifty 50", "SENSEX30" to "Sensex 30 (BSE)") else listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
+            val universes = listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
             universes.forEach { (id, name) ->
                 val run = runs.firstOrNull { it.str("universe") == id }
                 Row(verticalAlignment = Alignment.CenterVertically) {
