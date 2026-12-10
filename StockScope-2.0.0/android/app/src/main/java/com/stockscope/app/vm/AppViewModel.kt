@@ -107,7 +107,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setMarket(m: String) {
-        market.value = m; settings.market = m
+        market.value = "US"; settings.market = "US"
         home.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle; screener.value = Load.Idle; watchlist.value = Load.Idle
     }
 
@@ -148,7 +148,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateFilters(f: ScreenerFilters, reload: Boolean = true) { filters.value = f; if (reload) loadScreener() }
 
     fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
-        api.yahooQuote(if (mkt.equals("IN", true) && !symbol.endsWith(".NS", true) && !symbol.endsWith(".BO", true)) "${symbol.trim().uppercase()}.NS" else symbol)
+        api.yahooQuote(symbol.trim().uppercase())
     }
 
     fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
