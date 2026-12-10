@@ -61,6 +61,6 @@ python -m pytest -q
 ## Limitations and follow-up
 
 - The current TradingView integration is a secure external app/browser handoff. It does not embed TradingView's paid charting library or bypass its licensing.
-- Breakout pattern recognition currently focuses on prior-range highs/lows and squeeze state; automated triangle/flag/channel classification is not yet implemented.
+- Triangle, flag and channel labels are lightweight 20-bar geometry heuristics. They are candidate patterns, not a trained pattern-recognition model or a probability of success.
 - Intraday 1m-to-1M timeframes depend on the data provider's available history. The current backend's core analysis path is daily-history oriented.
 - The Android workflow validates compilation and produces an APK; a real-device install, notification permission flow and visual performance still require device testing.
