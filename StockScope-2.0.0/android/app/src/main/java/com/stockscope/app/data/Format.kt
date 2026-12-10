@@ -15,7 +15,7 @@ const val DISCLAIMER =
 
 fun currencySymbol(code: String?): String = when (code) {
     "INR" -> "₹"
-    "USD", null -> "$"
+    "USD", "CAD", null -> "$"
     "EUR" -> "€"
     "GBP" -> "£"
     else -> "$code "
