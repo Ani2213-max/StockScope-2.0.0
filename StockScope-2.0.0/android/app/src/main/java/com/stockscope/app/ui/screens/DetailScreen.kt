@@ -37,7 +37,7 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
         while (true) { kotlinx.coroutines.delay(60_000); vm.loadQuote(symbol, market) }
     }
     var showAdd by remember { mutableStateOf(false) }
-    if (showAdd) AddPositionDialog(market, initialSymbol = symbol, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
+    if (showAdd) AddPositionDialog(initialSymbol = symbol, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
     Page(displaySymbol(symbol), vm, onRefresh = { vm.loadDetail(symbol, market, force = true); vm.loadQuote(symbol, market) }, actions = {
         TextButton(onClick = onBack) { Text("Back") }
     }) {
