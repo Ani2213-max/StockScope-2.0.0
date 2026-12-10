@@ -2,6 +2,8 @@ package com.stockscope.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebSettings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -11,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,6 +132,7 @@ private fun VerdictSection(a: JsonObject) {
 @Composable
 private fun ChartsSection(a: JsonObject, symbol: String) {
     val context = LocalContext.current
+    var showAdvancedChart by remember { mutableStateOf(false) }
     val all = remember(a) { parseBars(a.objs("chart")) }
     var range by remember { mutableStateOf(126) }
     var mode by remember { mutableStateOf(ChartMode.Line) }
@@ -138,6 +143,9 @@ private fun ChartsSection(a: JsonObject, symbol: String) {
     LaunchedEffect(range) { sel = null }
     ScCard {
         Text("Price chart", style = MaterialTheme.typography.titleSmall)
+        OutlinedButton(onClick = { showAdvancedChart = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Open interactive TradingView chart")
+        }
         OutlinedButton(
             onClick = {
                 val url = "https://www.tradingview.com/chart/?symbol=${Uri.encode(symbol)}"
@@ -145,8 +153,40 @@ private fun ChartsSection(a: JsonObject, symbol: String) {
                 runCatching { context.startActivity(intent) }
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Open full chart in TradingView") }
-        Text("TradingView opens in its app when installed, otherwise in your browser.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        ) { Text("Open in TradingView app / browser") }
+        Text("Uses TradingView's free embedded widget. Some advanced features require a TradingView account or subscription.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        if (showAdvancedChart) {
+            Dialog(onDismissRequest = { showAdvancedChart = false }) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f),
+                    shape = MaterialTheme.shapes.large,
+                    color = SC.Bg,
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("$symbol advanced chart", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = { showAdvancedChart = false }) { Text("Close") }
+                        }
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    val chartUrl = "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true&saveimage=1"
+                                    loadUrl(chartUrl)
+                                }
+                            },
+                            update = { view ->
+                                val chartUrl = "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true&saveimage=1"
+                                if (view.url != chartUrl) view.loadUrl(chartUrl)
+                            },
+                        )
+                    }
+                }
+            }
+        }
         if (all.size < 2) { Text("Not enough price history to draw a chart.", color = SC.Muted); return@ScCard }
         FlowRowCompat {
             listOf(21 to "1M", 63 to "3M", 126 to "6M", 252 to "1Y").forEach { (n, l) -> SelectChip(l, range == n) { range = n } }
