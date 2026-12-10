@@ -33,7 +33,7 @@ fun SettingsScreen(vm: AppViewModel, openPortfolio: () -> Unit) {
         ScCard {
             Text("Manage your holdings", style = MaterialTheme.typography.titleSmall)
             Text("Review positions, average cost, market value and profit/loss.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
-            Button(onClick = openPortfolio, modifier = Modifier.fillMaxWidth()) { Text("Open portfolio") }
+            Button(onClick = openPortfolio, modifier = Modifier.fillMaxWidth()) { Text("Open portfolio and add positions") }
         }
         SectionTitle("Backend connection")
         ScCard {
