@@ -22,11 +22,11 @@ def test_public_endpoints(client):
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and h["schema_version"] >= 3
     cfg = client.get("/api/config").json()
-    assert {m["code"] for m in cfg["markets"]} == {"US", "IN"}
+    assert {m["code"] for m in cfg["markets"]} == {"US", "CA"}
     assert cfg["default_weights"]["technical"] == pytest.approx(0.30)
     assert "educational market research" in cfg["disclaimer"]
     ids = {u["id"] for u in client.get("/api/universes").json()["universes"]}
-    assert {"SP500", "NASDAQ100", "NIFTY50", "SENSEX30"} <= ids
+    assert {"SP500", "NASDAQ100", "TSX60"} <= ids
     assert "rsi_14" in client.get("/api/indicators/explain").json()["explanations"]
 
 
@@ -52,8 +52,8 @@ def test_rate_limit(monkeypatch):
 def test_device_isolation_and_crud(client):
     other = {"X-Device-Id": "device-bbbb2222"}
     assert client.post("/api/watchlist", json={"symbol": "msft", "market": "US"}, headers=H).json() == {"symbol": "MSFT", "market": "US"}
-    assert client.post("/api/watchlist", json={"symbol": "tcs", "market": "IN"}, headers=H).status_code == 200
-    assert [i["symbol"] for i in client.get("/api/watchlist?market=IN", headers=H).json()["items"]] == ["TCS"]
+    assert client.post("/api/watchlist", json={"symbol": "shop", "market": "CA"}, headers=H).status_code == 200
+    assert [i["symbol"] for i in client.get("/api/watchlist?market=CA", headers=H).json()["items"]] == ["SHOP"]
     assert client.get("/api/watchlist", headers=other).json()["items"] == []
     assert client.delete("/api/watchlist/US/MSFT", headers=other).json()["deleted"] is False
     assert client.delete("/api/watchlist/US/MSFT", headers=H).json()["deleted"] is True
@@ -93,11 +93,17 @@ def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     assert w["weights"]["technical"] == 1.0
 
 
-def test_indian_symbols(client, fake_hub):
-    a = client.get("/api/analysis/RELIANCE?market=IN").json()
-    assert a["provider_symbol"] == "RELIANCE.NS" and a["symbol"] == "RELIANCE"
-    b = client.get("/api/analysis/RELIANCE.BO?market=IN").json()
-    assert b["provider_symbol"] == "RELIANCE.BO"
+def test_canadian_symbols(client, fake_hub):
+    a = client.get("/api/analysis/SHOP?market=CA").json()
+    assert a["provider_symbol"] == "SHOP.TO" and a["symbol"] == "SHOP"
+    b = client.get("/api/analysis/ABC.V?market=CA").json()
+    assert b["provider_symbol"] == "ABC.V" and b["symbol"] == "ABC.V"
+    assert a["currency"] in ("CAD", "USD")  # fake hub may supply its own currency
+
+
+def test_india_is_no_longer_a_market(client):
+    assert client.get("/api/analysis/TCS?market=IN").status_code == 400
+    assert client.get("/api/watchlist?market=IN", headers=H).status_code == 400
 
 
 def test_failure_handling_provider_outage(client, monkeypatch):
