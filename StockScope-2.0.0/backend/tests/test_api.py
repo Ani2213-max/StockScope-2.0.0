@@ -230,6 +230,15 @@ def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
     assert "valuation risk" in captured["body"]["contents"][1]["parts"][0]["text"]
     assert "hold for a year" in captured["body"]["contents"][2]["parts"][0]["text"]
 
+    # TSX positions are stored without the default .TO suffix; AI context must still find them.
+    from app import service as svc
+    canadian = svc.add_position("SHOP", "CA", 2, 100, device_id="device-aaaa1111")
+    assert canadian["currency"] == "CAD"
+    ca_context = main._saved_position_context("device-aaaa1111", "SHOP", "CA", 120)
+    assert ca_context["quantity"] == 2
+    assert ca_context["average_entry_price"] == 100
+    assert ca_context["current_price"] == 120
+
 
 def test_stock_chat_validates_last_message_role(client, monkeypatch):
     monkeypatch.setattr(main, "GEMINI_API_KEY", "test-key")
