@@ -45,7 +45,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsStore(app)
     private val api = ApiClient(settings, app.cacheDir)
 
-    val market = MutableStateFlow(settings.market)
+    val market = MutableStateFlow("US")
     val home = MutableStateFlow<Load>(Load.Idle)
     val discover = MutableStateFlow<Load>(Load.Idle)
     val lowRisk = MutableStateFlow<Load>(Load.Idle)
