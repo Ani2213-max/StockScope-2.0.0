@@ -14,7 +14,7 @@ const val DISCLAIMER =
         "personalized financial advice. Market data may be delayed or incomplete. Investing involves risk, including possible loss of principal."
 
 fun currencySymbol(code: String?): String = when (code) {
-    "INR" -> "₹"
+    "CAD" -> "C$"
     "USD", null -> "$"
     "EUR" -> "€"
     "GBP" -> "£"
@@ -47,8 +47,22 @@ fun fmtCompact(v: Double?, currency: String? = null): String {
     return prefix + String.format(Locale.US, if (div == 1.0) "%.0f" else "%.2f", v / div) + suffix
 }
 
-/** Display ticker: strips the .NS suffix, keeps .BO so BSE listings stay distinguishable. */
-fun displaySymbol(symbol: String): String = symbol.removeSuffix(".NS")
+/** Display ticker without Yahoo's default TSX suffix; preserve alternate Canadian exchange suffixes. */
+fun displaySymbol(symbol: String): String = symbol.removeSuffix(".TO")
+
+/** Convert user-entered Canadian tickers to Yahoo Finance provider symbols. */
+fun providerSymbol(symbol: String, market: String): String {
+    val value = symbol.trim().uppercase(Locale.ROOT).replace(" ", "")
+    if (market.uppercase(Locale.ROOT) != "CA" || value.startsWith("^") || value.contains("=") ||
+        value.endsWith(".TO") || value.endsWith(".V") || value.endsWith(".CN") || value.endsWith(".NE")) {
+        return value
+    }
+    val base = if (value.endsWith(".B")) value.dropLast(2) + "-B" else value.replace(".", "-")
+    return "$base.TO"
+}
+
+fun sanitizeMarket(market: String?): String = if (market.equals("CA", ignoreCase = true)) "CA" else "US"
+fun marketLabel(market: String): String = if (sanitizeMarket(market) == "CA") "Canada" else "United States"
 
 private val shortFmt = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.US).withZone(ZoneId.systemDefault())
 
