@@ -30,7 +30,7 @@ from .universes import UNIVERSES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 
 
 # ------------------------------------------------------------------ models
@@ -127,8 +127,8 @@ def auth(request: Request, x_api_key: str | None = Header(default=None), x_devic
 
 def market_param(market: str) -> str:
     m = market.upper()
-    if m not in ("US", "IN"):
-        raise HTTPException(400, "market must be US or IN")
+    if m != "US":
+        raise HTTPException(400, "StockScope 3.0 supports US-listed symbols only")
     return m
 
 
@@ -198,9 +198,8 @@ def health():
 @app.get("/api/config")
 def config_status(device: str = Depends(auth)):
     return {
-        "default_market": DEFAULT_MARKET if DEFAULT_MARKET in ("US", "IN") else "US",
-        "markets": [{"code": "US", "name": "United States (NYSE, NASDAQ)", "currency": "USD"},
-                    {"code": "IN", "name": "India (NSE, BSE)", "currency": "INR"}],
+        "default_market": "US",
+        "markets": [{"code": "US", "name": "United States (NYSE, NASDAQ)", "currency": "USD"}],
         "default_weights": DEFAULT_WEIGHTS, "default_thresholds": DEFAULT_THRESHOLDS,
         "providers": {
             "yfinance": "installed" if importlib.util.find_spec("yfinance") else "missing",
