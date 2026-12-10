@@ -21,7 +21,7 @@ fun WatchlistScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     LaunchedEffect(market) { vm.loadWatchlist() }
     Page("Watchlist", vm, showMarket = true, onRefresh = { vm.loadWatchlist() }) {
         SymbolSearch(market, onGo = { vm.addToWatchlist(it, market) })
-        Text("Track US-listed stocks and ETFs. Quotes are sourced from Yahoo Finance and may be delayed.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        Text("Track US and Canadian stocks and ETFs. Yahoo Finance quotes may be delayed.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
         LoadView(state, { vm.loadWatchlist() }) { o ->
             val items = o.objs("items")
             if (items.isEmpty()) EmptyNote("No stocks yet.")
