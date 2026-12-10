@@ -711,7 +711,11 @@ def register_device(device_id: str, fcm_token: str | None) -> None:
 # ---------------------------------------------------------------- home
 def home_view(market: str, device_id: str) -> dict[str, Any]:
     market = market.upper()
-    idx_syms = ([("^GSPTSE", "S&P/TSX Composite"), ("XIU.TO", "S&P/TSX 60 ETF"), ("^VIX", "VIX")]\n                if market == "CA" else [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")])
+    idx_syms = (
+        [("^GSPTSE", "S&P/TSX Composite"), ("XIU.TO", "S&P/TSX 60 ETF"), ("^VIX", "VIX")]
+        if market == "CA"
+        else [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")]
+    )
     indices = []
     for sym, label in idx_syms:
         try:
