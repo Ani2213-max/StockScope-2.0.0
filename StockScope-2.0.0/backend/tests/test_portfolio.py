@@ -49,8 +49,10 @@ def test_add_position_validation():
         svc.add_position("AAPL", "US", 0, 10)
     with pytest.raises(ValueError):
         svc.add_position("AAPL", "US", 1, -1)
-    p = svc.add_position("reliance", "IN", 3, 2500, device_id="dev-aaaa1111")
-    assert p["currency"] == "INR" and p["symbol"] == "RELIANCE"
+    with pytest.raises(ValueError):
+        svc.add_position("reliance", "IN", 3, 2500, device_id="dev-aaaa1111")
+    p = svc.add_position("AAPL", "US", 3, 150, device_id="dev-aaaa1111")
+    assert p["currency"] == "USD" and p["symbol"] == "AAPL"
     assert svc.get_portfolio("dev-bbbb2222") == []     # device isolation
 
 
