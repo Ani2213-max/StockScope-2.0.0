@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val apiUrl: String = (project.findProperty("STOCKSCOPE_API_URL") as String?) ?: "https://stockscope-api.onrender.com/"
+val apiUrl: String = (project.findProperty("STOCKSCOPE_API_URL") as String?) ?: "https://stockscope-api.pplx.app/port/8000/"
 
 // Release signing: keystore.properties (git-ignored) or environment variables. Never commit keystores.
 val ksProps = Properties().apply {
