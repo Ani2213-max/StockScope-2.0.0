@@ -16,7 +16,7 @@ import com.stockscope.app.vm.AppViewModel
 
 /** Fast chart launcher: choose a tracked symbol to open its full analysis/chart workspace. */
 @Composable
-fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
+fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit, openPortfolio: () -> Unit) {
     val state by vm.watchlist.collectAsState()
     LaunchedEffect(Unit) { vm.loadWatchlist() }
     Page("Charts", vm, onRefresh = { vm.loadWatchlist() }) {
@@ -29,6 +29,7 @@ fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
                 }
             }
         }
+        OutlinedButton(onClick = openPortfolio, modifier = Modifier.fillMaxWidth()) { Text("Open portfolio") }
         SectionTitle("Your symbols")
         LoadView(state, { vm.loadWatchlist() }) { o ->
             val items = o.objs("items")
