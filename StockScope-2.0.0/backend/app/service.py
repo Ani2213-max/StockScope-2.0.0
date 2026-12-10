@@ -118,7 +118,7 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     if summary:
         result["summary"], result["summary_method"] = summary, "Claude-generated from supplied research data"
     else:
-        result["summary_method"] = "Rule-based (optional Claude summary not configured)"
+        result["summary_method"] = "Rule-based (optional AI summary not configured)"
     cache_set(ckey, result, 120)
     if persist:
         save_snapshot(result["symbol"], market, _compact(result))
