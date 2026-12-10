@@ -80,7 +80,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 Text("Default market", Modifier.weight(1f))
                 SelectChip("US", market == "US") { vm.setMarket("US") }
                 Spacer(Modifier.width(6.dp))
-                SelectChip("India", market == "IN") { vm.setMarket("IN") }
+                SelectChip("Canada", market == "CA") { vm.setMarket("CA") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
