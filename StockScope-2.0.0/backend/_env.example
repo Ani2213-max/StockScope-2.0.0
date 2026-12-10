@@ -8,8 +8,8 @@ FINNHUB_API_KEY=
 FMP_API_KEY=
 FRED_API_KEY=
 NEWSAPI_API_KEY=
-ANTHROPIC_API_KEY=          # optional Claude summaries and StockScope AI chat; keep server-side only
-CLAUDE_MODEL=claude-haiku-5-5
+GEMINI_API_KEY=              # optional StockScope AI chat; keep server-side only
+GEMINI_MODEL=gemini-3.8-flash
 
 # ---- App settings ----
 STOCKSCOPE_DB=./data/stockscope.db
@@ -19,7 +19,7 @@ DEFAULT_MARKET=US
 SCORE_WEIGHTS=technical=30,fundamental=35,sentiment=15,risk=20
 VERDICT_THRESHOLDS=strong_buy=85,buy=70,hold=45
 
-# ---- Daily scans: S&P 500, NASDAQ 100 and Nifty 50 starter baskets plus every device's watchlist ----
+# ---- Daily scans: S&P 500, NASDAQ 100 and S&P/TSX 60 starter baskets plus every device's watchlist ----
 ENABLE_DAILY_SCAN=true
 DAILY_SCAN_UTC=12:00
 
