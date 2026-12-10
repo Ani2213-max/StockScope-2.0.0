@@ -27,9 +27,7 @@ fun Page(
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             if (showMarket && vm != null) {
                 val m by vm.market.collectAsState()
-                SelectChip("US", m == "US") { vm.setMarket("US") }
-                Spacer(Modifier.width(6.dp))
-                SelectChip("India", m == "IN") { vm.setMarket("IN") }
+                SelectChip("US Market", true) { vm.setMarket("US") }
             }
             actions()
             if (onRefresh != null) IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = SC.Muted) }

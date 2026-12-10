@@ -22,11 +22,11 @@ def test_public_endpoints(client):
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and h["schema_version"] >= 3
     cfg = client.get("/api/config").json()
-    assert {m["code"] for m in cfg["markets"]} == {"US", "IN"}
+    assert {m["code"] for m in cfg["markets"]} == {"US"}
     assert cfg["default_weights"]["technical"] == pytest.approx(0.30)
     assert "educational market research" in cfg["disclaimer"]
     ids = {u["id"] for u in client.get("/api/universes").json()["universes"]}
-    assert {"SP500", "NASDAQ100", "NIFTY50", "SENSEX30"} <= ids
+    assert ids == {"SP500", "NASDAQ100"}
     assert "rsi_14" in client.get("/api/indicators/explain").json()["explanations"]
 
 
@@ -52,8 +52,8 @@ def test_rate_limit(monkeypatch):
 def test_device_isolation_and_crud(client):
     other = {"X-Device-Id": "device-bbbb2222"}
     assert client.post("/api/watchlist", json={"symbol": "msft", "market": "US"}, headers=H).json() == {"symbol": "MSFT", "market": "US"}
-    assert client.post("/api/watchlist", json={"symbol": "tcs", "market": "IN"}, headers=H).status_code == 200
-    assert [i["symbol"] for i in client.get("/api/watchlist?market=IN", headers=H).json()["items"]] == ["TCS"]
+    assert client.post("/api/watchlist", json={"symbol": "tcs", "market": "IN"}, headers=H).status_code == 400
+    assert client.get("/api/watchlist?market=IN", headers=H).status_code == 400
     assert client.get("/api/watchlist", headers=other).json()["items"] == []
     assert client.delete("/api/watchlist/US/MSFT", headers=other).json()["deleted"] is False
     assert client.delete("/api/watchlist/US/MSFT", headers=H).json()["deleted"] is True
@@ -93,11 +93,10 @@ def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     assert w["weights"]["technical"] == 1.0
 
 
-def test_indian_symbols(client, fake_hub):
-    a = client.get("/api/analysis/RELIANCE?market=IN").json()
-    assert a["provider_symbol"] == "RELIANCE.NS" and a["symbol"] == "RELIANCE"
-    b = client.get("/api/analysis/RELIANCE.BO?market=IN").json()
-    assert b["provider_symbol"] == "RELIANCE.BO"
+def test_india_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
+    assert client.get("/api/analysis/RELIANCE?market=IN").status_code == 400
+    assert client.get("/api/analysis/RELIANCE.NS").status_code == 400
+    assert client.get("/api/analysis/RELIANCE.BO").status_code == 400
 
 
 def test_failure_handling_provider_outage(client, monkeypatch):
@@ -156,18 +155,18 @@ def test_bearer_authorization_accepted(monkeypatch):
 
 
 def test_stock_chat_requires_server_ai_configuration(client, monkeypatch):
-    monkeypatch.setattr(main, "ANTHROPIC_API_KEY", "")
+    monkeypatch.setattr(main, "GEMINI_API_KEY", "")
     r = client.post("/api/chat/stock", json={
         "symbol": "AAPL", "market": "US",
         "messages": [{"role": "user", "content": "I own 3 shares. Review my position."}],
         "stock_context": {"score": 75, "verdict": "Buy"},
     }, headers=H)
     assert r.status_code == 503
-    assert "ANTHROPIC_API_KEY" in r.json()["detail"]
+    assert "GEMINI_API_KEY" in r.json()["detail"]
 
 
 def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
-    monkeypatch.setattr(main, "ANTHROPIC_API_KEY", "test-server-only-key")
+    monkeypatch.setattr(main, "GEMINI_API_KEY", "test-server-only-key")
     captured = {}
 
     class FakeResponse:
@@ -175,7 +174,7 @@ def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
             return None
 
         def json(self):
-            return {"content": [{"type": "text", "text": "Your saved position is above its average entry, but review the downside risks."}]}
+            return {"candidates": [{"content": {"parts": [{"text": "Your saved position is above its average entry, but review the downside risks."}]}}]}
 
     class FakeClient:
         def __init__(self, timeout):
@@ -213,14 +212,15 @@ def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
     assert data["position_context"]["average_entry_price"] == 150
     assert data["position_context"]["current_price"] == 165
     assert data["position_context"]["unrealized_pl"] == 60
-    assert captured["url"].endswith("/v1/messages")
-    assert captured["headers"]["x-api-key"] == "test-server-only-key"
-    assert "stockscope" in captured["body"]["system"].lower()
-    assert "saved_portfolio_position" in captured["body"]["system"]
+    assert captured["url"].endswith(":generateContent")
+    assert captured["headers"]["x-goog-api-key"] == "test-server-only-key"
+    system_text = captured["body"]["systemInstruction"]["parts"][0]["text"]
+    assert "stockscope" in system_text.lower()
+    assert "saved_portfolio_position" in system_text
 
 
 def test_stock_chat_validates_last_message_role(client, monkeypatch):
-    monkeypatch.setattr(main, "ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(main, "GEMINI_API_KEY", "test-key")
     r = client.post("/api/chat/stock", json={
         "symbol": "AAPL", "messages": [{"role": "assistant", "content": "Hello"}],
     }, headers=H)

@@ -30,16 +30,15 @@ def normalize_symbol(symbol: str, market: str = "US") -> str:
     if not re.fullmatch(r"[A-Z0-9.^=_&-]{1,20}", value):
         raise ValueError("Invalid ticker symbol")
     market = market.upper()
-    if market not in ("US", "IN"):
-        raise ValueError("Market must be US or IN")
-    if market == "IN" and not value.endswith((".NS", ".BO")) and not value.startswith("^"):
-        return value + ".NS"
+    if market != "US":
+        raise ValueError("StockScope 3.0 supports US-listed symbols only")
+    if value.endswith((".NS", ".BO")):
+        raise ValueError("India exchange suffixes are not supported in StockScope 3.0")
     return value
 
 
 def display_symbol(symbol: str, market: str) -> str:
-    # Keep the exchange suffix for BSE so NSE and BSE listings are distinguishable.
-    return symbol.removesuffix(".NS") if market == "IN" else symbol
+    return symbol
 
 
 def provider_symbol(symbol: str, market: str) -> str:
@@ -54,8 +53,7 @@ def get_universe_symbols(universe_id: str) -> tuple[list[str], str]:
         current = HUB.get_sp500_symbols()
         if current:
             return current, "FMP Stable API current S&P 500 constituents"
-    note = ("Curated starter basket of liquid constituents; not guaranteed to match the current index membership"
-            if key != "SENSEX30" else "Curated Sensex-30 style basket of BSE tickers; verify against the current index")
+    note = "Curated starter basket of liquid constituents; not guaranteed to match current index membership"
     return UNIVERSES[key]["symbols"], note
 
 
@@ -156,7 +154,7 @@ def _universe_peers(result: dict[str, Any], have: list[dict[str, Any]], need: in
     """Find same-sector peers by profiling the first liquid members of the market's starter universe (bounded time)."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
     from .universes import UNIVERSES
-    uni = "SP500" if result["market"] == "US" else "NIFTY50"
+    uni = "SP500"
     taken = {result["symbol"]} | {r["symbol"] for r in have}
     cands = [normalize_symbol(x, result["market"]) for x in UNIVERSES[uni]["symbols"][:24]]
     cands = [c for c in cands if c.split(".")[0] not in {t.split(".")[0] for t in taken}][:18]
@@ -175,7 +173,7 @@ def _universe_peers(result: dict[str, Any], have: list[dict[str, Any]], need: in
             except Exception:
                 continue
             if f.get("sector") == result.get("sector") and f.get("pe") is not None:
-                out.append({"symbol": sym.replace(".NS", ""), "sector": f.get("sector"), "market_cap": f.get("market_cap"), "pe": f.get("pe"),
+                out.append({"symbol": sym, "sector": f.get("sector"), "market_cap": f.get("market_cap"), "pe": f.get("pe"),
                             "roe": f.get("roe"), "revenue_growth": f.get("revenue_growth"), "source": ", ".join(src)})
             if len(out) >= need:
                 break
@@ -429,7 +427,7 @@ def add_position(symbol: str, market: str, quantity: float, avg_cost: float, cur
         raise ValueError("Quantity must be positive and average cost cannot be negative")
     market = market.upper()
     sym = display_symbol(normalize_symbol(symbol, market), market)
-    cur = currency or ("INR" if market == "IN" else "USD")
+    cur = currency or "USD"
     with db_session() as conn:
         conn.execute("INSERT INTO portfolio_positions(device_id,symbol,market,quantity,avg_cost,currency,created_at) VALUES(?,?,?,?,?,?,?)",
                      (device_id, sym, market, quantity, avg_cost, cur, time.time()))
@@ -520,7 +518,7 @@ def portfolio_view(device_id: str = DEFAULT_DEVICE) -> dict[str, Any]:
         mv = metrics.get(row["currency"], {}).get("market_value")
         row["allocation_pct"] = round(row["market_value"] / mv * 100, 1) if row.get("market_value") and mv else None
     return {"positions": enriched, "totals": metrics,
-            "notes": ["USD and INR are reported separately; no currency conversion is applied.",
+            "notes": ["All positions are US-listed and reported in USD; no currency conversion is applied.",
                       "Market values use the latest available (possibly delayed) quote; see each position's quote label."]}
 
 
@@ -610,6 +608,16 @@ def evaluate_alert(alert: dict[str, Any], a: dict[str, Any]) -> str | None:
         return f"{sym} had a 50-day SMA golden cross above its 200-day SMA within the last 20 sessions."
     if kind == "death_cross" and ind.get("death_cross"):
         return f"{sym} had a 50-day SMA death cross below its 200-day SMA within the last 20 sessions."
+    if kind == "breakout_up" and ind.get("breakout_up"):
+        level = ind.get("breakout_level")
+        return f"{sym} broke above its prior 20-bar range high" + (f" near {level:.2f}." if level is not None else ".")
+    if kind == "breakout_down" and ind.get("breakout_down"):
+        level = ind.get("breakdown_level")
+        return f"{sym} broke below its prior 20-bar range low" + (f" near {level:.2f}." if level is not None else ".")
+    if kind == "bb_squeeze" and ind.get("bb_squeeze"):
+        return f"{sym} Bollinger bandwidth is in a low-volatility squeeze; wait for direction confirmation."
+    if kind == "supertrend_bull" and ind.get("supertrend_bull"):
+        return f"{sym} Supertrend (10,3) is bullish."
     if kind == "unusual_volume":
         vr = ind.get("volume_ratio")
         if vr is not None and vr >= (th or 2.0):
@@ -695,8 +703,7 @@ def register_device(device_id: str, fcm_token: str | None) -> None:
 # ---------------------------------------------------------------- home
 def home_view(market: str, device_id: str) -> dict[str, Any]:
     market = market.upper()
-    idx_syms = [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")] if market == "US" else \
-               [("^NSEI", "Nifty 50"), ("^BSESN", "Sensex")]
+    idx_syms = [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")]
     indices = []
     for sym, label in idx_syms:
         try:
@@ -733,7 +740,7 @@ def market_news(market: str) -> dict[str, Any]:
     if cached:
         return cached
     try:
-        items, _ = HUB.get_news("^NSEI" if market == "IN" else "SPY", 14)
+        items, _ = HUB.get_news("SPY", 14)
     except Exception:
         items = []
     from .sentiment import keyword_sentiment

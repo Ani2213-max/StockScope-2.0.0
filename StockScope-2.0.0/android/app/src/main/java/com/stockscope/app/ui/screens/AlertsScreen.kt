@@ -31,6 +31,10 @@ val ALERT_KINDS = listOf(
     "macd_cross_down" to "MACD crosses below signal (bearish clue)",
     "golden_cross" to "SMA 50 crosses above SMA 200 (golden cross)",
     "death_cross" to "SMA 50 crosses below SMA 200 (death cross)",
+    "breakout_up" to "Price breaks above prior 20-bar high",
+    "breakout_down" to "Price breaks below prior 20-bar low",
+    "bb_squeeze" to "Bollinger Band squeeze detected",
+    "supertrend_bull" to "Supertrend turns bullish",
     "unusual_volume" to "Unusual volume",
     "news" to "Major news event",
     "earnings" to "Earnings date approaching",
@@ -64,7 +68,7 @@ fun AlertsScreen(vm: AppViewModel) {
             if (kind == "verdict") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SelectChip("Buy or better", verdict == "Buy") { verdict = "Buy" }; SelectChip("Strong Buy only", verdict == "Strong Buy") { verdict = "Strong Buy" } }
             val th = threshold.toDoubleOrNull()
             val ok = symbol.isNotBlank() && (!needsThreshold || th != null)
-            Button(enabled = ok, onClick = { vm.createAlert(symbol, market, kind, if (needsThreshold) th else null, if (kind == "verdict") verdict else null); symbol = ""; threshold = "" }, modifier = Modifier.fillMaxWidth()) { Text("Create alert (${if (market == "IN") "India" else "US"})") }
+            Button(enabled = ok, onClick = { vm.createAlert(symbol, market, kind, if (needsThreshold) th else null, if (kind == "verdict") verdict else null); symbol = ""; threshold = "" }, modifier = Modifier.fillMaxWidth()) { Text("Create US market alert") }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

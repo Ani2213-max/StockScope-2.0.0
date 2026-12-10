@@ -30,7 +30,7 @@ from .universes import UNIVERSES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 
 
 # ------------------------------------------------------------------ models
@@ -127,8 +127,8 @@ def auth(request: Request, x_api_key: str | None = Header(default=None), x_devic
 
 def market_param(market: str) -> str:
     m = market.upper()
-    if m not in ("US", "IN"):
-        raise HTTPException(400, "market must be US or IN")
+    if m != "US":
+        raise HTTPException(400, "StockScope 3.0 supports US-listed symbols only")
     return m
 
 
@@ -198,9 +198,8 @@ def health():
 @app.get("/api/config")
 def config_status(device: str = Depends(auth)):
     return {
-        "default_market": DEFAULT_MARKET if DEFAULT_MARKET in ("US", "IN") else "US",
-        "markets": [{"code": "US", "name": "United States (NYSE, NASDAQ)", "currency": "USD"},
-                    {"code": "IN", "name": "India (NSE, BSE)", "currency": "INR"}],
+        "default_market": "US",
+        "markets": [{"code": "US", "name": "United States (NYSE, NASDAQ)", "currency": "USD"}],
         "default_weights": DEFAULT_WEIGHTS, "default_thresholds": DEFAULT_THRESHOLDS,
         "providers": {
             "yfinance": "installed" if importlib.util.find_spec("yfinance") else "missing",
@@ -289,6 +288,8 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
     try:
         return svc.analyze_stock(symbol, market_param(market), weights_q(technical, fundamental, sentiment, risk),
                                  thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except DataUnavailable as exc:
@@ -331,7 +332,7 @@ def _saved_position_context(device: str, symbol: str, market: str, current_price
             "quantity": round(quantity, 8),
             "average_entry_price": round(average_cost, 6),
             "cost_basis": round(cost_total, 2),
-            "currency": rows[0].get("currency") or ("INR" if market == "IN" else "USD"),
+            "currency": rows[0].get("currency") or "USD",
             "saved_lots": len(rows),
         }
         if current_price is not None and current_price > 0:
@@ -559,7 +560,7 @@ async def daily_scan_loop() -> None:
     while True:
         try:
             runs = {r["universe"]: r for r in svc.scan_status()["runs"]}
-            for key in ("SP500", "NASDAQ100", "NIFTY50"):
+            for key in ("SP500", "NASDAQ100"):
                 r = runs.get(key)
                 if not r or not r.get("finished_at") or time.time() - r["finished_at"] > 20 * 3600:
                     await asyncio.to_thread(svc.run_scan, key)

@@ -1,5 +1,9 @@
 package com.stockscope.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebSettings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -8,6 +12,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,7 +46,7 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
                 OutlinedButton(onClick = { showAdd = true }, Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Add to portfolio", maxLines = 1) }
             }
             VerdictSection(a)
-            ChartsSection(a)
+            ChartsSection(a, symbol)
             TradePlanSection(a, vm)
             ScenarioSection(a)
             IndicatorSection(a, vm, symbol, market)
@@ -123,7 +130,9 @@ private fun VerdictSection(a: JsonObject) {
 }
 
 @Composable
-private fun ChartsSection(a: JsonObject) {
+private fun ChartsSection(a: JsonObject, symbol: String) {
+    val context = LocalContext.current
+    var showAdvancedChart by remember { mutableStateOf(false) }
     val all = remember(a) { parseBars(a.objs("chart")) }
     var range by remember { mutableStateOf(126) }
     var mode by remember { mutableStateOf(ChartMode.Line) }
@@ -134,6 +143,50 @@ private fun ChartsSection(a: JsonObject) {
     LaunchedEffect(range) { sel = null }
     ScCard {
         Text("Price chart", style = MaterialTheme.typography.titleSmall)
+        OutlinedButton(onClick = { showAdvancedChart = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Open interactive TradingView chart")
+        }
+        OutlinedButton(
+            onClick = {
+                val url = "https://www.tradingview.com/chart/?symbol=${Uri.encode(symbol)}"
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                runCatching { context.startActivity(intent) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Open in TradingView app / browser") }
+        Text("Uses TradingView's free embedded widget. Some advanced features require a TradingView account or subscription.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        if (showAdvancedChart) {
+            Dialog(onDismissRequest = { showAdvancedChart = false }) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f),
+                    shape = MaterialTheme.shapes.large,
+                    color = SC.Bg,
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("$symbol advanced chart", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = { showAdvancedChart = false }) { Text("Close") }
+                        }
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                    val chartUrl = "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true&saveimage=1"
+                                    loadUrl(chartUrl)
+                                }
+                            },
+                            update = { view ->
+                                val chartUrl = "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true&saveimage=1"
+                                if (view.url != chartUrl) view.loadUrl(chartUrl)
+                            },
+                        )
+                    }
+                }
+            }
+        }
         if (all.size < 2) { Text("Not enough price history to draw a chart.", color = SC.Muted); return@ScCard }
         FlowRowCompat {
             listOf(21 to "1M", 63 to "3M", 126 to "6M", 252 to "1Y").forEach { (n, l) -> SelectChip(l, range == n) { range = n } }
@@ -228,6 +281,57 @@ private fun IndicatorSection(a: JsonObject, vm: AppViewModel, symbol: String, ma
     ).count { it }
     Collapsible("Technical indicators", initiallyOpen = true) {
         if (a.bool("signal_valid") == false) Text("History is too short for a reliable technical signal. Raw values below may be partial.", color = SC.Amber, style = MaterialTheme.typography.bodySmall)
+        val breakoutUp = ind.bool("breakout_up") == true
+        val breakoutDown = ind.bool("breakout_down") == true
+        val breakoutWarn = ind.bool("breakout_false_warning") == true
+        val squeeze = ind.bool("bb_squeeze") == true
+        ScCard {
+            Text("Breakout monitor", style = MaterialTheme.typography.titleSmall)
+            Text(
+                when {
+                    breakoutWarn -> "Possible false breakout: price has not confirmed the level with strong volume."
+                    breakoutUp -> "Upside range breakout detected."
+                    breakoutDown -> "Downside range breakdown detected."
+                    squeeze -> "Bollinger squeeze: volatility is compressed; wait for a confirmed directional move."
+                    else -> "No fresh 20-session range breakout. Levels update with each completed bar."
+                },
+                color = if (breakoutUp) SC.Green else if (breakoutDown || breakoutWarn) SC.Amber else SC.Muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "Resistance: ${fmtNum(ind.num("breakout_level"))}  |  Support: ${fmtNum(ind.num("breakdown_level"))}",
+                style = MaterialTheme.typography.bodySmall, color = SC.Muted,
+            )
+            Text(
+                "Volume vs 20-bar average: ${ind.num("volume_ratio")?.let { String.format("%.2fx", it) } ?: UNAVAILABLE}  |  Confidence estimate: ${ind.num("breakout_confidence")?.let { "${it.toInt()}%" } ?: UNAVAILABLE}",
+                style = MaterialTheme.typography.bodySmall, color = SC.Muted,
+            )
+            Text(
+                "Pattern candidate: ${(ind.str("chart_pattern") ?: "none").replace('_', ' ')}  |  Heuristic strength: ${ind.num("pattern_strength")?.let { "${it.toInt()}%" } ?: "0%"}",
+                style = MaterialTheme.typography.bodySmall, color = SC.Muted,
+            )
+        }
+        ScCard {
+            Text("Additional indicators", style = MaterialTheme.typography.titleSmall)
+            listOf(
+                "VWAP (20-bar)" to ind.num("vwap_20"),
+                "Stochastic %K" to ind.num("stoch_k"),
+                "Stochastic %D" to ind.num("stoch_d"),
+                "Supertrend (10,3)" to ind.num("supertrend_10_3"),
+                "Ichimoku Tenkan" to ind.num("ichimoku_tenkan"),
+                "Ichimoku Kijun" to ind.num("ichimoku_kijun"),
+                "Pivot" to ind.num("pivot"),
+                "Pivot R1" to ind.num("pivot_r1"),
+                "Pivot S1" to ind.num("pivot_s1"),
+                "OBV" to ind.num("obv"),
+            ).forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(label, style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                    Text(fmtNum(value), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Text("Supertrend: ${if (ind.bool("supertrend_bull") == true) "Bullish" else if (ind.bool("supertrend_bull") == false) "Bearish" else "Unavailable"}", style = MaterialTheme.typography.bodySmall)
+        }
         ScCard {
             Text("Technical setup", style = MaterialTheme.typography.titleSmall)
             val setupColor = if (bullishChecks > bearishChecks) SC.Green else if (bearishChecks > bullishChecks) SC.Red else SC.Amber
