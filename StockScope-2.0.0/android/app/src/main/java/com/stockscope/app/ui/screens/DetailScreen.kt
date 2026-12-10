@@ -286,7 +286,7 @@ private fun IndicatorSection(a: JsonObject, vm: AppViewModel, symbol: String, ma
         }
         block("RSI (14)", "rsi_14", listOf("RSI" to fmtNum(ind.num("rsi_14"), 1)))
         block("MACD", "macd", listOf("MACD" to fmtNum(ind.num("macd"), 3), "Signal" to fmtNum(ind.num("macd_signal"), 3), "Histogram" to fmtNum(ind.num("macd_hist"), 3),
-            "Crossover" to (if (ind.bool("macd_cross_up") == true) "Bullish cross today" else if (ind.bool("macd_cross_down") == true) "Bearish cross today" else "None today")))
+            "Crossover" to (if (ind.bool("macd_cross_up") == true) "Bullish cross recently" else if (ind.bool("macd_cross_down") == true) "Bearish cross recently" else "None today")))
         block("Bollinger Bands (20, 2)", "bollinger", listOf("Upper" to fmtNum(ind.num("bb_upper")), "Middle" to fmtNum(ind.num("bb_middle")), "Lower" to fmtNum(ind.num("bb_lower")), "Width" to fmtPct(ind.num("bb_width_pct"), 1, false)))
         block("Simple moving averages", "sma", listOf("SMA 20" to fmtNum(ind.num("sma_20")), "SMA 50" to fmtNum(ind.num("sma_50")), "SMA 200" to fmtNum(ind.num("sma_200"))))
         block("Exponential moving averages", "ema", listOf("EMA 20" to fmtNum(ind.num("ema_20")), "EMA 50" to fmtNum(ind.num("ema_50")), "EMA 200" to fmtNum(ind.num("ema_200"))))
