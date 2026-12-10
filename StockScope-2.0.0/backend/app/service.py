@@ -32,8 +32,8 @@ def normalize_symbol(symbol: str, market: str = "US") -> str:
     market = market.upper()
     if market != "US":
         raise ValueError("StockScope 3.0 supports US-listed symbols only")
-    if value.endswith((".NS", ".BO")):
-        raise ValueError("India exchange suffixes are not supported in StockScope 3.0")
+    if re.search(r"\.[A-Z]{2}$", value):
+        raise ValueError("Unsupported exchange suffix; use a US-listed ticker symbol")
     return value
 
 
