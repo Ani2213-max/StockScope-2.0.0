@@ -99,6 +99,21 @@ def test_india_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
     assert client.get("/api/analysis/RELIANCE.BO").status_code == 400
 
 
+def test_canadian_market_config_watchlist_and_cad_portfolio(client, fake_hub):
+    config = client.get("/api/config").json()
+    markets = {item["code"]: item for item in config["markets"]}
+    assert markets["CA"]["currency"] == "CAD"
+    assert "TSX" in markets["CA"]["name"]
+    added = client.post("/api/watchlist", json={"symbol": "SHOP", "market": "CA"}, headers=H)
+    assert added.status_code == 200 and added.json()["symbol"] == "SHOP"
+    rows = client.get("/api/watchlist?market=CA", headers=H).json()["items"]
+    assert rows[0]["symbol"] == "SHOP" and rows[0]["market"] == "CA"
+    position = client.post("/api/portfolio", json={
+        "symbol": "RY", "market": "CA", "quantity": 2, "avg_cost": 140,
+    }, headers=H)
+    assert position.status_code == 200 and position.json()["currency"] == "CAD"
+
+
 def test_failure_handling_provider_outage(client, monkeypatch):
     from app import service as svc
     monkeypatch.setattr(svc.HUB, "get_history", lambda s, p="2y": (_ for _ in ()).throw(DataUnavailable("all providers down")))
