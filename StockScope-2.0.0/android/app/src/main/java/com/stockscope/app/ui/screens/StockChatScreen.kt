@@ -60,7 +60,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
     val quantity = savedPositions.sumOf { it.num("quantity") ?: 0.0 }
     val cost = savedPositions.sumOf { (it.num("quantity") ?: 0.0) * (it.num("avg_cost") ?: 0.0) }
     val averageCost = if (quantity > 0) cost / quantity else null
-    val currency = savedPositions.firstOrNull()?.str("currency") ?: if (market == "IN") "INR" else "USD"
+    val currency = savedPositions.firstOrNull()?.str("currency") ?: if (market == "CA") "CAD" else "USD"
 
     fun submit(text: String = draft) {
         if (text.isBlank() || chat.loading) return
@@ -75,10 +75,10 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SC.Text) }
             Column(Modifier.weight(1f)) {
-                Text("Offline Stock Assistant", style = MaterialTheme.typography.titleLarge)
-                Text("${displaySymbol(symbol)} · ${if (market == "IN") "India" else "US market"}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                Text("StockScope AI", style = MaterialTheme.typography.titleLarge)
+                Text("${displaySymbol(symbol)} · ${if (market == "CA") "Canada" else "US"} market", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
                 (quoteState as? Load.Ok)?.obj?.let { q ->
-                    Text("${fmtPrice(q.num("price"), q.str("currency") ?: if (market == "IN") "INR" else "USD")}  ·  ${q.str("delay_label") ?: "Quote status unavailable"}", style = MaterialTheme.typography.labelSmall, color = SC.Amber)
+                    Text("${fmtPrice(q.num("price"), q.str("currency") ?: if (market == "CA") "CAD" else "USD")}  ·  ${q.str("delay_label") ?: "Quote status unavailable"}", style = MaterialTheme.typography.labelSmall, color = SC.Amber)
                 }
             }
             Icon(Icons.Default.AutoAwesome, null, tint = SC.Blue, modifier = Modifier.padding(end = 10.dp).size(22.dp))
@@ -114,7 +114,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
                     item {
                         ScCard {
                             Text("Ask anything about $symbol", style = MaterialTheme.typography.titleMedium)
-                            Text("Chat uses StockScope AI when the connected backend has Gemini enabled. If cloud AI is unavailable, an offline helper explains the loaded analysis. Quotes may be delayed and are not exchange real-time.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
+                            Text("StockScope AI is available free on your phone with no API key or subscription. It reviews the loaded price, technicals, fundamentals, news and your saved holding. Optional Gemini cloud chat is used only when configured; quotes may be delayed.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
                             Text("Try asking", color = SC.Blue, style = MaterialTheme.typography.labelMedium)
                             FlowRowCompat {
                                 SuggestionChip("Review my position") {
@@ -195,7 +195,7 @@ private fun ChatBubble(line: StockChatLine) {
             border = androidx.compose.foundation.BorderStroke(1.dp, if (user) SC.Blue.copy(alpha = 0.35f) else SC.Outline),
         ) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (user) "YOU" else "OFFLINE STOCK ASSISTANT", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(if (user) "YOU" else "STOCKSCOPE AI", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(line.content, color = SC.Text, style = MaterialTheme.typography.bodyMedium)
             }
         }
