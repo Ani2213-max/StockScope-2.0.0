@@ -117,14 +117,18 @@ def label_quote(price: float, previous: float | None, as_of: float | None, sessi
                 currency: str | None, provider: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     now = time.time()
     age_min = (now - as_of) / 60 if as_of else None
+    exchange = str((extra or {}).get("exchange") or "").lower()
+    canadian_exchange = any(name in exchange for name in ("toronto", "tsx", "canadian securities", "tsx venture", "cboe canada"))
     if session == "Unknown" or as_of is None:
         status, label = "unknown", "Timestamp unavailable: treat as delayed or stale"
     elif session.startswith("Closed"):
-        status, label = "last_close", "Market closed: last available price (not live)"
+        status, label = "last_close", "Market closed: latest available close"
     elif age_min is not None and age_min > 60:
         status, label = "stale", f"Stale: last update {age_min:.0f} min ago"
+    elif canadian_exchange:
+        status, label = "realtime", "Yahoo Finance lists this Canadian exchange feed as real-time; check the quote timestamp"
     else:
-        status, label = "delayed", "Delayed: Yahoo Finance data is typically ~15 min behind and is not exchange real-time"
+        status, label = "delayed", "Delayed: Yahoo Finance data may be behind the exchange; it is not independently verified real-time"
     change = (price - previous) if previous else None
     q = {"price": float(price), "previous_close": previous, "change": change,
          "change_pct": (change / previous * 100) if previous else None, "currency": currency,
