@@ -25,11 +25,12 @@ import com.stockscope.app.vm.AppViewModel
 private data class Dest(val route: String, val label: String, val icon: ImageVector)
 
 private val DESTS = listOf(
-    Dest("home", "Home", Icons.Default.Home),
-    Dest("discover", "Discover", Icons.Default.Explore),
-    Dest("portfolio", "Portfolio", Icons.Default.PieChart),
+    Dest("home", "Markets", Icons.Default.Public),
     Dest("watchlist", "Watchlist", Icons.Default.Star),
-    Dest("more", "More", Icons.Default.MoreHoriz),
+    Dest("charts", "Charts", Icons.Default.ShowChart),
+    Dest("alerts", "Alerts", Icons.Default.Notifications),
+    Dest("screener", "Screener", Icons.Default.Tune),
+    Dest("settings", "Settings", Icons.Default.Settings),
 )
 
 @Composable
@@ -39,7 +40,7 @@ fun AppRoot(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val openStock: (String, String) -> Unit = { sym, m -> if (sym.isNotBlank()) nav.navigate("detail/$m/${Uri.encode(sym)}") }
+    val openStock: (String, String) -> Unit = { sym, _ -> if (sym.isNotBlank()) nav.navigate("detail/US/${Uri.encode(sym)}") }
 
     Scaffold(
         containerColor = SC.Bg,
@@ -49,17 +50,22 @@ fun AppRoot(vm: AppViewModel) {
             if (!immersive) {
                 Column(Modifier.navigationBarsPadding()) {
                     Disclaimer()
-                    Row(Modifier.fillMaxWidth().background(Color0F1A33).height(58.dp)) {
+                    Row(Modifier.fillMaxWidth().background(Color0F1A33).height(62.dp)) {
                         DESTS.forEach { d ->
-                            val selected = route == d.route || (d.route == "more" && (route == "screener" || route == "alerts" || route == "settings"))
+                            val selected = route == d.route
                             Column(
                                 Modifier.weight(1f).fillMaxHeight().clickable {
-                                    nav.navigate(d.route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
+                                    nav.navigate(d.route) {
+                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 },
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
                             ) {
-                                Icon(d.icon, d.label, tint = if (selected) SC.Blue else SC.Muted, modifier = Modifier.size(21.dp))
-                                Text(d.label, fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, color = if (selected) SC.Blue else SC.Muted)
+                                Icon(d.icon, d.label, tint = if (selected) SC.Blue else SC.Muted, modifier = Modifier.size(20.dp))
+                                Text(d.label, fontSize = 9.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, color = if (selected) SC.Blue else SC.Muted)
                             }
                         }
                     }
@@ -70,6 +76,7 @@ fun AppRoot(vm: AppViewModel) {
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad).statusBarsPadding()) {
             composable("home") { HomeScreen(vm, openStock) }
             composable("discover") { DiscoverScreen(vm, openStock) }
+            composable("charts") { ChartsHubScreen(vm, openStock) }
             composable("screener") { ScreenerScreen(vm, openStock) }
             composable("portfolio") { PortfolioScreen(vm, openStock) }
             composable("watchlist") { WatchlistScreen(vm, openStock) }
@@ -83,19 +90,13 @@ fun AppRoot(vm: AppViewModel) {
                 )
             }
             composable("detail/{market}/{symbol}", arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType })) { e ->
-                val market = e.arguments?.getString("market") ?: "US"
                 val symbol = Uri.decode(e.arguments?.getString("symbol") ?: "")
-                DetailScreen(vm, symbol, market, onBack = { nav.popBackStack() }, onOpenChat = {
-                    nav.navigate("stock-chat/$market/${Uri.encode(symbol)}")
+                DetailScreen(vm, symbol, "US", onBack = { nav.popBackStack() }, onOpenChat = {
+                    nav.navigate("stock-chat/US/${Uri.encode(symbol)}")
                 })
             }
             composable("stock-chat/{market}/{symbol}", arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType })) { e ->
-                StockChatScreen(
-                    vm,
-                    Uri.decode(e.arguments?.getString("symbol") ?: ""),
-                    e.arguments?.getString("market") ?: "US",
-                    onBack = { nav.popBackStack() },
-                )
+                StockChatScreen(vm, Uri.decode(e.arguments?.getString("symbol") ?: ""), "US", onBack = { nav.popBackStack() })
             }
         }
     }
