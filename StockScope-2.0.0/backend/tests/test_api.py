@@ -22,11 +22,11 @@ def test_public_endpoints(client):
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and h["schema_version"] >= 3
     cfg = client.get("/api/config").json()
-    assert {m["code"] for m in cfg["markets"]} == {"US"}
+    assert {m["code"] for m in cfg["markets"]} == {"US", "CA"}
     assert cfg["default_weights"]["technical"] == pytest.approx(0.30)
     assert "educational market research" in cfg["disclaimer"]
     ids = {u["id"] for u in client.get("/api/universes").json()["universes"]}
-    assert ids == {"SP500", "NASDAQ100"}
+    assert ids == {"SP500", "NASDAQ100", "TSX50"}
     assert "rsi_14" in client.get("/api/indicators/explain").json()["explanations"]
 
 
