@@ -750,7 +750,6 @@ def home_view(market: str, device_id: str) -> dict[str, Any]:
     market = market.upper()
     idx_syms = [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")] if market == "US" else \
         [("^GSPTSE", "S&P/TSX Composite"), ("XIU.TO", "S&P/TSX 60 (XIU ETF)"), ("^VIX", "VIX")]
-               [("^NSEI", "Nifty 50"), ("^BSESN", "Sensex")]
     indices = []
     for sym, label in idx_syms:
         try:
