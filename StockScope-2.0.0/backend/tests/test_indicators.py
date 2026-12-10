@@ -40,6 +40,8 @@ def test_extended_indicators_and_breakout_fields_are_available(history):
     assert isinstance(latest["breakout_up"], bool)
     assert isinstance(latest["breakout_down"], bool)
     assert latest["obv"] is not None
+    assert latest["chart_pattern"] in {"none", "symmetrical_triangle", "ascending_triangle", "descending_triangle", "parallel_channel", "bull_flag_candidate", "bear_flag_candidate"}
+    assert 0 <= latest["pattern_strength"] <= 100
 
 
 def test_breakout_levels_exclude_the_current_bar(history):
