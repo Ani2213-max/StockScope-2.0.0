@@ -20,7 +20,7 @@ fun MoreScreen(onScreener: () -> Unit, onAlerts: () -> Unit, onSettings: () -> U
         Text("Tools and preferences", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
         MoreItem("Screener", "Filter and rank stocks by score, risk, price, and fundamentals.", Icons.Default.FilterList, onScreener)
         MoreItem("Alerts", "Manage price, signal, and news alerts.", Icons.Default.Notifications, onAlerts)
-        MoreItem("Settings", "Connection, market preferences, scoring, and notifications.", Icons.Default.Settings, onSettings)
+        MoreItem("Settings", "Connection, market coverage, scoring, and notifications.", Icons.Default.Settings, onSettings)
         ScCard {
             Text("StockScope 3.0.0", style = MaterialTheme.typography.titleSmall)
             Text("Evidence-backed research tools. Prices may be delayed; AI answers can be wrong. Always verify important information.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
