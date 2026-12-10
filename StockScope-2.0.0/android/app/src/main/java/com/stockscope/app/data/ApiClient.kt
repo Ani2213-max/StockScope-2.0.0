@@ -122,11 +122,20 @@ class ApiClient(
                 val age = asOf?.let { ((now - it) / 60.0).coerceAtLeast(0.0) }
                 val session = meta.str("marketState") ?: "Unknown"
                 val closed = session.equals("CLOSED", true)
-                val status = if (closed) "last_close" else if (age != null && age > 60) "stale" else "delayed"
+                val canadianListing = ticker.endsWith(".TO") || ticker.endsWith(".V") || ticker.endsWith(".CN")
+                val status = when {
+                    closed -> "last_close"
+                    age == null -> "unknown"
+                    age > 60 -> "stale"
+                    canadianListing -> "realtime"
+                    else -> "delayed"
+                }
                 val label = when (status) {
-                    "last_close" -> "Market closed: last available price (not live)"
+                    "last_close" -> "Market closed: latest available close"
                     "stale" -> "Stale quote: timestamp is over 60 minutes old"
-                    else -> "Yahoo Finance quote; may be delayed (not exchange real-time)"
+                    "realtime" -> "Yahoo Finance lists this Canadian exchange feed as real-time; check the quote timestamp"
+                    "unknown" -> "Quote timestamp unavailable; treat as delayed or stale"
+                    else -> "Yahoo Finance quote may be delayed; not independently verified real-time"
                 }
                 val change = previous?.let { price - it }
                 val quote = JsonObject().apply {
