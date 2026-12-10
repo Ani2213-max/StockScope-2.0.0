@@ -22,6 +22,10 @@ from .universes import UNIVERSES
 log = logging.getLogger("stockscope.service")
 HUB = ProviderHub()
 DEFAULT_DEVICE = "local"
+MARKETS = ("US", "CA")
+CA_SUFFIXES = (".TO", ".V", ".CN", ".NE")
+CURRENCY_BY_MARKET = {"US": "USD", "CA": "CAD"}
+BASE_CURRENCY = "CAD"
 
 
 # ---------------------------------------------------------------- symbols
@@ -30,16 +34,17 @@ def normalize_symbol(symbol: str, market: str = "US") -> str:
     if not re.fullmatch(r"[A-Z0-9.^=_&-]{1,20}", value):
         raise ValueError("Invalid ticker symbol")
     market = market.upper()
-    if market not in ("US", "IN"):
-        raise ValueError("Market must be US or IN")
-    if market == "IN" and not value.endswith((".NS", ".BO")) and not value.startswith("^"):
-        return value + ".NS"
+    if market not in MARKETS:
+        raise ValueError("Market must be US or CA")
+    if market == "CA" and not value.endswith(CA_SUFFIXES) and not value.startswith("^") and "=" not in value:
+        # Yahoo writes Canadian share classes with a hyphen (RCI-B.TO); accept RCI.B or RCI-B.
+        return value.replace(".", "-") + ".TO"
     return value
 
 
 def display_symbol(symbol: str, market: str) -> str:
-    # Keep the exchange suffix for BSE so NSE and BSE listings are distinguishable.
-    return symbol.removesuffix(".NS") if market == "IN" else symbol
+    # Hide the default TSX suffix; keep .V/.CN/.NE so other Canadian listings remain distinct.
+    return symbol.removesuffix(".TO") if market == "CA" else symbol
 
 
 def provider_symbol(symbol: str, market: str) -> str:
@@ -54,8 +59,7 @@ def get_universe_symbols(universe_id: str) -> tuple[list[str], str]:
         current = HUB.get_sp500_symbols()
         if current:
             return current, "FMP Stable API current S&P 500 constituents"
-    note = ("Curated starter basket of liquid constituents; not guaranteed to match the current index membership"
-            if key != "SENSEX30" else "Curated Sensex-30 style basket of BSE tickers; verify against the current index")
+    note = "Curated starter basket of liquid constituents; not guaranteed to match the current index membership"
     return UNIVERSES[key]["symbols"], note
 
 
@@ -156,7 +160,7 @@ def _universe_peers(result: dict[str, Any], have: list[dict[str, Any]], need: in
     """Find same-sector peers by profiling the first liquid members of the market's starter universe (bounded time)."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
     from .universes import UNIVERSES
-    uni = "SP500" if result["market"] == "US" else "NIFTY50"
+    uni = "SP500" if result["market"] == "US" else "TSX60"
     taken = {result["symbol"]} | {r["symbol"] for r in have}
     cands = [normalize_symbol(x, result["market"]) for x in UNIVERSES[uni]["symbols"][:24]]
     cands = [c for c in cands if c.split(".")[0] not in {t.split(".")[0] for t in taken}][:18]
@@ -429,7 +433,7 @@ def add_position(symbol: str, market: str, quantity: float, avg_cost: float, cur
         raise ValueError("Quantity must be positive and average cost cannot be negative")
     market = market.upper()
     sym = display_symbol(normalize_symbol(symbol, market), market)
-    cur = currency or ("INR" if market == "IN" else "USD")
+    cur = currency or CURRENCY_BY_MARKET.get(market, "USD")
     with db_session() as conn:
         conn.execute("INSERT INTO portfolio_positions(device_id,symbol,market,quantity,avg_cost,currency,created_at) VALUES(?,?,?,?,?,?,?)",
                      (device_id, sym, market, quantity, avg_cost, cur, time.time()))
@@ -490,6 +494,46 @@ def portfolio_metrics(positions: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def combine_totals(metrics: dict[str, Any], usd_cad: float | None) -> dict[str, Any] | None:
+    """Fold USD and CAD totals into CAD; legacy/unrecognized currencies stay excluded."""
+    if not metrics:
+        return None
+    rates: dict[str, float] = {"CAD": 1.0}
+    if usd_cad and usd_cad > 0 and math.isfinite(usd_cad):
+        rates["USD"] = float(usd_cad)
+    invested = value = 0.0
+    used, excluded = [], []
+    for cur, item in metrics.items():
+        rate = rates.get(cur)
+        if rate is None:
+            excluded.append(cur)
+            continue
+        invested += item["invested"] * rate
+        value += item["market_value"] * rate
+        used.append(cur)
+    if not used:
+        return None
+    priced_cost = sum((metrics[c]["market_value"] - metrics[c]["unrealized_pl"]) * rates[c] for c in used)
+    pl = sum(metrics[c]["unrealized_pl"] * rates[c] for c in used)
+    return {
+        "base_currency": BASE_CURRENCY, "usd_cad_rate": rates.get("USD"),
+        "currencies_included": used, "excluded_currencies": excluded,
+        "invested": round(invested, 2), "market_value": round(value, 2),
+        "unrealized_pl": round(pl, 2),
+        "unrealized_pl_pct": round(pl / priced_cost * 100, 2) if priced_cost else None,
+    }
+
+
+def _usd_cad_rate() -> tuple[float | None, str | None]:
+    try:
+        quote = HUB.get_quote("USDCAD=X")
+        price = quote.get("price")
+        return (float(price) if price else None), quote.get("as_of_utc")
+    except Exception as exc:
+        log.info("USD/CAD rate unavailable: %s", exc)
+        return None, None
+
+
 def portfolio_view(device_id: str = DEFAULT_DEVICE) -> dict[str, Any]:
     positions = get_portfolio(device_id)
     snaps = {(s["symbol"], s["market"]): s for s in latest_snapshots(None, 60)}
@@ -519,10 +563,23 @@ def portfolio_view(device_id: str = DEFAULT_DEVICE) -> dict[str, Any]:
     for row in enriched:
         mv = metrics.get(row["currency"], {}).get("market_value")
         row["allocation_pct"] = round(row["market_value"] / mv * 100, 1) if row.get("market_value") and mv else None
-    return {"positions": enriched, "totals": metrics,
-            "notes": ["USD and INR are reported separately; no currency conversion is applied.",
-                      "Market values use the latest available (possibly delayed) quote; see each position's quote label."]}
 
+    notes = [
+        "Per-currency totals are exact. The combined CAD figure converts USD holdings at the latest USD/CAD rate (delayed), so it moves with the exchange rate.",
+        "Market values use the latest available (possibly delayed) quote; see each position's quote label.",
+    ]
+    combined = None
+    if len(metrics) > 1 or "USD" in metrics:
+        rate, rate_time = _usd_cad_rate() if "USD" in metrics else (None, None)
+        combined = combine_totals(metrics, rate)
+        if combined is not None:
+            combined["fx_as_of"] = rate_time
+            if "USD" in metrics and rate is None:
+                notes.append("USD/CAD rate unavailable right now; USD holdings are left out of the combined figure.")
+            if combined["excluded_currencies"]:
+                notes.append("Legacy positions in " + ", ".join(combined["excluded_currencies"]) +
+                             " are shown separately and excluded from the combined figure.")
+    return {"positions": enriched, "totals": metrics, "combined": combined, "notes": notes}
 
 def position_size(capital: float, risk_pct: float, entry: float, stop: float, fee_pct: float = 0.1,
                   max_position_pct: float = 25.0) -> dict[str, Any]:
@@ -692,6 +749,7 @@ def register_device(device_id: str, fcm_token: str | None) -> None:
 def home_view(market: str, device_id: str) -> dict[str, Any]:
     market = market.upper()
     idx_syms = [("SPY", "S&P 500 (SPY ETF)"), ("QQQ", "NASDAQ 100 (QQQ ETF)"), ("^VIX", "VIX")] if market == "US" else \
+        [("^GSPTSE", "S&P/TSX Composite"), ("XIU.TO", "S&P/TSX 60 (XIU ETF)"), ("^VIX", "VIX")]
                [("^NSEI", "Nifty 50"), ("^BSESN", "Sensex")]
     indices = []
     for sym, label in idx_syms:
@@ -729,7 +787,7 @@ def market_news(market: str) -> dict[str, Any]:
     if cached:
         return cached
     try:
-        items, _ = HUB.get_news("^NSEI" if market == "IN" else "SPY", 14)
+        items, _ = HUB.get_news("^GSPTSE" if market == "CA" else "SPY", 14)
     except Exception:
         items = []
     from .sentiment import keyword_sentiment
