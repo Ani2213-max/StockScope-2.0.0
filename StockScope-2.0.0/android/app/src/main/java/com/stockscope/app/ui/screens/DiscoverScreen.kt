@@ -24,7 +24,7 @@ fun SymbolSearch(market: String, onGo: (String) -> Unit, modifier: Modifier = Mo
     val go = { if (text.isNotBlank()) { onGo(text.trim().uppercase()); text = "" } }
     OutlinedTextField(
         value = text, onValueChange = { text = it.take(20) }, singleLine = true, modifier = modifier.fillMaxWidth(),
-        label = { Text("Ticker (e.g. NVDA, AAPL, MSFT)") },
+        label = { Text(if (market == "CA") "Canadian ticker (e.g. RY, SHOP, TD)" else "US ticker (e.g. NVDA, AAPL, MSFT)") },
         trailingIcon = { IconButton(onClick = go) { Icon(Icons.Default.Search, "Research") } },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { go() }),
@@ -41,14 +41,14 @@ fun DiscoverScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     Page("Discover", vm, showMarket = false, onRefresh = { vm.loadDiscover() }) {
         SymbolSearch(market, onGo = { openStock(it, market) })
         Text(
-            "Search any US-listed ticker for a full research report.",
+            "Search any US or Canadian ticker for a full research report. Canada symbols default to TSX; add .V for TSXV or .CN for CSE.",
             style = MaterialTheme.typography.bodySmall, color = SC.Muted,
         )
 
         SectionTitle("Scans")
         ScCard {
             val runs = (scans as? com.stockscope.app.vm.Load.Ok)?.obj?.objs("runs").orEmpty()
-            val universes = listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
+            val universes = if (market == "CA") listOf("TSX50" to "TSX liquid leaders starter basket") else listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
             universes.forEach { (id, name) ->
                 val run = runs.firstOrNull { it.str("universe") == id }
                 Row(verticalAlignment = Alignment.CenterVertically) {
