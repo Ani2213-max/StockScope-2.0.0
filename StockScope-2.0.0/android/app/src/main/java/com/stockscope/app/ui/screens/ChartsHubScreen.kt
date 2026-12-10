@@ -29,7 +29,7 @@ fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
         val symbol = ticker.trim().uppercase()
         if (symbol.isNotBlank() && symbol.length <= 20) openStock(symbol, market)
     }
-    LaunchedEffect(Unit) { vm.loadWatchlist() }
+    LaunchedEffect(market) { vm.loadWatchlist() }
     Page("Charts", vm, onRefresh = { vm.loadWatchlist() }) {
         ScCard {
             Text("Find a stock chart", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
