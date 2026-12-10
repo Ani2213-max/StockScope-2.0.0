@@ -24,7 +24,7 @@ fun SymbolSearch(market: String, onGo: (String) -> Unit, modifier: Modifier = Mo
     val go = { if (text.isNotBlank()) { onGo(text.trim().uppercase()); text = "" } }
     OutlinedTextField(
         value = text, onValueChange = { text = it.take(20) }, singleLine = true, modifier = modifier.fillMaxWidth(),
-        label = { Text(if (market == "IN") "Ticker (e.g. RELIANCE, TCS, INFY.BO)" else "Ticker (e.g. NVDA, AAPL, MSFT)") },
+        label = { Text("Ticker (e.g. NVDA, AAPL, MSFT)") },
         trailingIcon = { IconButton(onClick = go) { Icon(Icons.Default.Search, "Research") } },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { go() }),
