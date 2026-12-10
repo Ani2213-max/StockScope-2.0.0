@@ -51,7 +51,7 @@ object SC {
 }
 
 private val darkScheme = darkColorScheme(
-    primary = SC.Blue, onPrimary = Color.White,
+    primary = SC.Blue, onPrimary = Color(0xFF061827),
     secondary = SC.Green, onSecondary = Color(0xFF06130D),
     background = SC.Bg, onBackground = SC.Text,
     surface = SC.Surface, onSurface = SC.Text,
