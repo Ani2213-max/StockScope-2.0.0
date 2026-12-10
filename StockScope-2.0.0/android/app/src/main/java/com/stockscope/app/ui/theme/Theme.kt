@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -49,13 +50,22 @@ object SC {
     }
 }
 
-private val scheme = darkColorScheme(
+private val darkScheme = darkColorScheme(
     primary = SC.Blue, onPrimary = Color.White,
     secondary = SC.Green, onSecondary = Color.Black,
     background = SC.Bg, onBackground = SC.Text,
     surface = SC.Surface, onSurface = SC.Text,
     surfaceVariant = SC.SurfaceHi, onSurfaceVariant = SC.Muted,
     outline = SC.Outline, error = SC.Red,
+)
+
+private val lightScheme = lightColorScheme(
+    primary = Color(0xFF315FC4), onPrimary = Color.White,
+    secondary = Color(0xFF16834B), onSecondary = Color.White,
+    background = Color(0xFFF4F6FA), onBackground = Color(0xFF142033),
+    surface = Color.White, onSurface = Color(0xFF142033),
+    surfaceVariant = Color(0xFFE9EEF6), onSurfaceVariant = Color(0xFF52627A),
+    outline = Color(0xFFD5DDE9), error = Color(0xFFB42318),
 )
 
 private val typo = Typography(
@@ -72,9 +82,9 @@ private val typo = Typography(
 
 val Mono = FontFamily.Monospace
 
-/** Dark navy is the default and only palette: the app is designed as a dark, terminal-style research tool. */
+/** Dark-first theme; follows the device appearance so a light palette remains available. */
 @Composable
 fun StockScopeTheme(content: @Composable () -> Unit) {
-    @Suppress("UNUSED_VARIABLE") val sys = isSystemInDarkTheme()
-    MaterialTheme(colorScheme = scheme, typography = typo, content = content)
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(colorScheme = if (dark) darkScheme else lightScheme, typography = typo, content = content)
 }
