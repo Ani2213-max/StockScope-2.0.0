@@ -60,6 +60,8 @@ def test_quote_labels_never_say_live():
     assert closed["data_status"] == "last_close"
     unknown = yahoo.label_quote(100, 99, None, "Unknown", "USD", "Finnhub")
     assert unknown["data_status"] == "unknown" and unknown["as_of_utc"] is None
+    canada = yahoo.label_quote(100, 99, now, "Open", "CAD", "Yahoo Finance", {"exchange": "Toronto Stock Exchange"})
+    assert canada["data_status"] == "realtime" and "real-time" in canada["delay_label"].lower()
     assert open_q["change_pct"] == pytest.approx(1.0101, abs=1e-3)
     for q in (open_q, stale, closed, unknown):
         assert q["provider"] and "live" not in q["delay_label"].lower().replace("not live", "")
