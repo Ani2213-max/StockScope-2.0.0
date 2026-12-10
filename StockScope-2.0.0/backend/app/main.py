@@ -319,9 +319,10 @@ def _saved_position_context(device: str, symbol: str, market: str, current_price
     """Read the authenticated device's saved holding; aggregate duplicate entries for the same ticker."""
     try:
         normalized = svc.display_symbol(svc.normalize_symbol(symbol, market), market)
+        display = svc.display_symbol(normalized, market)
         rows = [p for p in svc.get_portfolio(device)
                 if p.get("market", "US").upper() == market.upper()
-                and str(p.get("symbol", "")).upper() == normalized.upper()]
+                and str(p.get("symbol", "")).upper() == display.upper()]
         if not rows:
             return None
         quantity = sum(float(p.get("quantity") or 0) for p in rows)
