@@ -13,17 +13,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object SC {
-    val Bg = Color(0xFF0A1226)
-    val Surface = Color(0xFF111C36)
-    val SurfaceHi = Color(0xFF17254A)
-    val Outline = Color(0xFF263459)
-    val Text = Color(0xFFE6EBF5)
-    val Muted = Color(0xFF8A97B5)
+    val Bg = Color(0xFF081321)
+    val Surface = Color(0xFF14253A)
+    val SurfaceHi = Color(0xFF1C324C)
+    val Outline = Color(0xFF36536F)
+    val Text = Color(0xFFF4F8FF)
+    val Muted = Color(0xFFB2C2D5)
     val Green = Color(0xFF22C55E)
     val Red = Color(0xFFEF4444)
     val Amber = Color(0xFFF59E0B)
-    val Blue = Color(0xFF5B8DEF)
-    val Purple = Color(0xFFA78BFA)
+    val Blue = Color(0xFF54D6FF)
+    val Purple = Color(0xFFB9A2FF)
     val Neutral = Color(0xFF94A3B8)
 
     fun verdict(v: String?): Color = when (v) {
@@ -52,7 +52,7 @@ object SC {
 
 private val darkScheme = darkColorScheme(
     primary = SC.Blue, onPrimary = Color.White,
-    secondary = SC.Green, onSecondary = Color.Black,
+    secondary = SC.Green, onSecondary = Color(0xFF06130D),
     background = SC.Bg, onBackground = SC.Text,
     surface = SC.Surface, onSurface = SC.Text,
     surfaceVariant = SC.SurfaceHi, onSurfaceVariant = SC.Muted,
