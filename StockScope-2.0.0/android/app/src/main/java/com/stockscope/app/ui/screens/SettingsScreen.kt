@@ -83,7 +83,7 @@ fun SettingsScreen(vm: AppViewModel, openPortfolio: () -> Unit) {
         ScCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Market coverage", Modifier.weight(1f))
-                Text("US-listed stocks and ETFs", color = SC.Muted, style = MaterialTheme.typography.bodySmall)
+                Text("US + Canada (NYSE, NASDAQ, TSX, TSXV, CSE)", color = SC.Muted, style = MaterialTheme.typography.bodySmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -92,6 +92,7 @@ fun SettingsScreen(vm: AppViewModel, openPortfolio: () -> Unit) {
                 }
                 Switch(checked = bg, onCheckedChange = { bg = it; vm.setBackgroundAlerts(it) })
             }
+            KV("AI assistant", "Available on device", note = "Free local analysis assistant; no AI API key or subscription required. Optional Gemini cloud chat depends on server setup.")
             KV("Device ID", s.deviceId, note = "Identifies your watchlist and portfolio on the server (no account needed)")
         }
 
