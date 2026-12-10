@@ -84,6 +84,75 @@ def calculate_indicators(history: pd.DataFrame) -> pd.DataFrame:
     df["ATR_PCT"] = atr / close.replace(0, np.nan) * 100
     df["GOLDEN_CROSS"] = (df["SMA_50"] > df["SMA_200"]) & (df["SMA_50"].shift(1) <= df["SMA_200"].shift(1))
     df["DEATH_CROSS"] = (df["SMA_50"] < df["SMA_200"]) & (df["SMA_50"].shift(1) >= df["SMA_200"].shift(1))
+
+    # VWAP (rolling 20-bar proxy for daily histories; intraday feeds use the same formula per session).
+    typical = (high + low + close) / 3
+    pv = typical * volume
+    df["VWAP_20"] = pv.rolling(20, min_periods=1).sum() / volume.rolling(20, min_periods=1).sum().replace(0, np.nan)
+
+    # Stochastic oscillator (14,3).
+    low14, high14 = low.rolling(14, min_periods=14).min(), high.rolling(14, min_periods=14).max()
+    df["STOCH_K"] = 100 * (close - low14) / (high14 - low14).replace(0, np.nan)
+    df["STOCH_D"] = df["STOCH_K"].rolling(3, min_periods=3).mean()
+
+    # Ichimoku components (unshifted values for analysis; chart displacement is a presentation concern).
+    tenkan = (high.rolling(9, min_periods=9).max() + low.rolling(9, min_periods=9).min()) / 2
+    kijun = (high.rolling(26, min_periods=26).max() + low.rolling(26, min_periods=26).min()) / 2
+    span_b = (high.rolling(52, min_periods=52).max() + low.rolling(52, min_periods=52).min()) / 2
+    df["ICHIMOKU_TENKAN"] = tenkan
+    df["ICHIMOKU_KIJUN"] = kijun
+    df["ICHIMOKU_SPAN_A"] = (tenkan + kijun) / 2
+    df["ICHIMOKU_SPAN_B"] = span_b
+
+    # On-balance volume and classic daily pivot levels.
+    direction = np.sign(close.diff()).fillna(0)
+    df["OBV"] = (direction * volume.fillna(0)).cumsum()
+    df["PIVOT"] = (high.shift(1) + low.shift(1) + close.shift(1)) / 3
+    df["PIVOT_R1"] = 2 * df["PIVOT"] - low.shift(1)
+    df["PIVOT_S1"] = 2 * df["PIVOT"] - high.shift(1)
+
+    # Supertrend (10, 3); state is calculated sequentially to avoid look-ahead.
+    st_atr = tr.ewm(alpha=1 / 10, adjust=False, min_periods=10).mean()
+    mid_hl = (high + low) / 2
+    upper = mid_hl + 3 * st_atr
+    lower = mid_hl - 3 * st_atr
+    final_upper = upper.copy()
+    final_lower = lower.copy()
+    for i in range(1, len(df)):
+        if pd.notna(final_upper.iloc[i - 1]) and pd.notna(close.iloc[i - 1]):
+            final_upper.iloc[i] = upper.iloc[i] if (upper.iloc[i] < final_upper.iloc[i - 1] or close.iloc[i - 1] > final_upper.iloc[i - 1]) else final_upper.iloc[i - 1]
+            final_lower.iloc[i] = lower.iloc[i] if (lower.iloc[i] > final_lower.iloc[i - 1] or close.iloc[i - 1] < final_lower.iloc[i - 1]) else final_lower.iloc[i - 1]
+    trend = pd.Series(index=df.index, dtype=float)
+    for i in range(len(df)):
+        if i == 0 or pd.isna(st_atr.iloc[i]):
+            trend.iloc[i] = np.nan
+        elif pd.isna(trend.iloc[i - 1]):
+            trend.iloc[i] = final_lower.iloc[i] if close.iloc[i] >= mid_hl.iloc[i] else final_upper.iloc[i]
+        elif close.iloc[i] > final_upper.iloc[i - 1]:
+            trend.iloc[i] = final_lower.iloc[i]
+        elif close.iloc[i] < final_lower.iloc[i - 1]:
+            trend.iloc[i] = final_upper.iloc[i]
+        else:
+            trend.iloc[i] = trend.iloc[i - 1]
+    df["SUPERTREND_10_3"] = trend
+    df["SUPERTREND_BULL"] = close >= trend
+
+    # Squeeze and breakout checks use prior-bar levels, not a range containing the breakout bar.
+    df["BB_SQUEEZE"] = df["BB_WIDTH_PCT"] <= df["BB_WIDTH_PCT"].rolling(120, min_periods=30).quantile(0.20)
+    prior_resistance = high.shift(1).rolling(20, min_periods=10).max()
+    prior_support = low.shift(1).rolling(20, min_periods=10).min()
+    df["BREAKOUT_LEVEL"] = prior_resistance
+    df["BREAKDOWN_LEVEL"] = prior_support
+    df["BREAKOUT_UP"] = (close > prior_resistance) & (close.shift(1) <= prior_resistance.shift(1))
+    df["BREAKOUT_DOWN"] = (close < prior_support) & (close.shift(1) >= prior_support.shift(1))
+    df["BREAKOUT_FALSE_WARNING"] = ((close > prior_resistance) & (close <= prior_resistance * 1.005) & (df["VOLUME_RATIO"] < 1.2)) | ((close < prior_support) & (close >= prior_support * 0.995) & (df["VOLUME_RATIO"] < 1.2))
+    df["BREAKOUT_CONFIDENCE"] = (
+        35
+        + (df["VOLUME_RATIO"].fillna(0).clip(0, 3) / 3 * 30)
+        + df["ADX_14"].fillna(0).clip(0, 40) / 40 * 20
+        + df["BB_SQUEEZE"].fillna(False).astype(float) * 15
+    ).clip(0, 100)
+
     return df.replace([np.inf, -np.inf], np.nan)
 
 
@@ -94,6 +163,9 @@ def latest_indicators(frame: pd.DataFrame) -> dict:
         "BB_UPPER", "BB_MIDDLE", "BB_LOWER", "BB_WIDTH_PCT", "SMA_20", "SMA_50", "SMA_200",
         "EMA_20", "EMA_50", "EMA_200", "ADX_14", "ATR_14", "ATR_PCT", "VOLUME_SMA_20", "VOLUME_RATIO",
         "SUPPORT_20", "RESISTANCE_20", "SUPPORT_60", "RESISTANCE_60", "PLUS_DI", "MINUS_DI",
+        "VWAP_20", "STOCH_K", "STOCH_D", "ICHIMOKU_TENKAN", "ICHIMOKU_KIJUN", "ICHIMOKU_SPAN_A",
+        "ICHIMOKU_SPAN_B", "OBV", "PIVOT", "PIVOT_R1", "PIVOT_S1", "SUPERTREND_10_3",
+        "BREAKOUT_LEVEL", "BREAKDOWN_LEVEL", "BREAKOUT_CONFIDENCE",
     ]
     output = {}
     for key in fields:
@@ -110,5 +182,12 @@ def latest_indicators(frame: pd.DataFrame) -> dict:
     vol = frame["Volume"]
     v20, v60 = vol.tail(20).mean(), vol.tail(60).mean()
     output["volume_trend_20_60"] = float(v20 / v60) if len(vol.dropna()) >= 60 and v60 else None
+    latest = frame.iloc[-1]
+    output["supertrend_bull"] = bool(latest.get("SUPERTREND_BULL")) if pd.notna(latest.get("SUPERTREND_BULL")) else None
+    output["bb_squeeze"] = bool(latest.get("BB_SQUEEZE")) if pd.notna(latest.get("BB_SQUEEZE")) else False
+    output["breakout_up"] = bool(latest.get("BREAKOUT_UP")) if pd.notna(latest.get("BREAKOUT_UP")) else False
+    output["breakout_down"] = bool(latest.get("BREAKOUT_DOWN")) if pd.notna(latest.get("BREAKOUT_DOWN")) else False
+    output["breakout_false_warning"] = bool(latest.get("BREAKOUT_FALSE_WARNING")) if pd.notna(latest.get("BREAKOUT_FALSE_WARNING")) else False
+    output["breakout_confidence"] = output.get("breakout_confidence")
     output["bars"] = int(frame["Close"].notna().sum())
     return output
