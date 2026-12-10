@@ -127,8 +127,8 @@ def auth(request: Request, x_api_key: str | None = Header(default=None), x_devic
 
 def market_param(market: str) -> str:
     m = market.upper()
-    if m not in ("US", "IN"):
-        raise HTTPException(400, "market must be US or IN")
+    if m not in svc.MARKETS:
+        raise HTTPException(400, "market must be US or CA")
     return m
 
 
@@ -198,9 +198,9 @@ def health():
 @app.get("/api/config")
 def config_status(device: str = Depends(auth)):
     return {
-        "default_market": DEFAULT_MARKET if DEFAULT_MARKET in ("US", "IN") else "US",
+        "default_market": DEFAULT_MARKET if DEFAULT_MARKET in svc.MARKETS else "US",
         "markets": [{"code": "US", "name": "United States (NYSE, NASDAQ)", "currency": "USD"},
-                    {"code": "IN", "name": "India (NSE, BSE)", "currency": "INR"}],
+                    {"code": "CA", "name": "Canada (TSX, TSX Venture)", "currency": "CAD"}],
         "default_weights": DEFAULT_WEIGHTS, "default_thresholds": DEFAULT_THRESHOLDS,
         "providers": {
             "yfinance": "installed" if importlib.util.find_spec("yfinance") else "missing",
@@ -331,7 +331,7 @@ def _saved_position_context(device: str, symbol: str, market: str, current_price
             "quantity": round(quantity, 8),
             "average_entry_price": round(average_cost, 6),
             "cost_basis": round(cost_total, 2),
-            "currency": rows[0].get("currency") or ("INR" if market == "IN" else "USD"),
+            "currency": rows[0].get("currency") or svc.CURRENCY_BY_MARKET.get(market, "USD"),
             "saved_lots": len(rows),
         }
         if current_price is not None and current_price > 0:
@@ -582,7 +582,7 @@ async def daily_scan_loop() -> None:
     while True:
         try:
             runs = {r["universe"]: r for r in svc.scan_status()["runs"]}
-            for key in ("SP500", "NASDAQ100", "NIFTY50"):
+            for key in ("SP500", "NASDAQ100", "TSX60"):
                 r = runs.get(key)
                 if not r or not r.get("finished_at") or time.time() - r["finished_at"] > 20 * 3600:
                     await asyncio.to_thread(svc.run_scan, key)
