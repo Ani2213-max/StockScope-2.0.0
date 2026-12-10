@@ -80,7 +80,7 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         DELETE FROM notifications WHERE market = 'IN' OR upper(COALESCE(symbol, '')) LIKE '%.NS' OR upper(COALESCE(symbol, '')) LIKE '%.BO';
         DELETE FROM analysis_snapshots WHERE market = 'IN' OR upper(symbol) LIKE '%.NS' OR upper(symbol) LIKE '%.BO';
         DELETE FROM scan_runs WHERE market = 'IN' OR universe IN ('NIFTY50', 'SENSEX30');
-        DELETE FROM cache WHERE cache_key LIKE '%IN%' OR cache_key LIKE '%NIFTY%' OR cache_key LIKE '%SENSEX%';
+        DELETE FROM cache WHERE cache_key LIKE 'bars:%.NS:%' OR cache_key LIKE 'bars:%.BO:%' OR cache_key LIKE 'analysis:%.NS:%' OR cache_key LIKE 'analysis:%.BO:%' OR cache_key LIKE 'market-news:IN%';
     """),
 ]
 
