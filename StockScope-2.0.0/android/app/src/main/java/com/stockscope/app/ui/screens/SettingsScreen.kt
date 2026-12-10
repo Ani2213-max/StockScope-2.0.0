@@ -17,7 +17,7 @@ import com.stockscope.app.vm.AppViewModel
 import com.stockscope.app.vm.Load
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, openPortfolio: () -> Unit) {
     val s = vm.settings
     var url by remember { mutableStateOf(s.baseUrl) }
     var key by remember { mutableStateOf(s.apiKey) }
@@ -29,6 +29,12 @@ fun SettingsScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.testConnection() }
 
     Page("Settings", vm) {
+        SectionTitle("Portfolio")
+        ScCard {
+            Text("Manage your holdings", style = MaterialTheme.typography.titleSmall)
+            Text("Review positions, average cost, market value and profit/loss.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            Button(onClick = openPortfolio, modifier = Modifier.fillMaxWidth()) { Text("Open portfolio") }
+        }
         SectionTitle("Backend connection")
         ScCard {
             OutlinedTextField(url, { url = it.trim() }, label = { Text("Backend URL (https)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
