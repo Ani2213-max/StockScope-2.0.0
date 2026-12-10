@@ -209,6 +209,8 @@ def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
         "symbol": "AAPL", "market": "US",
         "messages": [
             {"role": "user", "content": "Review my position."},
+            {"role": "assistant", "content": "The supplied analysis shows moderate upside but some valuation risk."},
+            {"role": "user", "content": "How does that change if I hold for a year?"},
         ],
         "stock_context": {"symbol": "AAPL", "quote": {"price": 165}, "score": 72, "verdict": "Buy"},
     }, headers=H)
@@ -224,6 +226,9 @@ def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
     system = captured["body"]["systemInstruction"]["parts"][0]["text"]
     assert "stockscope" in system.lower()
     assert "saved_portfolio_position" in system
+    assert [turn["role"] for turn in captured["body"]["contents"]] == ["user", "model", "user"]
+    assert "valuation risk" in captured["body"]["contents"][1]["parts"][0]["text"]
+    assert "hold for a year" in captured["body"]["contents"][2]["parts"][0]["text"]
 
 
 def test_stock_chat_validates_last_message_role(client, monkeypatch):
