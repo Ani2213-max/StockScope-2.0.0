@@ -547,7 +547,7 @@ def position_size(capital: float, risk_pct: float, entry: float, stop: float, fe
 
 # ---------------------------------------------------------------- alerts
 ALERT_KINDS = {"verdict", "price_above", "price_below", "rsi_above", "rsi_below", "macd_cross_up", "macd_cross_down",
-               "unusual_volume", "news", "earnings"}
+               "golden_cross", "death_cross", "unusual_volume", "news", "earnings"}
 
 
 def create_alert(symbol: str, market: str, kind: str = "verdict", threshold: float | None = None, verdict: str = "Buy",
@@ -606,6 +606,10 @@ def evaluate_alert(alert: dict[str, Any], a: dict[str, Any]) -> str | None:
         return f"{sym} MACD crossed above its signal line recently."
     if kind == "macd_cross_down" and ind.get("macd_cross_down"):
         return f"{sym} MACD crossed below its signal line recently."
+    if kind == "golden_cross" and ind.get("golden_cross"):
+        return f"{sym} had a 50-day SMA golden cross above its 200-day SMA within the last 20 sessions."
+    if kind == "death_cross" and ind.get("death_cross"):
+        return f"{sym} had a 50-day SMA death cross below its 200-day SMA within the last 20 sessions."
     if kind == "unusual_volume":
         vr = ind.get("volume_ratio")
         if vr is not None and vr >= (th or 2.0):
