@@ -1,11 +1,11 @@
-# StockScope 3.0.1
+# StockScope 3.1.0
 
-StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.0 is US-market only. It provides evidence-backed research signals, not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
+StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.1 supports US and Canadian listings. It provides evidence-backed research signals, not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
 ## What's new in 3.0.0
 
 - Reworked the primary navigation into six dedicated destinations: Markets, Watchlist, Charts, Alerts, Screener and Settings. Portfolio and the stock research/chat pages remain accessible.
-- US-only market scope: removed NSE/BSE, Nifty/Sensex, INR and India-specific ticker handling. A database migration removes legacy India-only watchlist, portfolio, alert, notification, scan and cached market records while retaining US data.
+- Dual-market coverage: US listings (NYSE/NASDAQ) and Canadian listings (TSX, TSXV and CSE). Canadian TSX symbols default to Yahoo Finance .TO tickers; use .V for TSXV and .CN for CSE. A curated TSX leaders basket can be scanned.
 - Added a dark-first theme with an optional light palette that follows the device appearance.
 - Added a dedicated Charts launcher and one-tap handoff to TradingView in the installed app or browser. The in-app chart remains available in stock detail.
 - Expanded technical calculations with VWAP, Stochastic, Supertrend, Ichimoku components, OBV, pivot levels, Bollinger squeeze and prior-range breakout/breakdown checks.
@@ -13,13 +13,13 @@ StockScope is a dark-first Android stock research app built with Kotlin, Jetpack
 - Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.
 - Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
 - Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
-- Android version metadata is now 3.0.1 (versionCode 5).
+- Android version metadata is now 3.1.0 (versionCode 6).
 
 ## Markets and data
 
-- Supported market: US-listed stocks and ETFs (NYSE/NASDAQ).
+- Supported markets: US-listed stocks and ETFs (NYSE/NASDAQ), plus Canadian listings (TSX/TSXV/CSE). CAD and USD portfolios are valued separately; totals are not converted between currencies.
 - Starter universes: S&P 500 and NASDAQ 100 curated baskets. They are not represented as guaranteed current index constituents.
-- Yahoo Finance is the no-key quote/history source where available. Quote freshness is explicitly labelled; data is not described as real-time when it is delayed or stale.
+- Yahoo Finance is the no-key quote/history source where available, including Canadian symbols. Quote freshness is explicitly labelled; data is not described as real-time when it is delayed or stale.
 - Optional providers (FRED, Finnhub, FMP, NewsAPI and Gemini) require server-side configuration. No provider secret is embedded in the Android app.
 
 ## Technical analysis
@@ -40,7 +40,7 @@ gradle --no-daemon assembleDebug
 APK output:
 `StockScope-2.0.0/android/app/build/outputs/apk/debug/app-debug.apk`
 
-The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.0.1-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
+The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.1.0-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
 
 ## Backend
 
@@ -53,7 +53,7 @@ cp .env.example .env
 uvicorn app.main:app --port 8000
 ```
 
-Set `STOCKSCOPE_API_KEY` on the backend and configure the matching API URL/key in the app's Settings. Optional AI chat requires a server-side `GEMINI_API_KEY`; the app falls back to its local assistant when remote AI is unavailable. Do not put API keys in source control or the APK.
+Set `STOCKSCOPE_API_KEY` on the backend and configure the matching API URL/key in the app's Settings. StockScope AI includes a free on-device evidence assistant with no API key or subscription. It explains the loaded analysis and saved holding using transparent rules/templates; it is not a hosted generative LLM and does not invent price targets. Optional Gemini cloud chat requires server-side `GEMINI_API_KEY`. Do not put API keys in source control or the APK.
 
 Run backend tests with:
 
