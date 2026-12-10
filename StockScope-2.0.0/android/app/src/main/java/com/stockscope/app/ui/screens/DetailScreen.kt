@@ -37,7 +37,7 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
         while (true) { kotlinx.coroutines.delay(60_000); vm.loadQuote(symbol, market) }
     }
     var showAdd by remember { mutableStateOf(false) }
-    if (showAdd) AddPositionDialog(initialSymbol = symbol, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
+    if (showAdd) AddPositionDialog(initialSymbol = symbol, initialMarket = market, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
     Page(displaySymbol(symbol), vm, onRefresh = { vm.loadDetail(symbol, market, force = true); vm.loadQuote(symbol, market) }, actions = {
         TextButton(onClick = onBack) { Text("Back") }
     }) {
@@ -49,7 +49,7 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
                 OutlinedButton(onClick = { showAdd = true }, Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Add to portfolio", maxLines = 1) }
             }
             VerdictSection(a)
-            ChartsSection(a, symbol)
+            ChartsSection(a, symbol, market)
             TradePlanSection(a, vm)
             ScenarioSection(a)
             IndicatorSection(a, vm, symbol, market)
@@ -133,12 +133,19 @@ private fun VerdictSection(a: JsonObject) {
 }
 
 @Composable
-private fun ChartsSection(a: JsonObject, symbol: String) {
+private fun ChartsSection(a: JsonObject, symbol: String, market: String) {
     val context = LocalContext.current
     var showAdvancedChart by remember { mutableStateOf(false) }
-    var chartLoading by remember(symbol) { mutableStateOf(true) }
-    val advancedChartUrl = remember(symbol) {
-        "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true"
+    val tradingViewSymbol = remember(symbol, market) {
+        if (market == "CA") when {
+            symbol.endsWith(".V", true) -> "TSXV:${symbol.removeSuffix(".V")}"
+            symbol.endsWith(".CN", true) -> "CSE:${symbol.removeSuffix(".CN")}"
+            else -> "TSX:${symbol.removeSuffix(".TO")}"
+        } else symbol
+    }
+    var chartLoading by remember(symbol, market) { mutableStateOf(true) }
+    val advancedChartUrl = remember(tradingViewSymbol) {
+        "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(tradingViewSymbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true"
     }
     val all = remember(a) { parseBars(a.objs("chart")) }
     var range by remember { mutableStateOf(126) }
@@ -155,7 +162,7 @@ private fun ChartsSection(a: JsonObject, symbol: String) {
         }
         OutlinedButton(
             onClick = {
-                val url = "https://www.tradingview.com/chart/?symbol=${Uri.encode(symbol)}"
+                val url = "https://www.tradingview.com/chart/?symbol=${Uri.encode(tradingViewSymbol)}"
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                 runCatching { context.startActivity(intent) }
             },
