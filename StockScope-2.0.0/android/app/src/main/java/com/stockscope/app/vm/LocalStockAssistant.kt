@@ -71,14 +71,15 @@ internal object LocalStockAssistant {
 
     private fun macdCrossRead(data: JsonObject): String {
         val ind = data.getAsJsonObject("indicators") ?: return "Indicator data is unavailable."
+        val histogram = ind.get("macd_hist")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
         return when {
             display(ind.get("macd_cross_up")) == "true" ->
                 "MACD crossed above its signal line recently: a bullish momentum clue, stronger when MACD is above zero and price is above its 50-day average."
             display(ind.get("macd_cross_down")) == "true" ->
                 "MACD crossed below its signal line recently: a bearish momentum clue, stronger when MACD is below zero and price is below its 50-day average."
-            (ind.get("macd_hist")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble ?: 0.0) > 0 ->
+            histogram != null && histogram > 0 ->
                 "MACD is currently above its signal line, but no recent crossover is flagged."
-            ind.has("macd_hist") ->
+            histogram != null ->
                 "MACD is currently below its signal line, but no recent crossover is flagged."
             else -> "MACD crossover data is unavailable."
         }
