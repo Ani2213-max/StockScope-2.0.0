@@ -4,6 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebSettings
+import android.webkit.WebViewClient
+import android.graphics.Bitmap
+import android.view.View
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -133,6 +136,10 @@ private fun VerdictSection(a: JsonObject) {
 private fun ChartsSection(a: JsonObject, symbol: String) {
     val context = LocalContext.current
     var showAdvancedChart by remember { mutableStateOf(false) }
+    var chartLoading by remember(symbol) { mutableStateOf(true) }
+    val advancedChartUrl = remember(symbol) {
+        "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true"
+    }
     val all = remember(a) { parseBars(a.objs("chart")) }
     var range by remember { mutableStateOf(126) }
     var mode by remember { mutableStateOf(ChartMode.Line) }
@@ -167,22 +174,60 @@ private fun ChartsSection(a: JsonObject, symbol: String) {
                             Text("$symbol advanced chart", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             TextButton(onClick = { showAdvancedChart = false }) { Text("Close") }
                         }
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { ctx ->
-                                WebView(ctx).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                    val chartUrl = "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true&saveimage=1"
-                                    loadUrl(chartUrl)
+                        Box(Modifier.fillMaxSize()) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { ctx ->
+                                    WebView(ctx).apply {
+                                        settings.javaScriptEnabled = true
+                                        settings.domStorageEnabled = true
+                                        settings.databaseEnabled = true
+                                        settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                                        settings.loadsImagesAutomatically = true
+                                        settings.blockNetworkImage = false
+                                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                        settings.javaScriptCanOpenWindowsAutomatically = false
+                                        settings.setSupportMultipleWindows(false)
+                                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                                        overScrollMode = View.OVER_SCROLL_NEVER
+                                        webViewClient = object : WebViewClient() {
+                                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                                chartLoading = true
+                                            }
+                                            override fun onPageFinished(view: WebView?, url: String?) {
+                                                chartLoading = false
+                                            }
+                                        }
+                                        tag = advancedChartUrl
+                                        loadUrl(advancedChartUrl)
+                                    }
+                                },
+                                update = { view ->
+                                    // Compose may recompose frequently; reload only when the ticker actually changes.
+                                    if (view.tag != advancedChartUrl) {
+                                        chartLoading = true
+                                        view.tag = advancedChartUrl
+                                        view.loadUrl(advancedChartUrl)
+                                    }
+                                },
+                            )
+                            if (chartLoading) {
+                                Surface(
+                                    modifier = Modifier.align(Alignment.Center),
+                                    color = SC.Surface.copy(alpha = 0.96f),
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        Text("Loading chart…", color = SC.Text, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
-                            },
-                            update = { view ->
-                                val chartUrl = "https://www.tradingview.com/widgetembed/?symbol=${Uri.encode(symbol)}&interval=D&theme=dark&style=1&withdateranges=1&hideideas=1&allow_symbol_change=true&saveimage=1"
-                                if (view.url != chartUrl) view.loadUrl(chartUrl)
-                            },
-                        )
+                            }
+                        }
                     }
                 }
             }
