@@ -27,7 +27,7 @@ fun PortfolioScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     val market by vm.market.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadPortfolio() }
-    if (showAdd) AddPositionDialog(market, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
+    if (showAdd) AddPositionDialog(onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
     Page("Portfolio", vm, onRefresh = { vm.loadPortfolio() }, actions = {
         FilledTonalButton(onClick = { showAdd = true }, contentPadding = PaddingValues(horizontal = 12.dp)) { Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Add") }
     }) {
@@ -94,24 +94,22 @@ fun PositionCard(p: JsonObject, onOpen: () -> Unit, onDelete: () -> Unit) {
 }
 
 @Composable
-fun AddPositionDialog(defaultMarket: String, initialSymbol: String = "", onDismiss: () -> Unit, onAdd: (String, String, Double, Double) -> Unit) {
+fun AddPositionDialog(initialSymbol: String = "", onDismiss: () -> Unit, onAdd: (String, String, Double, Double) -> Unit) {
     var symbol by remember { mutableStateOf(initialSymbol) }
     var qty by remember { mutableStateOf("") }
     var cost by remember { mutableStateOf("") }
-    var market by remember { mutableStateOf(defaultMarket) }
     val valid = symbol.isNotBlank() && (qty.toDoubleOrNull() ?: 0.0) > 0 && (cost.toDoubleOrNull() ?: 0.0) > 0
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add position") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SelectChip("US", market == "US") { market = "US" }; SelectChip("India", market == "IN") { market = "IN" } }
                 OutlinedTextField(symbol, { symbol = it.uppercase().take(20) }, label = { Text("Symbol") }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
                 OutlinedTextField(qty, { qty = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, label = { Text("Quantity") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 OutlinedTextField(cost, { cost = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, label = { Text("Average purchase price") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             }
         },
-        confirmButton = { TextButton(enabled = valid, onClick = { onAdd(symbol, market, qty.toDouble(), cost.toDouble()) }) { Text("Add") } },
+        confirmButton = { TextButton(enabled = valid, onClick = { onAdd(symbol, "US", qty.toDouble(), cost.toDouble()) }) { Text("Add") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
