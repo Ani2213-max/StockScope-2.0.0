@@ -1,4 +1,5 @@
 name: Build StockScope Android APK
+# Run backend tests and Android unit tests before publishing either APK artifact.
 
 on:
   workflow_dispatch:
