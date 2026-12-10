@@ -76,7 +76,7 @@ fun AppRoot(vm: AppViewModel) {
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad).statusBarsPadding()) {
             composable("home") { HomeScreen(vm, openStock) }
             composable("discover") { DiscoverScreen(vm, openStock) }
-            composable("charts") { ChartsHubScreen(vm, openStock) }
+            composable("charts") { ChartsHubScreen(vm, openStock) { nav.navigate("portfolio") } }
             composable("screener") { ScreenerScreen(vm, openStock) }
             composable("portfolio") { PortfolioScreen(vm, openStock) }
             composable("watchlist") { WatchlistScreen(vm, openStock) }
