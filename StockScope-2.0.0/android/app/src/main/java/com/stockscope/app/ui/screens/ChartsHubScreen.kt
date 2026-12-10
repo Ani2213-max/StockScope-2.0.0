@@ -23,10 +23,11 @@ import com.stockscope.app.vm.AppViewModel
 @Composable
 fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     val state by vm.watchlist.collectAsState()
+    val market by vm.market.collectAsState()
     var ticker by remember { mutableStateOf("") }
     val searchStock: () -> Unit = {
         val symbol = ticker.trim().uppercase()
-        if (symbol.isNotBlank() && symbol.length <= 20) openStock(symbol, "US")
+        if (symbol.isNotBlank() && symbol.length <= 20) openStock(symbol, market)
     }
     LaunchedEffect(Unit) { vm.loadWatchlist() }
     Page("Charts", vm, onRefresh = { vm.loadWatchlist() }) {
@@ -38,7 +39,7 @@ fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = { Text("Search by ticker") },
-                placeholder = { Text("AAPL, NVDA, MSFT") },
+                placeholder = { Text(if (market == "CA") "RY, SHOP, TD or CNR" else "AAPL, NVDA, MSFT") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = SC.Blue) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { searchStock() }),
@@ -48,7 +49,7 @@ fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text("Open stock chart")
             }
-            Text("Search any US-listed symbol to open its chart, indicators and research.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            Text("Search any US or Canadian symbol to open its chart, indicators and research.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
         }
         ScCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -68,7 +69,7 @@ fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
                 items.forEach { item ->
                     val symbol = item.str("symbol") ?: return@forEach
                     val quote = item.obj("quote")
-                    ScCard(onClick = { openStock(symbol, "US") }) {
+                    ScCard(onClick = { openStock(symbol, item.str("market") ?: market) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(displaySymbol(symbol), fontWeight = FontWeight.Bold)
