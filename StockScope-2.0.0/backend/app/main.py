@@ -288,6 +288,8 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
     try:
         return svc.analyze_stock(symbol, market_param(market), weights_q(technical, fundamental, sentiment, risk),
                                  thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except DataUnavailable as exc:
