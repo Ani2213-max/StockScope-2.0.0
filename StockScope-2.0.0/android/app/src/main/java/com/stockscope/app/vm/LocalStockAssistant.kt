@@ -52,8 +52,11 @@ internal object LocalStockAssistant {
                     section("Technical indicators", technicals) + section("Unavailable data", missing)
             listOf("fundamental", "revenue", "profit", "earnings", "valuation", "debt").any { q.contains(it) } ->
                 section("Fundamental evidence", fundamentals) + section("Summary", summary) + section("Missing components", missing)
-            listOf("technical", "chart", "indicator", "momentum", "rsi", "moving average").any { q.contains(it) } ->
-                section("Technical evidence", technicals) + section("Summary", summary)
+            listOf("technical", "chart", "indicator", "momentum", "rsi", "moving average", "macd", "cross").any { q.contains(it) } ->
+                section("Technical evidence", technicals) +
+                    section("Cross interpretation", macdCrossRead(data)) +
+                    section("Summary", summary) +
+                    "\nCrosses are lagging clues, not probability forecasts. Look for agreement from price trend, volume and ADX; review the backtest for historical results and its sample size."
             else ->
                 section("Current assessment", summary) + section("Bull case", bull) +
                     section("Bear case", bear) + section("Key risks", risks) +
@@ -64,6 +67,21 @@ internal object LocalStockAssistant {
             "\n\nQuote status: " + delayLabel + "." +
             (if (quoteTime != "Not available") " Quote timestamp: " + quoteTime + "." else "") +
             "\n\nOffline mode: this answer is generated on your phone from the latest quote and StockScope analysis loaded in the app. It is not ChatGPT or a cloud AI model. Verify important figures before acting."
+    }
+
+    private fun macdCrossRead(data: JsonObject): String {
+        val ind = data.getAsJsonObject("indicators") ?: return "Indicator data is unavailable."
+        return when {
+            display(ind.get("macd_cross_up")) == "true" ->
+                "MACD crossed above its signal line recently: a bullish momentum clue, stronger when MACD is above zero and price is above its 50-day average."
+            display(ind.get("macd_cross_down")) == "true" ->
+                "MACD crossed below its signal line recently: a bearish momentum clue, stronger when MACD is below zero and price is below its 50-day average."
+            (ind.get("macd_hist")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble ?: 0.0) > 0 ->
+                "MACD is currently above its signal line, but no recent crossover is flagged."
+            ind.has("macd_hist") ->
+                "MACD is currently below its signal line, but no recent crossover is flagged."
+            else -> "MACD crossover data is unavailable."
+        }
     }
 
     private fun section(label: String, value: String): String =
