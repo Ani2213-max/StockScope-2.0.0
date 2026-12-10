@@ -42,7 +42,7 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
             ChartsSection(a)
             TradePlanSection(a, vm)
             ScenarioSection(a)
-            IndicatorSection(a, vm)
+            IndicatorSection(a, vm, symbol, market)
             FundamentalSection(a)
             PeerSection(a)
             SentimentSection(a)
@@ -206,11 +206,79 @@ private fun ScenarioSection(a: JsonObject) {
 }
 
 @Composable
-private fun IndicatorSection(a: JsonObject, vm: AppViewModel) {
+private fun IndicatorSection(a: JsonObject, vm: AppViewModel, symbol: String, market: String) {
     val ind = a.obj("indicators") ?: return
     val ex = (vm.explain.collectAsState().value as? Load.Ok)?.obj?.obj("explanations")
+    var showCrossReminder by remember { mutableStateOf(false) }
+    val bullishChecks = listOfNotNull(
+        (ind.num("close")?.let { close -> ind.num("sma_50")?.let { close > it } }),
+        (ind.num("sma_50")?.let { fast -> ind.num("sma_200")?.let { fast > it } }),
+        ind.num("macd_hist")?.let { it > 0 },
+        ind.num("rsi_14")?.let { it in 50.0..70.0 },
+        ind.num("adx_14")?.let { adx -> if (adx >= 25) (ind.num("plus_di") ?: 0.0) > (ind.num("minus_di") ?: 0.0) else null },
+        ind.num("relative_strength_3m")?.let { it > 0 },
+    ).count { it }
+    val bearishChecks = listOfNotNull(
+        (ind.num("close")?.let { close -> ind.num("sma_50")?.let { close < it } }),
+        (ind.num("sma_50")?.let { fast -> ind.num("sma_200")?.let { fast < it } }),
+        ind.num("macd_hist")?.let { it < 0 },
+        ind.num("rsi_14")?.let { it < 45 },
+        ind.num("adx_14")?.let { adx -> if (adx >= 25) (ind.num("minus_di") ?: 0.0) > (ind.num("plus_di") ?: 0.0) else null },
+        ind.num("relative_strength_3m")?.let { it < 0 },
+    ).count { it }
     Collapsible("Technical indicators", initiallyOpen = true) {
         if (a.bool("signal_valid") == false) Text("History is too short for a reliable technical signal. Raw values below may be partial.", color = SC.Amber, style = MaterialTheme.typography.bodySmall)
+        ScCard {
+            Text("Technical setup", style = MaterialTheme.typography.titleSmall)
+            val setupColor = if (bullishChecks > bearishChecks) SC.Green else if (bearishChecks > bullishChecks) SC.Red else SC.Amber
+            Text(
+                if (bullishChecks == 0 && bearishChecks == 0) "Not enough indicator data for a directional read"
+                else if (bullishChecks > bearishChecks) "Bullish clues lead: $bullishChecks bullish / $bearishChecks bearish"
+                else if (bearishChecks > bullishChecks) "Bearish clues lead: $bearishChecks bearish / $bullishChecks bullish"
+                else "Mixed setup: $bullishChecks bullish / $bearishChecks bearish",
+                color = setupColor, style = MaterialTheme.typography.labelLarge,
+            )
+            val macdRead = when {
+                ind.bool("macd_cross_up") == true -> "MACD crossed above its signal line recently: a bullish momentum clue."
+                ind.bool("macd_cross_down") == true -> "MACD crossed below its signal line recently: a bearish momentum clue."
+                (ind.num("macd_hist") ?: 0.0) > 0 -> "MACD is above its signal line, but no recent cross is flagged."
+                ind.num("macd_hist") != null -> "MACD is below its signal line, but no recent cross is flagged."
+                else -> "MACD crossover is unavailable."
+            }
+            Text(macdRead, style = MaterialTheme.typography.bodySmall)
+            val longCross = when {
+                ind.bool("golden_cross") == true -> "A 50-day SMA golden cross was detected within the last 20 sessions. It is a lagging long-term clue."
+                ind.bool("death_cross") == true -> "A 50-day SMA death cross was detected within the last 20 sessions. It is a lagging long-term clue."
+                else -> "50/200-day trend: ${ind.str("trend_state") ?: UNAVAILABLE}"
+            }
+            Text(longCross, style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            Text("These are rule-based clues, not a probability forecast. Crosses can lag or reverse; check whether trend, momentum, volume and risk agree.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            OutlinedButton(onClick = { showCrossReminder = true }, modifier = Modifier.fillMaxWidth()) { Text("Set a line-cross reminder") }
+        }
+        if (showCrossReminder) {
+            val choices = listOf(
+                "macd_cross_up" to "MACD crosses above its signal line",
+                "macd_cross_down" to "MACD crosses below its signal line",
+                "golden_cross" to "SMA 50 crosses above SMA 200 (golden cross)",
+                "death_cross" to "SMA 50 crosses below SMA 200 (death cross)",
+            )
+            AlertDialog(
+                onDismissRequest = { showCrossReminder = false },
+                title = { Text("Choose a crossing") },
+                text = {
+                    Column {
+                        Text("Create a reminder for $symbol. Alerts are checked about hourly when background alerts are enabled.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                        choices.forEach { (kind, label) ->
+                            TextButton(onClick = {
+                                vm.createAlert(symbol, market, kind, null, null)
+                                showCrossReminder = false
+                            }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showCrossReminder = false }) { Text("Close") } },
+            )
+        }
         @Composable fun block(title: String, key: String, rows: List<Pair<String, String>>) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = SC.Blue)
             rows.forEach { (k, v) -> KV(k, v) }
