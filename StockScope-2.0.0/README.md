@@ -1,4 +1,4 @@
-# StockScope 3.0.0
+# StockScope 3.0.1
 
 StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.0 is US-market only. It provides evidence-backed research signals, not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
@@ -10,7 +10,7 @@ StockScope is a dark-first Android stock research app built with Kotlin, Jetpack
 - Added a dedicated Charts launcher and one-tap handoff to TradingView in the installed app or browser. The in-app chart remains available in stock detail.
 - Expanded technical calculations with VWAP, Stochastic, Supertrend, Ichimoku components, OBV, pivot levels, Bollinger squeeze and prior-range breakout/breakdown checks.
 - Added a breakout monitor with prior 20-bar levels, volume confirmation, a heuristic confidence estimate and a low-volume/weak-close false-break warning.
-- Android version metadata is now 3.0.0 (versionCode 4).
+- Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.\n- Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.\n- Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.\n- Android version metadata is now 3.0.1 (versionCode 5).
 
 ## Markets and data
 
@@ -37,7 +37,7 @@ gradle --no-daemon assembleDebug
 APK output:
 `StockScope-2.0.0/android/app/build/outputs/apk/debug/app-debug.apk`
 
-The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.0.0-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
+The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.0.1-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
 
 ## Backend
 
