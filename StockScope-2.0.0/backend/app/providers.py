@@ -183,7 +183,8 @@ class ProviderHub:
 
     def get_benchmark_history(self, market: str) -> pd.DataFrame | None:
         try:
-            return self.get_history("SPY", "1y")[0]
+            benchmark = "XIC.TO" if market.upper() == "CA" else "SPY"
+            return self.get_history(benchmark, "1y")[0]
         except Exception as exc:
             log.info("Benchmark unavailable: %s", exc)
             return None
@@ -319,7 +320,7 @@ class ProviderHub:
             "dividend_yield": self._first(ratios, "dividendYieldTTM") or yh.get("dividendYield"),
             "payout_ratio": self._first(ratios, "dividendPayoutRatioTTM") or yh.get("payoutRatio"),
             "beta": self._first(profile, "beta") or yh.get("beta") or fh.get("beta"),
-            "currency": yh.get("currency") or profile.get("currency") or "USD",
+            "currency": yh.get("currency") or profile.get("currency") or ("CAD" if any(symbol.upper().endswith(suffix) for suffix in (".TO", ".V", ".CN")) else "USD"),
             "description": profile.get("description") or yh.get("longBusinessSummary"),
             "employees": yh.get("fullTimeEmployees"),
             "next_earnings": (datetime.fromtimestamp(yh["earningsTimestamp"], timezone.utc).date().isoformat()
