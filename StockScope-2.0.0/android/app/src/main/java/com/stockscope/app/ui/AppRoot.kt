@@ -76,12 +76,12 @@ fun AppRoot(vm: AppViewModel) {
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad).statusBarsPadding()) {
             composable("home") { HomeScreen(vm, openStock) { nav.navigate("discover") } }
             composable("discover") { DiscoverScreen(vm, openStock) }
-            composable("charts") { ChartsHubScreen(vm, openStock) { nav.navigate("portfolio") } }
+            composable("charts") { ChartsHubScreen(vm, openStock) }
             composable("screener") { ScreenerScreen(vm, openStock) }
             composable("portfolio") { PortfolioScreen(vm, openStock) }
             composable("watchlist") { WatchlistScreen(vm, openStock) }
             composable("alerts") { AlertsScreen(vm) }
-            composable("settings") { SettingsScreen(vm) }
+            composable("settings") { SettingsScreen(vm) { nav.navigate("portfolio") } }
             composable("more") {
                 MoreScreen(
                     onScreener = { nav.navigate("screener") },
@@ -102,4 +102,4 @@ fun AppRoot(vm: AppViewModel) {
     }
 }
 
-private val Color0F1A33 = androidx.compose.ui.graphics.Color(0xFF0F1A33)
+private val Color0F1A33 = androidx.compose.ui.graphics.Color(0xFF14253A)
