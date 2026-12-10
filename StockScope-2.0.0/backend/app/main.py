@@ -30,7 +30,7 @@ from .universes import UNIVERSES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 
 # ------------------------------------------------------------------ models
@@ -127,8 +127,8 @@ def auth(request: Request, x_api_key: str | None = Header(default=None), x_devic
 
 def market_param(market: str) -> str:
     m = market.upper()
-    if m != "US":
-        raise HTTPException(400, "StockScope 3.0 supports US-listed symbols only")
+    if m not in ("US", "CA"):
+        raise HTTPException(400, "Supported markets are US and CA")
     return m
 
 
@@ -199,7 +199,10 @@ def health():
 def config_status(device: str = Depends(auth)):
     return {
         "default_market": "US",
-        "markets": [{"code": "US", "name": "United States (NYSE, NASDAQ)", "currency": "USD"}],
+        "markets": [
+            {"code": "US", "name": "United States (NYSE, NASDAQ)", "currency": "USD"},
+            {"code": "CA", "name": "Canada (TSX, TSXV, CSE)", "currency": "CAD"},
+        ],
         "default_weights": DEFAULT_WEIGHTS, "default_thresholds": DEFAULT_THRESHOLDS,
         "providers": {
             "yfinance": "installed" if importlib.util.find_spec("yfinance") else "missing",
@@ -208,7 +211,7 @@ def config_status(device: str = Depends(auth)):
             "fmp": "configured" if FMP_API_KEY else "not configured (optional)",
             "newsapi": "configured" if NEWSAPI_API_KEY else "not configured (optional)",
             "gemini": "configured" if GEMINI_API_KEY else "not configured (optional)"},
-        "ai_chat": "enabled" if GEMINI_API_KEY else "not configured",
+        "ai_chat": "local assistant available; Gemini cloud optional" if GEMINI_API_KEY else "local assistant available; cloud Gemini not configured",
         "daily_scan_enabled": ENABLE_DAILY_SCAN, "daily_scan_utc": DAILY_SCAN_UTC,
         "disclaimer": DISCLAIMER}
 
@@ -560,7 +563,7 @@ async def daily_scan_loop() -> None:
     while True:
         try:
             runs = {r["universe"]: r for r in svc.scan_status()["runs"]}
-            for key in ("SP500", "NASDAQ100"):
+            for key in ("SP500", "NASDAQ100", "TSX50"):
                 r = runs.get(key)
                 if not r or not r.get("finished_at") or time.time() - r["finished_at"] > 20 * 3600:
                     await asyncio.to_thread(svc.run_scan, key)
