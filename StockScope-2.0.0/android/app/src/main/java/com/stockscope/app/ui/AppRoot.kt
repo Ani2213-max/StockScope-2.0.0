@@ -40,7 +40,12 @@ fun AppRoot(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val openStock: (String, String) -> Unit = { sym, _ -> if (sym.isNotBlank()) nav.navigate("detail/US/${Uri.encode(sym)}") }
+    val openStock: (String, String) -> Unit = { sym, market ->
+        if (sym.isNotBlank()) {
+            val selectedMarket = if (market.equals("CA", true)) "CA" else "US"
+            nav.navigate("detail/$selectedMarket/${Uri.encode(sym)}")
+        }
+    }
 
     Scaffold(
         containerColor = SC.Bg,
@@ -91,12 +96,14 @@ fun AppRoot(vm: AppViewModel) {
             }
             composable("detail/{market}/{symbol}", arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType })) { e ->
                 val symbol = Uri.decode(e.arguments?.getString("symbol") ?: "")
-                DetailScreen(vm, symbol, "US", onBack = { nav.popBackStack() }, onOpenChat = {
-                    nav.navigate("stock-chat/US/${Uri.encode(symbol)}")
+                val market = e.arguments?.getString("market") ?: "US"
+                DetailScreen(vm, symbol, market, onBack = { nav.popBackStack() }, onOpenChat = {
+                    nav.navigate("stock-chat/$market/${Uri.encode(symbol)}")
                 })
             }
             composable("stock-chat/{market}/{symbol}", arguments = listOf(navArgument("market") { type = NavType.StringType }, navArgument("symbol") { type = NavType.StringType })) { e ->
-                StockChatScreen(vm, Uri.decode(e.arguments?.getString("symbol") ?: ""), "US", onBack = { nav.popBackStack() })
+                val market = e.arguments?.getString("market") ?: "US"
+                StockChatScreen(vm, Uri.decode(e.arguments?.getString("symbol") ?: ""), market, onBack = { nav.popBackStack() })
             }
         }
     }
