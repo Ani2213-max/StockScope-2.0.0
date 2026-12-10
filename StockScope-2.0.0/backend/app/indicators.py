@@ -189,5 +189,31 @@ def latest_indicators(frame: pd.DataFrame) -> dict:
     output["breakout_down"] = bool(latest.get("BREAKOUT_DOWN")) if pd.notna(latest.get("BREAKOUT_DOWN")) else False
     output["breakout_false_warning"] = bool(latest.get("BREAKOUT_FALSE_WARNING")) if pd.notna(latest.get("BREAKOUT_FALSE_WARNING")) else False
     output["breakout_confidence"] = output.get("breakout_confidence")
+    # Lightweight 20-bar geometry classifier. These are candidate patterns, not chartist certainty.
+    recent = frame.tail(20)
+    pattern = "none"
+    pattern_strength = 0.0
+    if len(recent) >= 15 and recent["High"].notna().all() and recent["Low"].notna().all():
+        x = np.arange(len(recent), dtype=float)
+        hs = float(np.polyfit(x, recent["High"].to_numpy(dtype=float), 1)[0] / max(abs(float(recent["Close"].mean())), 1e-9))
+        ls = float(np.polyfit(x, recent["Low"].to_numpy(dtype=float), 1)[0] / max(abs(float(recent["Close"].mean())), 1e-9))
+        if hs < -0.0004 and ls > 0.0004:
+            pattern, pattern_strength = "symmetrical_triangle", min(1.0, (abs(hs) + ls) / 0.004)
+        elif abs(hs) <= 0.0003 and ls > 0.0004:
+            pattern, pattern_strength = "ascending_triangle", min(1.0, ls / 0.003)
+        elif abs(ls) <= 0.0003 and hs < -0.0004:
+            pattern, pattern_strength = "descending_triangle", min(1.0, abs(hs) / 0.003)
+        elif hs * ls > 0 and abs(hs - ls) <= 0.00035:
+            pattern, pattern_strength = "parallel_channel", min(1.0, (abs(hs) + abs(ls)) / 0.004)
+        closes = frame["Close"].dropna()
+        if len(closes) >= 16:
+            impulse = float(closes.iloc[-6] / closes.iloc[-16] - 1)
+            flag_move = float(closes.iloc[-1] / closes.iloc[-6] - 1)
+            if impulse >= 0.08 and -0.04 <= flag_move <= 0.005:
+                pattern, pattern_strength = "bull_flag_candidate", min(1.0, impulse / 0.20)
+            elif impulse <= -0.08 and -0.005 <= flag_move <= 0.04:
+                pattern, pattern_strength = "bear_flag_candidate", min(1.0, abs(impulse) / 0.20)
+    output["chart_pattern"] = pattern
+    output["pattern_strength"] = round(pattern_strength * 100, 1)
     output["bars"] = int(frame["Close"].notna().sum())
     return output
