@@ -49,8 +49,8 @@ def test_add_position_validation():
         svc.add_position("AAPL", "US", 0, 10)
     with pytest.raises(ValueError):
         svc.add_position("AAPL", "US", 1, -1)
-    p = svc.add_position("reliance", "IN", 3, 2500, device_id="dev-aaaa1111")
-    assert p["currency"] == "INR" and p["symbol"] == "RELIANCE"
+    p = svc.add_position("shop", "CA", 3, 150, device_id="dev-aaaa1111")
+    assert p["currency"] == "CAD" and p["symbol"] == "SHOP"
     assert svc.get_portfolio("dev-bbbb2222") == []     # device isolation
 
 
@@ -60,3 +60,26 @@ def test_portfolio_view_uses_labelled_quotes(fake_hub):
     row = v["positions"][0]
     assert row["cost_basis"] == 1000 and row["market_value"] == pytest.approx(row["last_price"] * 10, abs=0.01)
     assert row["quote"]["delay_label"] and row["allocation_pct"] == 100.0
+
+
+def test_combine_totals_converts_usd_to_cad():
+    metrics = {
+        "USD": {"invested": 1000.0, "market_value": 1200.0, "unrealized_pl": 200.0},
+        "CAD": {"invested": 500.0, "market_value": 450.0, "unrealized_pl": -50.0},
+    }
+    combined = svc.combine_totals(metrics, 1.40)
+    assert combined["base_currency"] == "CAD" and combined["usd_cad_rate"] == 1.40
+    assert combined["invested"] == pytest.approx(1000 * 1.4 + 500)
+    assert combined["market_value"] == pytest.approx(1200 * 1.4 + 450)
+    assert combined["unrealized_pl"] == pytest.approx(200 * 1.4 - 50)
+
+
+def test_combine_totals_without_fx_rate_excludes_usd():
+    metrics = {
+        "USD": {"invested": 1000.0, "market_value": 1200.0, "unrealized_pl": 200.0},
+        "CAD": {"invested": 500.0, "market_value": 450.0, "unrealized_pl": -50.0},
+    }
+    combined = svc.combine_totals(metrics, None)
+    assert combined["currencies_included"] == ["CAD"]
+    assert combined["market_value"] == 450.0
+    assert svc.combine_totals({"USD": metrics["USD"]}, None) is None

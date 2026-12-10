@@ -73,6 +73,13 @@ MIGRATIONS: list[tuple[int, str, str]] = [
     (3, "latest snapshot lookup index", """
         CREATE INDEX idx_snapshots_created ON analysis_snapshots(created_at DESC);
     """),
+    (4, "retire India market data", """
+        DELETE FROM analysis_snapshots WHERE market = 'IN';
+        DELETE FROM watchlist WHERE market = 'IN';
+        DELETE FROM alerts WHERE market = 'IN';
+        DELETE FROM notifications WHERE market = 'IN';
+        DELETE FROM scan_runs WHERE market = 'IN';
+    """),
 ]
 
 

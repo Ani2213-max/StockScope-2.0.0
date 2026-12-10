@@ -24,7 +24,7 @@ fun SymbolSearch(market: String, onGo: (String) -> Unit, modifier: Modifier = Mo
     val go = { if (text.isNotBlank()) { onGo(text.trim().uppercase()); text = "" } }
     OutlinedTextField(
         value = text, onValueChange = { text = it.take(20) }, singleLine = true, modifier = modifier.fillMaxWidth(),
-        label = { Text(if (market == "IN") "Ticker (e.g. RELIANCE, TCS, INFY.BO)" else "Ticker (e.g. NVDA, AAPL, MSFT)") },
+        label = { Text(if (market == "CA") "Ticker (e.g. SHOP, RY, ENB, RCI-B)" else "Ticker (e.g. NVDA, AAPL, MSFT)") },
         trailingIcon = { IconButton(onClick = go) { Icon(Icons.Default.Search, "Research") } },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { go() }),
@@ -41,14 +41,14 @@ fun DiscoverScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     Page("Discover", vm, showMarket = true, onRefresh = { vm.loadDiscover() }) {
         SymbolSearch(market, onGo = { openStock(it, market) })
         Text(
-            if (market == "IN") "India: use NSE tickers (RELIANCE, TCS) or add .BO for BSE (RELIANCE.BO)." else "Search any US-listed ticker for a full research report.",
+            if (market == "CA") "Canada: TSX tickers work as typed (SHOP, RY). Add .V for TSX Venture; share classes use a hyphen (RCI-B)." else "Search any US-listed ticker for a full research report.",
             style = MaterialTheme.typography.bodySmall, color = SC.Muted,
         )
 
         SectionTitle("Scans")
         ScCard {
             val runs = (scans as? com.stockscope.app.vm.Load.Ok)?.obj?.objs("runs").orEmpty()
-            val universes = if (market == "IN") listOf("NIFTY50" to "Nifty 50", "SENSEX30" to "Sensex 30 (BSE)") else listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
+            val universes = if (market == "CA") listOf("TSX60" to "S&P/TSX 60 starter basket") else listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
             universes.forEach { (id, name) ->
                 val run = runs.firstOrNull { it.str("universe") == id }
                 Row(verticalAlignment = Alignment.CenterVertically) {

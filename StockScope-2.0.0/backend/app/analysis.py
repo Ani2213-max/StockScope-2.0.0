@@ -220,7 +220,7 @@ INDICATOR_EXPLAINERS = {
     "volume_ratio": "Volume ratio: today's volume divided by the 20-day average. Above 1.5 is unusual activity; it confirms or questions a price move.",
     "support_resistance": "Support/resistance: lowest low and highest high over 20 and 60 sessions. These are historical reference zones, not guarantees.",
     "cross": "Golden cross: 50-day average crosses above the 200-day. Death cross: it crosses below. Both are lagging, slow signals.",
-    "relative_strength_3m": "Relative strength: the stock's ~3-month return minus its market benchmark (SPY for US, Nifty 50 for India). Positive means it has outperformed.",
+    "relative_strength_3m": "Relative strength: the stock's ~3-month return minus its market benchmark (SPY for US, the S&P/TSX Composite for Canada). Positive means it has outperformed.",
 }
 
 SCORE_NOTE = ("Scores are analytical signals from rules applied to available data. A high score is not a probability of profit.")
@@ -423,7 +423,7 @@ def build_analysis(symbol: str, market: str, history, fundamentals: dict[str, An
     result = {
         "symbol": symbol, "market": market, "name": fundamentals.get("name") or symbol,
         "sector": fundamentals.get("sector"), "industry": fundamentals.get("industry"),
-        "currency": (q.get("currency") or fundamentals.get("currency") or ("INR" if market == "IN" else "USD")),
+        "currency": (q.get("currency") or fundamentals.get("currency") or ("CAD" if market == "CA" else "USD")),
         "price": price, "score": adjusted_score, "raw_composite": round(composite, 2) if composite is not None else None,
         "verdict": verdict, "verdict_note": verdict_note, "signal_valid": signal_valid and adjusted is not None,
         "confidence": confidence, "confidence_factors": factors, "risk_level": risk_level,

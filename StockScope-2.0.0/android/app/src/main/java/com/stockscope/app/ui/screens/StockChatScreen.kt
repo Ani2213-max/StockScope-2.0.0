@@ -60,7 +60,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
     val quantity = savedPositions.sumOf { it.num("quantity") ?: 0.0 }
     val cost = savedPositions.sumOf { (it.num("quantity") ?: 0.0) * (it.num("avg_cost") ?: 0.0) }
     val averageCost = if (quantity > 0) cost / quantity else null
-    val currency = savedPositions.firstOrNull()?.str("currency") ?: if (market == "IN") "INR" else "USD"
+    val currency = savedPositions.firstOrNull()?.str("currency") ?: if (market == "CA") "CAD" else "USD"
 
     fun submit(text: String = draft) {
         if (text.isBlank() || chat.loading) return
@@ -75,10 +75,10 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = SC.Text) }
             Column(Modifier.weight(1f)) {
-                Text("Offline Stock Assistant", style = MaterialTheme.typography.titleLarge)
-                Text("${displaySymbol(symbol)} · ${if (market == "IN") "India" else "US market"}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                Text("StockScope AI", style = MaterialTheme.typography.titleLarge)
+                Text("${displaySymbol(symbol)} · ${if (market == "CA") "Canada" else "US market"}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
                 (quoteState as? Load.Ok)?.obj?.let { q ->
-                    Text("${fmtPrice(q.num("price"), q.str("currency") ?: if (market == "IN") "INR" else "USD")}  ·  ${q.str("delay_label") ?: "Quote status unavailable"}", style = MaterialTheme.typography.labelSmall, color = SC.Amber)
+                    Text("${fmtPrice(q.num("price"), q.str("currency") ?: if (market == "CA") "CAD" else "USD")}  ·  ${q.str("delay_label") ?: "Quote status unavailable"}", style = MaterialTheme.typography.labelSmall, color = SC.Amber)
                 }
             }
             Icon(Icons.Default.AutoAwesome, null, tint = SC.Blue, modifier = Modifier.padding(end = 10.dp).size(22.dp))
@@ -114,7 +114,7 @@ fun StockChatScreen(vm: AppViewModel, symbol: String, market: String, onBack: ()
                     item {
                         ScCard {
                             Text("Ask anything about $symbol", style = MaterialTheme.typography.titleMedium)
-                            Text("The offline assistant uses the latest quote refreshed about once a minute, plus the loaded stock analysis. Yahoo Finance data may be delayed and is not exchange real-time. No AI subscription or API key is required. This is a rule-based helper, not ChatGPT.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
+                            Text("StockScope AI uses your recent conversation, the selected stock analysis, and any saved position available on the server. Yahoo Finance quotes may be delayed and are not exchange real-time. AI requests use the server configuration and may be limited by the provider free tier.", style = MaterialTheme.typography.bodyMedium, color = SC.Muted)
                             Text("Try asking", color = SC.Blue, style = MaterialTheme.typography.labelMedium)
                             FlowRowCompat {
                                 SuggestionChip("Review my position") {
@@ -195,7 +195,7 @@ private fun ChatBubble(line: StockChatLine) {
             border = androidx.compose.foundation.BorderStroke(1.dp, if (user) SC.Blue.copy(alpha = 0.35f) else SC.Outline),
         ) {
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (user) "YOU" else "OFFLINE STOCK ASSISTANT", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(if (user) "YOU" else "STOCKSCOPE AI", color = if (user) SC.Blue else SC.Green, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(line.content, color = SC.Text, style = MaterialTheme.typography.bodyMedium)
             }
         }

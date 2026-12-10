@@ -92,7 +92,7 @@ private fun VerdictSection(a: JsonObject) {
     val valid = a.bool("signal_valid") != false
     ScCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ScoreBadge(a.num("score"), a.str("verdict"), 64)
+            ScoreBadge(a.num("score"), a.str("verdict"), 64, animate = true)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     VerdictChip(if (valid) a.str("verdict") else null)

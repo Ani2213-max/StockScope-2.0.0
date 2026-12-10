@@ -107,7 +107,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setMarket(m: String) {
-        market.value = m; settings.market = m
+        market.value = sanitizeMarket(m); settings.market = sanitizeMarket(m)
         home.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle; screener.value = Load.Idle; watchlist.value = Load.Idle
     }
 
@@ -148,7 +148,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun updateFilters(f: ScreenerFilters, reload: Boolean = true) { filters.value = f; if (reload) loadScreener() }
 
     fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
-        api.yahooQuote(if (mkt.equals("IN", true) && !symbol.endsWith(".NS", true) && !symbol.endsWith(".BO", true)) "${symbol.trim().uppercase()}.NS" else symbol)
+        api.yahooQuote(providerSymbol(symbol, mkt))
     }
 
     fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
@@ -187,30 +187,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val expectedKey = "${mkt.uppercase()}:${symbol.uppercase()}"
         viewModelScope.launch {
             try {
-                // No backend, API key, subscription, or network call is used for chat.
-                val question = history.lastOrNull { it.role == "user" }?.content.orEmpty()
                 val context = analysis?.deepCopy() ?: JsonObject()
                 (liveQuote.value as? Load.Ok)?.obj?.let { quote ->
                     context.add("quote", quote.deepCopy())
                     quote.num("price")?.let { context.addProperty("price", it) }
                 }
-                val reply = LocalStockAssistant.answer(question, symbol, mkt, context)
+                val messages = JsonArray().apply {
+                    history.takeLast(12).forEach { line ->
+                        add(JsonObject().apply {
+                            addProperty("role", line.role)
+                            addProperty("content", line.content)
+                        })
+                    }
+                }
+                val body = JsonObject().apply {
+                    addProperty("symbol", symbol.trim().uppercase())
+                    addProperty("market", mkt.uppercase())
+                    add("messages", messages)
+                    add("stock_context", context)
+                }
+                val response = api.post("api/chat/stock", body).obj
+                val reply = response.str("reply")?.trim().orEmpty()
+                if (reply.isBlank()) throw ApiException("StockScope AI returned an empty reply. Please retry.")
                 if (stockChat.value.key == expectedKey) {
                     stockChat.value = stockChat.value.copy(
                         messages = stockChat.value.messages + StockChatLine("assistant", reply),
                         loading = false,
                         error = null,
-                        positionContext = null,
+                        positionContext = response.obj("position_context"),
                     )
                 }
             } catch (e: Exception) {
                 if (stockChat.value.key == expectedKey) {
-                    stockChat.value = stockChat.value.copy(loading = false, error = e.message ?: "Offline assistant is unavailable.")
+                    val detail = (e as? ApiException)?.message ?: e.message ?: "StockScope AI is unavailable."
+                    stockChat.value = stockChat.value.copy(loading = false, error = detail)
                 }
             }
         }
     }
-
     fun clearStockChat(symbol: String, mkt: String) {
         stockChat.value = StockChatState(key = "${mkt.uppercase()}:${symbol.uppercase()}")
     }

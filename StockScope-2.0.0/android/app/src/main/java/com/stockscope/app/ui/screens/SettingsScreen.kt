@@ -34,7 +34,7 @@ fun SettingsScreen(vm: AppViewModel) {
         ScCard {
             OutlinedTextField(url, { url = it.trim() }, label = { Text("Backend URL (https)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(key, { key = it.trim() }, label = { Text("API key") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-            Text("This connection is only for market data, watchlists, and portfolio sync. Offline Stock Assistant chat does not use this server, an AI API key, or a subscription. Leave the API key blank if your data server does not require one.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            Text("This server provides market data, watchlists, portfolio sync, and StockScope AI chat. The Gemini API key is stored on the backend only; it is never entered here or embedded in the APK. Leave the app API key blank only when your data server does not require one.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
             Button(onClick = { vm.saveConnection(url, key) }, modifier = Modifier.fillMaxWidth()) { Text("Save and test connection") }
             when (val st = info) {
                 Load.Loading -> LoadingBox("Testing...")
@@ -45,9 +45,15 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
                 else -> {}
             }
-            (cfg as? Load.Ok)?.obj?.obj("providers")?.let { p ->
-                Text("Data providers on the server", style = MaterialTheme.typography.labelMedium, color = SC.Muted)
-                p.keySet().forEach { k -> KV(k.replace('_', ' '), p.str(k) ?: UNAVAILABLE) }
+            (cfg as? Load.Ok)?.obj?.let { config ->
+                val aiEnabled = config.str("ai_chat") == "enabled"
+                KV("StockScope AI", if (aiEnabled) "Gemini enabled" else "Not configured on server",
+                    if (aiEnabled) SC.Green else SC.Amber,
+                    note = if (aiEnabled) "Server-side Gemini API is available (free-tier limits apply)." else "The backend owner must set GEMINI_API_KEY as a server secret.")
+                config.obj("providers")?.let { p ->
+                    Text("Data providers on the server", style = MaterialTheme.typography.labelMedium, color = SC.Muted)
+                    p.keySet().forEach { k -> KV(k.replace('_', ' '), p.str(k) ?: UNAVAILABLE) }
+                }
             }
             KV("Default URL in this build", BuildConfig.DEFAULT_API_URL)
         }
@@ -80,7 +86,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 Text("Default market", Modifier.weight(1f))
                 SelectChip("US", market == "US") { vm.setMarket("US") }
                 Spacer(Modifier.width(6.dp))
-                SelectChip("India", market == "IN") { vm.setMarket("IN") }
+                SelectChip("Canada", market == "CA") { vm.setMarket("CA") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

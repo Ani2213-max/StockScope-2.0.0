@@ -23,7 +23,7 @@ class FormatTests {
 
     @Test fun pricesUseCurrencySymbols() {
         assertEquals("$129.91", fmtPrice(129.91, "USD"))
-        assertEquals("₹1,327.10", fmtPrice(1327.1, "INR"))
+        assertEquals("C$1,327.10", fmtPrice(1327.1, "CAD"))
     }
 
     @Test fun compactNumbers() {
@@ -31,9 +31,26 @@ class FormatTests {
         assertEquals("$148.72B", fmtCompact(1.4872e11, "USD"))
     }
 
-    @Test fun displaySymbolStripsNseOnly() {
-        assertEquals("RELIANCE", displaySymbol("RELIANCE.NS"))
-        assertEquals("RELIANCE.BO", displaySymbol("RELIANCE.BO"))
+    @Test fun displaySymbolStripsDefaultTsxOnly() {
+        assertEquals("SHOP", displaySymbol("SHOP.TO"))
+        assertEquals("ABC.V", displaySymbol("ABC.V"))
+        assertEquals("AAPL", displaySymbol("AAPL"))
+    }
+
+    @Test fun canadianTickersGetProviderSuffixes() {
+        assertEquals("SHOP.TO", providerSymbol("shop", "CA"))
+        assertEquals("RY.TO", providerSymbol("RY.TO", "CA"))
+        assertEquals("ABC.V", providerSymbol("abc.v", "CA"))
+        assertEquals("RCI-B.TO", providerSymbol("rci.b", "CA"))
+        assertEquals("^GSPTSE", providerSymbol("^GSPTSE", "CA"))
+        assertEquals("AAPL", providerSymbol("aapl", "US"))
+    }
+
+    @Test fun unsupportedSavedMarketFallsBackToUs() {
+        assertEquals("US", sanitizeMarket("IN"))
+        assertEquals("US", sanitizeMarket(null))
+        assertEquals("CA", sanitizeMarket("ca"))
+        assertEquals("Canada", marketLabel("CA"))
     }
 
     @Test fun delayedDataIsNeverLabelledLive() {

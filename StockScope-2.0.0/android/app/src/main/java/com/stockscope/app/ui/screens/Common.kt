@@ -1,5 +1,7 @@
 package com.stockscope.app.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +31,7 @@ fun Page(
                 val m by vm.market.collectAsState()
                 SelectChip("US", m == "US") { vm.setMarket("US") }
                 Spacer(Modifier.width(6.dp))
-                SelectChip("India", m == "IN") { vm.setMarket("IN") }
+                SelectChip("Canada", m == "CA") { vm.setMarket("CA") }
             }
             actions()
             if (onRefresh != null) IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = SC.Muted) }
@@ -45,12 +47,21 @@ fun Page(
 /** Renders loading / error / content for a Load state; offline cache is flagged with a banner. */
 @Composable
 fun LoadView(state: Load, onRetry: () -> Unit, content: @Composable (JsonObject) -> Unit) {
-    when (state) {
-        Load.Idle, Load.Loading -> LoadingBox()
-        is Load.Err -> ErrorBox(state.message, onRetry)
-        is Load.Ok -> {
-            OfflineBanner(state.result.fromCache, state.result.cachedAtMillis)
-            content(state.obj)
+    val kind = when (state) {
+        Load.Idle, Load.Loading -> 0
+        is Load.Err -> 1
+        is Load.Ok -> 2
+    }
+    Crossfade(targetState = kind, animationSpec = tween(200), label = "loadState") { current ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (current) {
+                0 -> LoadingBox()
+                1 -> (state as? Load.Err)?.let { ErrorBox(it.message, onRetry) }
+                else -> (state as? Load.Ok)?.let { ok ->
+                    OfflineBanner(ok.result.fromCache, ok.result.cachedAtMillis)
+                    content(ok.obj)
+                }
+            }
         }
     }
 }

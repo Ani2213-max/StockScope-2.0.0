@@ -16,6 +16,10 @@ FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip()
 NEWSAPI_API_KEY = os.getenv("NEWSAPI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+# StockScope defaults to Gemini. Claude API calls are intentionally disabled unless
+# a future release adds an explicit, user-approved paid-provider setting.
+ANTHROPIC_API_KEY = ""
+CLAUDE_MODEL = ""
 DEFAULT_MARKET = os.getenv("DEFAULT_MARKET", "US").upper()
 ENABLE_DAILY_SCAN = os.getenv("ENABLE_DAILY_SCAN", "false").lower() in {"1", "true", "yes"}
 DAILY_SCAN_UTC = os.getenv("DAILY_SCAN_UTC", "12:00")

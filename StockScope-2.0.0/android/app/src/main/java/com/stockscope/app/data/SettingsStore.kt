@@ -46,8 +46,8 @@ class SettingsStore(context: Context) : ConnectionConfig {
         }
 
     var market: String
-        get() = plain.getString("market", "US") ?: "US"
-        set(v) = plain.edit().putString("market", v).apply()
+        get() = sanitizeMarket(plain.getString("market", "US"))
+        set(v) = plain.edit().putString("market", sanitizeMarket(v)).apply()
 
     var weights: Weights
         get() = Weights(

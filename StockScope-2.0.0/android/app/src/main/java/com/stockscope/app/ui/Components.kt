@@ -1,8 +1,15 @@
 package com.stockscope.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -13,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,7 +37,11 @@ fun ScCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content
     val colors = CardDefaults.cardColors(containerColor = SC.Surface)
     val border = BorderStroke(1.dp, SC.Outline)
     if (onClick != null) {
-        Card(onClick = onClick, modifier = m, shape = shape, colors = colors, border = border) {
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val scale by animateFloatAsState(if (pressed) 0.985f else 1f, tween(90), label = "cardPress")
+        val pressModifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
+        Card(onClick = onClick, modifier = pressModifier, shape = shape, colors = colors, border = border, interactionSource = interaction) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
         }
     } else {
@@ -94,7 +106,7 @@ fun QuoteChips(q: JsonObject?, modifier: Modifier = Modifier) {
             Chip("As of " + fmtTimestamp(q.str("as_of_utc")), SC.Neutral)
             Chip(q.str("provider") ?: "Provider unknown", SC.Neutral)
         }
-        if (open) {
+        AnimatedVisibility(visible = open) {
             Text(q.str("delay_label") ?: "Data may be delayed or incomplete.", style = MaterialTheme.typography.bodySmall, color = SC.Muted, modifier = Modifier.padding(top = 4.dp))
         }
     }
@@ -135,13 +147,19 @@ fun ChangeText(change: Double?, pct: Double?, currency: String? = null, style: a
 }
 
 @Composable
-fun ScoreBadge(score: Double?, verdict: String?, size: Int = 46) {
+fun ScoreBadge(score: Double?, verdict: String?, size: Int = 46, animate: Boolean = false) {
     val c = SC.verdict(verdict)
+    // Count-up is opt-in: list rows stay static so scrolling remains inexpensive.
+    val shown = if (animate) {
+        val value = remember { Animatable(0f) }
+        LaunchedEffect(score) { value.animateTo(score?.toFloat() ?: 0f, tween(650, easing = FastOutSlowInEasing)) }
+        value.value
+    } else score?.toFloat() ?: 0f
     Box(
         Modifier.size(size.dp).clip(RoundedCornerShape(10.dp)).background(c.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(score?.let { String.format("%.0f", it) } ?: "-", color = c, fontWeight = FontWeight.Bold, fontSize = (size * 0.38).sp)
+        Text(score?.let { String.format("%.0f", shown) } ?: "-", color = c, fontWeight = FontWeight.Bold, fontSize = (size * 0.38).sp)
     }
 }
 
@@ -182,7 +200,9 @@ fun Collapsible(title: String, initiallyOpen: Boolean = false, content: @Composa
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = SC.Muted)
         }
-        if (open) content()
+        AnimatedVisibility(visible = open) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        }
     }
 }
 
@@ -196,8 +216,12 @@ fun Disclaimer(modifier: Modifier = Modifier) {
 
 @Composable
 fun MiniBar(value: Double?, color: Color, modifier: Modifier = Modifier) {
+    val fraction = remember { Animatable(0f) }
+    LaunchedEffect(value) {
+        fraction.animateTo(((value ?: 0.0) / 100.0).coerceIn(0.0, 1.0).toFloat(), tween(550, easing = FastOutSlowInEasing))
+    }
     Box(modifier.height(6.dp).clip(RoundedCornerShape(3.dp)).background(SC.Outline)) {
-        if (value != null) Box(Modifier.fillMaxHeight().fillMaxWidth((value / 100.0).coerceIn(0.0, 1.0).toFloat()).background(color))
+        if (value != null) Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.value).background(color))
     }
 }
 
