@@ -29,7 +29,7 @@ fun Page(
                 val m by vm.market.collectAsState()
                 SelectChip("US", m == "US") { vm.setMarket("US") }
                 Spacer(Modifier.width(6.dp))
-                SelectChip("India", m == "IN") { vm.setMarket("IN") }
+                SelectChip("Canada", m == "CA") { vm.setMarket("CA") }
             }
             actions()
             if (onRefresh != null) IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = SC.Muted) }
