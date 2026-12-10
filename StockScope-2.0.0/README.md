@@ -10,7 +10,10 @@ StockScope is a dark-first Android stock research app built with Kotlin, Jetpack
 - Added a dedicated Charts launcher and one-tap handoff to TradingView in the installed app or browser. The in-app chart remains available in stock detail.
 - Expanded technical calculations with VWAP, Stochastic, Supertrend, Ichimoku components, OBV, pivot levels, Bollinger squeeze and prior-range breakout/breakdown checks.
 - Added a breakout monitor with prior 20-bar levels, volume confirmation, a heuristic confidence estimate and a low-volume/weak-close false-break warning.
-- Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.\n- Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.\n- Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.\n- Android version metadata is now 3.0.1 (versionCode 5).
+- Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.
+- Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
+- Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
+- Android version metadata is now 3.0.1 (versionCode 5).
 
 ## Markets and data
 
