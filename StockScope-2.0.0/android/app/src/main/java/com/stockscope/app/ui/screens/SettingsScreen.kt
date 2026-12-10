@@ -26,7 +26,6 @@ fun SettingsScreen(vm: AppViewModel) {
     var bg by remember { mutableStateOf(s.backgroundAlerts) }
     val info by vm.backendInfo.collectAsState()
     val cfg by vm.backendConfig.collectAsState()
-    val market by vm.market.collectAsState()
     LaunchedEffect(Unit) { vm.testConnection() }
 
     Page("Settings", vm) {
@@ -77,10 +76,8 @@ fun SettingsScreen(vm: AppViewModel) {
         SectionTitle("Preferences")
         ScCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Default market", Modifier.weight(1f))
-                SelectChip("US", market == "US") { vm.setMarket("US") }
-                Spacer(Modifier.width(6.dp))
-                SelectChip("India", market == "IN") { vm.setMarket("IN") }
+                Text("Market coverage", Modifier.weight(1f))
+                Text("US-listed stocks and ETFs", color = SC.Muted, style = MaterialTheme.typography.bodySmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
