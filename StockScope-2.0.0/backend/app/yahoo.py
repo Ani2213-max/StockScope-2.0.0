@@ -136,7 +136,7 @@ def label_quote(price: float, previous: float | None, as_of: float | None, sessi
          "retrieved_at_utc": datetime.fromtimestamp(now, timezone.utc).isoformat(),
          "age_minutes": round(age_min, 1) if age_min is not None else None,
          "market_session": session, "data_status": status, "delay_label": label,
-         "provider": provider, "source": provider, "intraday_quote": status in ("delayed", "stale")}
+         "provider": provider, "source": provider, "intraday_quote": status in ("realtime", "delayed", "stale")}
     q.update(extra or {})
     return q
 
