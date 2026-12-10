@@ -212,7 +212,7 @@ def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
     assert data["position_context"]["average_entry_price"] == 150
     assert data["position_context"]["current_price"] == 165
     assert data["position_context"]["unrealized_pl"] == 60
-    assert captured["url"].endswith("/generateContent")
+    assert captured["url"].endswith(":generateContent")
     assert captured["headers"]["x-goog-api-key"] == "test-server-only-key"
     system_text = captured["body"]["systemInstruction"]["parts"][0]["text"]
     assert "stockscope" in system_text.lower()
