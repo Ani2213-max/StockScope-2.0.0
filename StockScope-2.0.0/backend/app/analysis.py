@@ -95,6 +95,59 @@ def technical_score(ind: dict[str, Any]) -> tuple[float, list[str]]:
         reasons.append("MACD crossed above its signal line recently, a bullish momentum clue that needs confirmation")
     elif ind.get("macd_cross_down"):
         reasons.append("MACD crossed below its signal line recently, a bearish momentum clue that needs confirmation")
+
+    # Additional confirmations use small, capped adjustments to avoid letting
+    # correlated indicators dominate the composite score.
+    supertrend = ind.get("supertrend_bull")
+    if supertrend is not None:
+        score += 3 if supertrend else -3
+        reasons.append("Supertrend is bullish" if supertrend else "Supertrend is bearish")
+
+    vwap = _num(ind.get("vwap_20"))
+    if close is not None and vwap is not None:
+        score += 2 if close > vwap else -2
+        reasons.append("Price is above the rolling VWAP proxy" if close > vwap else "Price is below the rolling VWAP proxy")
+
+    span_a, span_b = _num(ind.get("ichimoku_span_a")), _num(ind.get("ichimoku_span_b"))
+    if close is not None and span_a is not None and span_b is not None:
+        cloud_top, cloud_bottom = max(span_a, span_b), min(span_a, span_b)
+        if close > cloud_top:
+            score += 3
+            reasons.append("Price is above the Ichimoku cloud")
+        elif close < cloud_bottom:
+            score -= 3
+            reasons.append("Price is below the Ichimoku cloud")
+
+    stoch_k, stoch_d = _num(ind.get("stoch_k")), _num(ind.get("stoch_d"))
+    if stoch_k is not None and stoch_d is not None:
+        if stoch_k > stoch_d and stoch_k < 80:
+            score += 2
+            reasons.append("Stochastic momentum is positive without an extreme reading")
+        elif stoch_k < stoch_d and stoch_k > 20:
+            score -= 2
+            reasons.append("Stochastic momentum is weakening")
+
+    if ind.get("breakout_up"):
+        if (vol_ratio or 0) >= 1.2 and not ind.get("breakout_false_warning"):
+            score += 5
+            reasons.append("Price broke above its prior 20-session range with volume confirmation")
+        else:
+            score += 1
+            reasons.append("A possible upside breakout lacks strong volume confirmation")
+    if ind.get("breakout_down"):
+        if (vol_ratio or 0) >= 1.2 and not ind.get("breakout_false_warning"):
+            score -= 5
+            reasons.append("Price broke below its prior 20-session range with volume confirmation")
+        else:
+            score -= 1
+            reasons.append("A possible downside breakdown lacks strong volume confirmation")
+
+    volume_trend = _num(ind.get("volume_trend_20_60"))
+    if volume_trend is not None:
+        if volume_trend >= 1.15:
+            score += 2 if (macd_hist or 0) > 0 else -1
+        elif volume_trend <= 0.85:
+            score -= 1
     if adx is not None:
         if adx >= 25:
             score += 5 if (_num(ind.get("plus_di")) or 0) > (_num(ind.get("minus_di")) or 0) else -4
@@ -426,7 +479,7 @@ def build_analysis(symbol: str, market: str, history, fundamentals: dict[str, An
     regime_txt = regime.lower()
     label = (verdict.lower() if adjusted is not None else "neutral (insufficient data)")
     summary = (f"{symbol} is rated {label}" + (f" with a composite score of {adjusted_score:.0f}/100 and " if adjusted is not None else " with ")
-               + f"{confidence:.0f}% evidence confidence. Market regime: {regime_txt}. This is a rule-based analytical signal, not a prediction or advice.")
+               + f"{confidence:.0f}% data-coverage score. Market regime: {regime_txt}. This is a rule-based analytical signal, not a prediction or advice.")
     dims = {k: (round(v, 1) if v is not None else None) for k, v in comps.items()}
     result = {
         "symbol": symbol, "market": market, "name": fundamentals.get("name") or symbol,
@@ -434,7 +487,10 @@ def build_analysis(symbol: str, market: str, history, fundamentals: dict[str, An
         "currency": (q.get("currency") or fundamentals.get("currency") or ("INR" if market == "IN" else "USD")),
         "price": price, "score": adjusted_score, "raw_composite": round(composite, 2) if composite is not None else None,
         "verdict": verdict, "verdict_note": verdict_note, "signal_valid": signal_valid and adjusted is not None,
-        "confidence": confidence, "confidence_factors": factors, "risk_level": risk_level,
+        "confidence": confidence, "confidence_factors": factors,
+        "confidence_label": "Data coverage (not probability of profit)",
+        "confidence_note": "This score measures the availability and consistency of inputs. It is not a forecast probability, win rate, or guarantee.",
+        "risk_level": risk_level,
         "horizon": horizon, "dimensions": dims, "unavailable_components": unavailable,
         "weights": {k: round(v, 4) for k, v in w.items()}, "weights_used": weights_used, "thresholds": th,
         "regime_adjustment": regime_adj,
