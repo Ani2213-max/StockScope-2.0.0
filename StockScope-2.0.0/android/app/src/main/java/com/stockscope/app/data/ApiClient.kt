@@ -2,6 +2,8 @@ package com.stockscope.app.data
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.google.gson.JsonArray
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -93,6 +95,58 @@ class ApiClient(
                 throw ApiException("The backend returned an unreadable response.")
             }
         }
+    }
+
+    /** Company-name and ticker search using Yahoo Finance directly; no StockScope backend or API key required. */
+    suspend fun yahooSearch(query: String): ApiResult = withContext(Dispatchers.IO) {
+        val term = query.trim().take(80)
+        if (term.isBlank()) throw ApiException("Enter a company name or ticker.")
+        val url = "https://query1.finance.yahoo.com/v1/finance/search".toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("q", term)?.addQueryParameter("quotesCount", "20")
+            ?.addQueryParameter("newsCount", "0")?.addQueryParameter("enableFuzzyQuery", "true")?.build()
+            ?: throw ApiException("Invalid search.")
+        val req = Request.Builder().url(url).header("Accept", "application/json")
+            .header("User-Agent", "Mozilla/5.0").get().build()
+        try {
+            http.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) throw ApiException("Yahoo Finance search unavailable (${resp.code}).")
+                val root = JsonParser.parseString(body).asJsonObject
+                val quotes = root.getAsJsonArray("quotes") ?: JsonArray()
+                val results = JsonArray()
+                val seen = mutableSetOf<String>()
+                quotes.forEach { element ->
+                    val q = element.asJsonObject
+                    val symbol = q.get("symbol")?.asString?.uppercase() ?: return@forEach
+                    val type = q.get("quoteType")?.asString ?: ""
+                    if (type != "EQUITY" && type != "ETF") return@forEach
+                    val exchange = q.get("exchDisp")?.asString ?: q.get("exchange")?.asString ?: ""
+                    val isCanada = symbol.endsWith(".TO") || symbol.endsWith(".V") || symbol.endsWith(".CN") ||
+                        exchange.contains("Toronto", true) || exchange.contains("Canadian", true) ||
+                        exchange.contains("TSX", true) || exchange.contains("Cboe Canada", true)
+                    val name = q.get("longname")?.asString ?: q.get("shortname")?.asString ?: symbol
+                    if (seen.add(symbol)) results.add(JsonObject().apply {
+                        addProperty("symbol", symbol); addProperty("name", name); addProperty("exchange", exchange)
+                        addProperty("market", if (isCanada) "CA" else "US"); addProperty("type", type)
+                    })
+                }
+                val normalizedQuery = term.lowercase().replace(Regex("[^a-z0-9]"), "")
+                // SanDisk is a company name, not its ticker. Keep the current Nasdaq symbol as a name alias.
+                if (normalizedQuery.contains("sandisk") && seen.add("SNDK")) results.add(JsonObject().apply {
+                    addProperty("symbol", "SNDK"); addProperty("name", "SanDisk Corporation")
+                    addProperty("exchange", "Nasdaq Global Select Market"); addProperty("market", "US"); addProperty("type", "EQUITY")
+                })
+                val sorted = JsonArray()
+                results.map { it.asJsonObject }.sortedWith(
+                    compareByDescending<com.google.gson.JsonObject> { it.get("symbol").asString.equals(term, true) }
+                        .thenByDescending { it.get("name").asString.equals(term, true) }
+                ).forEach { sorted.add(it) }
+                ApiResult(JsonObject().apply { add("results", sorted); addProperty("query", term); addProperty("source", "Yahoo Finance Search") })
+            }
+        } catch (e: IOException) {
+            throw ApiException("Cannot reach Yahoo Finance search (${e.message ?: "network error"}).")
+        } catch (e: ApiException) { throw e }
+          catch (e: Exception) { throw ApiException("Could not read stock search results.") }
     }
 
     /** Direct Yahoo quote fetch so quote refresh does not require a StockScope backend. */
