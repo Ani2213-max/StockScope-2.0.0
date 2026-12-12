@@ -12,23 +12,72 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.google.gson.JsonObject
 import com.stockscope.app.data.*
 import com.stockscope.app.ui.*
 import com.stockscope.app.ui.theme.SC
 import com.stockscope.app.vm.AppViewModel
+import com.stockscope.app.vm.Load
 
 @Composable
-fun SymbolSearch(market: String, onGo: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SymbolSearch(market: String, vm: AppViewModel, onGo: (String, String) -> Unit, modifier: Modifier = Modifier) {
     var text by remember { mutableStateOf("") }
-    val go = { if (text.isNotBlank()) { onGo(text.trim().uppercase()); text = "" } }
-    OutlinedTextField(
-        value = text, onValueChange = { text = it.take(20) }, singleLine = true, modifier = modifier.fillMaxWidth(),
-        label = { Text(if (market == "CA") "Canadian ticker (e.g. RY, SHOP, TD)" else "US ticker (e.g. NVDA, AAPL, MSFT)") },
-        trailingIcon = { IconButton(onClick = go) { Icon(Icons.Default.Search, "Research") } },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { go() }),
-    )
+    val results by vm.stockSearch.collectAsState()
+    val go = { if (text.isNotBlank()) vm.searchStocks(text) }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it.take(80) },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Search company name or ticker") },
+            placeholder = { Text("Try Apple, SanDisk, NVIDIA, SHOP...") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (text.isNotEmpty()) IconButton(onClick = { text = ""; vm.clearStockSearch() }) { Text("×") }
+                    IconButton(onClick = go) { Icon(Icons.Default.Search, "Search stocks") }
+                }
+            },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { go() }),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = SC.Text, unfocusedTextColor = SC.Text,
+                focusedContainerColor = SC.Surface, unfocusedContainerColor = SC.Surface,
+                focusedBorderColor = SC.Blue, unfocusedBorderColor = SC.Outline,
+                focusedLabelColor = SC.Blue, unfocusedLabelColor = SC.Muted,
+                cursorColor = SC.Blue,
+            ),
+        )
+        when (val state = results) {
+            Load.Idle -> Text(
+                "Find stocks by company name, brand or ticker across US and Canadian listings.",
+                style = MaterialTheme.typography.bodySmall, color = SC.Muted,
+            )
+            Load.Loading -> LoadingBox("Searching stocks...")
+            is Load.Err -> Text(state.message, color = SC.Red, style = MaterialTheme.typography.bodySmall)
+            is Load.Ok -> {
+                val rows = state.obj.objs("results")
+                if (rows.isEmpty()) EmptyNote("No matching listed stocks found. Try a shorter company name or ticker.")
+                rows.take(12).forEach { stock ->
+                    ScCard(onClick = {
+                        onGo(stock.str("symbol") ?: "", stock.str("market") ?: market)
+                        text = ""
+                        vm.clearStockSearch()
+                    }) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stock.str("name") ?: stock.str("symbol") ?: "", style = MaterialTheme.typography.titleSmall, color = SC.Text)
+                                Text(stock.str("symbol") ?: "", style = MaterialTheme.typography.bodyMedium, color = SC.Blue)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Chip(stock.str("market") ?: "US", SC.Blue)
+                                Text(stock.str("exchange") ?: "", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                            }
+                        }
+                    }
+                }
+                Text("Results from Yahoo Finance symbol search. Quotes may be delayed.", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+            }
+        }
+    }
 }
 
 @Composable
@@ -39,15 +88,15 @@ fun DiscoverScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     val scans by vm.scans.collectAsState()
     LaunchedEffect(market) { vm.loadDiscover() }
     Page("Discover", vm, showMarket = false, onRefresh = { vm.loadDiscover() }) {
-        SymbolSearch(market, onGo = { openStock(it, market) })
+        SymbolSearch(market, vm, onGo = openStock)
         Text(
-            "Search any US or Canadian ticker for a full research report. Canada symbols default to TSX; add .V for TSXV or .CN for CSE.",
+            "Search by company name, brand or ticker. Choose a result to open its full research report.",
             style = MaterialTheme.typography.bodySmall, color = SC.Muted,
         )
 
         SectionTitle("Scans")
         ScCard {
-            val runs = (scans as? com.stockscope.app.vm.Load.Ok)?.obj?.objs("runs").orEmpty()
+            val runs = (scans as? Load.Ok)?.obj?.objs("runs").orEmpty()
             val universes = if (market == "CA") listOf("TSX50" to "TSX liquid leaders starter basket") else listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
             universes.forEach { (id, name) ->
                 val run = runs.firstOrNull { it.str("universe") == id }
@@ -75,7 +124,7 @@ fun DiscoverScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
 }
 
 @Composable
-fun RankedList(state: com.stockscope.app.vm.Load, openStock: (String, String) -> Unit, empty: String, retry: () -> Unit) {
+fun RankedList(state: Load, openStock: (String, String) -> Unit, empty: String, retry: () -> Unit) {
     LoadView(state, retry) { o ->
         val rows = o.objs("results")
         if (rows.isEmpty()) EmptyNote(empty)
