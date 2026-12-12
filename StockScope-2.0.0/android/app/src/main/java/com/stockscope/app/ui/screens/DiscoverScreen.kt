@@ -19,10 +19,22 @@ import com.stockscope.app.vm.AppViewModel
 import com.stockscope.app.vm.Load
 
 @Composable
-fun SymbolSearch(market: String, vm: AppViewModel, onGo: (String, String) -> Unit, modifier: Modifier = Modifier) {
+fun SymbolSearch(
+    market: String,
+    vm: AppViewModel,
+    onGo: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
+    showFilters: Boolean = false,
+) {
     var text by remember { mutableStateOf("") }
     val results by vm.stockSearch.collectAsState()
+    var marketFilter by remember { mutableStateOf("All") }
+    var typeFilter by remember { mutableStateOf("All") }
+    var exchangeFilter by remember { mutableStateOf("All") }
+    var sortFilter by remember { mutableStateOf("Relevance") }
+    var filtersExpanded by remember { mutableStateOf(false) }
     val go = { if (text.isNotBlank()) vm.searchStocks(text) }
+
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = text, onValueChange = { text = it.take(80) },
@@ -46,17 +58,75 @@ fun SymbolSearch(market: String, vm: AppViewModel, onGo: (String, String) -> Uni
                 cursorColor = SC.Blue,
             ),
         )
+        if (showFilters) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Search filters", style = MaterialTheme.typography.labelLarge, color = SC.Text, modifier = Modifier.weight(1f))
+                TextButton(onClick = { filtersExpanded = !filtersExpanded }) {
+                    Text(if (filtersExpanded) "Hide" else "Show filters")
+                }
+            }
+            if (filtersExpanded) {
+                ScCard {
+                    Text("Market", style = MaterialTheme.typography.labelMedium, color = SC.Muted)
+                    FlowRowCompat {
+                        listOf("All", "US", "Canada").forEach { item ->
+                            SelectChip(item, marketFilter == item) { marketFilter = item; exchangeFilter = "All" }
+                        }
+                    }
+                    Text("Security type", style = MaterialTheme.typography.labelMedium, color = SC.Muted)
+                    FlowRowCompat {
+                        listOf("All", "Stocks", "ETFs").forEach { item ->
+                            SelectChip(item, typeFilter == item) { typeFilter = item }
+                        }
+                    }
+                    Text("Exchange", style = MaterialTheme.typography.labelMedium, color = SC.Muted)
+                    val availableExchanges = ((results as? Load.Ok)?.obj?.objs("results").orEmpty())
+                        .filter { marketFilter == "All" || it.str("market") == if (marketFilter == "Canada") "CA" else marketFilter }
+                        .mapNotNull { it.str("exchange")?.takeIf(String::isNotBlank) }.distinct().sorted()
+                    FlowRowCompat {
+                        SelectChip("All exchanges", exchangeFilter == "All") { exchangeFilter = "All" }
+                        availableExchanges.take(8).forEach { ex ->
+                            SelectChip(ex, exchangeFilter == ex) { exchangeFilter = ex }
+                        }
+                    }
+                    Text("Sort results", style = MaterialTheme.typography.labelMedium, color = SC.Muted)
+                    FlowRowCompat {
+                        listOf("Relevance", "Name A–Z", "Ticker A–Z").forEach { item ->
+                            SelectChip(item, sortFilter == item) { sortFilter = item }
+                        }
+                    }
+                    TextButton(onClick = {
+                        marketFilter = "All"; typeFilter = "All"; exchangeFilter = "All"; sortFilter = "Relevance"
+                    }) { Text("Reset all filters") }
+                }
+            }
+        }
         when (val state = results) {
             Load.Idle -> Text(
-                "Find stocks by company name, brand or ticker across US and Canadian listings.",
+                "Search listed companies and ETFs across US and Canadian exchanges.",
                 style = MaterialTheme.typography.bodySmall, color = SC.Muted,
             )
             Load.Loading -> LoadingBox("Searching stocks...")
             is Load.Err -> Text(state.message, color = SC.Red, style = MaterialTheme.typography.bodySmall)
             is Load.Ok -> {
-                val rows = state.obj.objs("results")
-                if (rows.isEmpty()) EmptyNote("No matching listed stocks found. Try a shorter company name or ticker.")
-                rows.take(12).forEach { stock ->
+                val allRows = state.obj.objs("results")
+                val filtered = allRows.filter { stock ->
+                    val stockMarket = stock.str("market") ?: "US"
+                    val stockType = stock.str("type") ?: "EQUITY"
+                    val stockExchange = stock.str("exchange") ?: ""
+                    (marketFilter == "All" || (marketFilter == "Canada" && stockMarket == "CA") || stockMarket == marketFilter) &&
+                        (typeFilter == "All" || (typeFilter == "Stocks" && stockType == "EQUITY") || (typeFilter == "ETFs" && stockType == "ETF")) &&
+                        (exchangeFilter == "All" || stockExchange == exchangeFilter)
+                }.let { rows ->
+                    when (sortFilter) {
+                        "Name A–Z" -> rows.sortedBy { it.str("name")?.lowercase().orEmpty() }
+                        "Ticker A–Z" -> rows.sortedBy { it.str("symbol")?.lowercase().orEmpty() }
+                        else -> rows
+                    }
+                }
+                Text("${filtered.size} matching results · ${allRows.size} found", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                if (filtered.isEmpty()) EmptyNote(if (allRows.isEmpty()) "No matching US or Canadian stocks found. Try a shorter company name or ticker." else "No results match these filters. Change a filter or reset them.")
+                filtered.take(12).forEach { stock ->
                     ScCard(onClick = {
                         onGo(stock.str("symbol") ?: "", stock.str("market") ?: market)
                         text = ""
@@ -70,11 +140,12 @@ fun SymbolSearch(market: String, vm: AppViewModel, onGo: (String, String) -> Uni
                             Column(horizontalAlignment = Alignment.End) {
                                 Chip(stock.str("market") ?: "US", SC.Blue)
                                 Text(stock.str("exchange") ?: "", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                                Text(if (stock.str("type") == "ETF") "ETF" else "Stock", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
                             }
                         }
                     }
                 }
-                Text("Results from Yahoo Finance symbol search. Quotes may be delayed.", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                Text("Yahoo Finance symbol search · quote timing depends on the exchange.", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
             }
         }
     }
