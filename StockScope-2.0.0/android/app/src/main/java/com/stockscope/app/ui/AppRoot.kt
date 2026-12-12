@@ -55,7 +55,7 @@ fun AppRoot(vm: AppViewModel) {
             if (!immersive) {
                 Column(Modifier.navigationBarsPadding()) {
                     Disclaimer()
-                    Row(Modifier.fillMaxWidth().background(Color0F1A33).height(62.dp)) {
+                    Row(Modifier.fillMaxWidth().background(SC.Surface).height(62.dp)) {
                         DESTS.forEach { d ->
                             val selected = route == d.route
                             Column(
@@ -109,4 +109,3 @@ fun AppRoot(vm: AppViewModel) {
     }
 }
 
-private val Color0F1A33 = androidx.compose.ui.graphics.Color(0xFF14253A)
