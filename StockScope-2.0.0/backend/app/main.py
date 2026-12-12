@@ -20,13 +20,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import service as svc
-from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS
+from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS, classify
 from .backtest import run_backtest
 from .config import (GEMINI_API_KEY, GEMINI_MODEL, API_KEY, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
                      FMP_API_KEY, FRED_API_KEY, NEWSAPI_API_KEY, RATE_LIMIT_PER_MIN)
 from .db import init_db, purge_expired_cache
 from .providers import DataUnavailable
 from .universes import UNIVERSES
+from .smart_money import get_smart_money
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
@@ -289,8 +290,42 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
              fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
              device: str = Depends(auth)):
     try:
-        return svc.analyze_stock(symbol, market_param(market), weights_q(technical, fundamental, sentiment, risk),
-                                 thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
+        selected_market = market_param(market)
+        result = svc.analyze_stock(symbol, selected_market, weights_q(technical, fundamental, sentiment, risk),
+                                   thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
+        # A small 5% overlay uses delayed SEC 13F holdings only when a selected
+        # manager's reported issuer name matches the company. Missing data is neutral.
+        smart_money = get_smart_money(symbol, selected_market, result.get("name"))
+        result["smart_money"] = smart_money
+        if smart_money.get("available") and smart_money.get("score") is not None and result.get("score") is not None:
+            base_score = float(result["score"])
+            institutional_score = float(smart_money["score"])
+            blended_score = round(base_score * 0.95 + institutional_score * 0.05, 2)
+            result["score_before_smart_money"] = base_score
+            result["score"] = blended_score
+            used_thresholds = result.get("thresholds") or DEFAULT_THRESHOLDS
+            previous_verdict = result.get("verdict")
+            result["verdict"] = classify(blended_score, used_thresholds)
+            if result["verdict"] != previous_verdict:
+                result["verdict_note"] = "The small institutional-holdings overlay changed the score category; inspect the delayed filings below."
+            dims = result.setdefault("dimensions", {})
+            dims["smart_money"] = round(institutional_score, 1)
+            used = result.setdefault("weights_used", {})
+            for key in list(used):
+                used[key] = round(float(used[key]) * 0.95, 4)
+            used["smart_money"] = 0.05
+            weights = result.setdefault("weights", {})
+            for key in list(weights):
+                weights[key] = round(float(weights[key]) * 0.95, 4)
+            weights["smart_money"] = 0.05
+            result["summary"] = (result.get("summary") or "") + " A 5% delayed institutional-holdings overlay is included where SEC 13F data matched."
+            result.setdefault("evidence", []).append({
+                "category": "Institutional holdings",
+                "text": f"Selected managers: {smart_money.get('new_count', 0)} new, {smart_money.get('added_count', 0)} added, "
+                        f"{smart_money.get('reduced_count', 0)} reduced and {smart_money.get('exited_count', 0)} exited reported positions. "
+                        "13F data is delayed and incomplete; it is not a live trade signal."
+            })
+        return result
     except HTTPException:
         raise
     except ValueError as exc:
