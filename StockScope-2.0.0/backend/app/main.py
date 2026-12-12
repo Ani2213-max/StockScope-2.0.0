@@ -31,7 +31,7 @@ from .smart_money import get_smart_money
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 
 
 # ------------------------------------------------------------------ models
