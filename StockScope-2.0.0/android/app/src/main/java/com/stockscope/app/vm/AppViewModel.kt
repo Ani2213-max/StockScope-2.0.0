@@ -48,6 +48,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val market = MutableStateFlow(if (settings.market.equals("CA", true)) "CA" else "US")
     val home = MutableStateFlow<Load>(Load.Idle)
     val discover = MutableStateFlow<Load>(Load.Idle)
+    val stockSearch = MutableStateFlow<Load>(Load.Idle)
     val lowRisk = MutableStateFlow<Load>(Load.Idle)
     val screener = MutableStateFlow<Load>(Load.Idle)
     val filters = MutableStateFlow(ScreenerFilters())
@@ -117,6 +118,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadHome() = load(home) { api.get("api/home", mapOf("market" to market.value)) }
+
+    fun searchStocks(query: String) {
+        val clean = query.trim()
+        if (clean.isBlank()) { stockSearch.value = Load.Idle; return }
+        load(stockSearch) { api.yahooSearch(clean) }
+    }
+
+    fun clearStockSearch() { stockSearch.value = Load.Idle }
 
     fun loadDiscover() {
         load(discover) { api.get("api/screener", mapOf("market" to market.value, "sort" to "score", "limit" to "8", "min_score" to "1")) }
