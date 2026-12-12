@@ -56,6 +56,7 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
             FundamentalSection(a)
             PeerSection(a)
             SentimentSection(a)
+            SmartMoneySection(a)
             MarketSection(a)
             EvidenceSection(a)
             BacktestSection(a, vm, symbol, market)
@@ -116,7 +117,7 @@ private fun VerdictSection(a: JsonObject) {
         if (!valid) Text(a.str("verdict_note") ?: "Signal withheld: not enough history to compute a reliable signal.", color = SC.Amber, style = MaterialTheme.typography.bodyMedium)
         a.str("summary")?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         val dims = a.obj("dimensions"); val used = a.obj("weights_used")
-        listOf("technical" to "Technical", "fundamental" to "Fundamental", "sentiment" to "News sentiment", "risk" to "Risk quality").forEach { (k, label) ->
+        listOf("technical" to "Technical", "fundamental" to "Fundamental", "sentiment" to "News sentiment", "risk" to "Risk quality", "smart_money" to "Smart money (13F)").forEach { (k, label) ->
             val v = dims.num(k); val wgt = used.num(k)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall, color = SC.Muted)
@@ -524,6 +525,49 @@ private fun SentimentSection(a: JsonObject) {
         Text("Method: ${s.str("method") ?: "keyword model"}. Optional AI summaries are off unless the server owner enables them.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
         val others = a.objs("news").filter { n -> drivers.none { it.str("title") == n.str("title") } }
         if (others.isNotEmpty()) { Text("Other recent headlines", style = MaterialTheme.typography.labelMedium, color = SC.Muted); others.take(5).forEach { NewsRow(it) } }
+    }
+}
+
+@Composable
+private fun SmartMoneySection(a: JsonObject) {
+    val smart = a.obj("smart_money") ?: return
+    val context = LocalContext.current
+    Collapsible("Smart money / institutional holdings") {
+        if (smart.bool("available") != true) {
+            Text(smart.str("note") ?: "Institutional holdings data is currently unavailable.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            Text("Source: SEC EDGAR public Form 13F filings. Canadian listings are not currently covered by this feed.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+            return@Collapsible
+        }
+        KV("Latest report quarter", smart.str("report_date") ?: UNAVAILABLE)
+        KV("Institutional score", smart.num("score")?.let { String.format("%.0f / 100", it) } ?: UNAVAILABLE,
+            note = "A small 5% overlay in the composite score; not a probability of profit.")
+        KV("Reported activity", "${smart.num("new_count")?.toInt() ?: 0} new / ${smart.num("added_count")?.toInt() ?: 0} added / ${smart.num("reduced_count")?.toInt() ?: 0} reduced / ${smart.num("exited_count")?.toInt() ?: 0} exited")
+        smart.objs("activity").forEach { item ->
+            ScCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(item.str("manager") ?: "Institutional manager", style = MaterialTheme.typography.titleSmall)
+                        Text(item.str("action") ?: "Reported holding", style = MaterialTheme.typography.bodyMedium,
+                            color = when {
+                                item.str("action")?.startsWith("New") == true || item.str("action") == "Added" -> SC.Green
+                                item.str("action") == "Reduced" || item.str("action")?.startsWith("Exited") == true -> SC.Red
+                                else -> SC.Muted
+                            })
+                        Text("Report: ${item.str("report_date") ?: UNAVAILABLE} · Filed: ${item.str("filed_date") ?: UNAVAILABLE}",
+                            style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                        item.num("current_value_usd")?.let { Text("Reported value: ${fmtCompact(it)} USD", style = MaterialTheme.typography.bodySmall) }
+                    }
+                    item.str("filing_url")?.let { url ->
+                        TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
+                            Text("SEC filing")
+                        }
+                    }
+                }
+            }
+        }
+        Text(smart.str("note") ?: "", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        Text("Important: Form 13F is a quarterly snapshot filed up to 45 days after quarter-end. It does not show a manager's live trades, full portfolio, or short positions. A reported reduction is not necessarily a bearish forecast.",
+            style = MaterialTheme.typography.bodySmall, color = SC.Amber)
     }
 }
 

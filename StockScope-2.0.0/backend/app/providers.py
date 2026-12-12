@@ -320,7 +320,7 @@ class ProviderHub:
             "dividend_yield": self._first(ratios, "dividendYieldTTM") or yh.get("dividendYield"),
             "payout_ratio": self._first(ratios, "dividendPayoutRatioTTM") or yh.get("payoutRatio"),
             "beta": self._first(profile, "beta") or yh.get("beta") or fh.get("beta"),
-            "currency": yh.get("currency") or profile.get("currency") or ("CAD" if any(symbol.upper().endswith(suffix) for suffix in (".TO", ".V", ".CN")) else "USD"),
+            "currency": yh.get("currency") or profile.get("currency") or ("CAD" if any(symbol.upper().endswith(suffix) for suffix in (".TO", ".V", ".CN", ".NE")) else "USD"),
             "description": profile.get("description") or yh.get("longBusinessSummary"),
             "employees": yh.get("fullTimeEmployees"),
             "next_earnings": (datetime.fromtimestamp(yh["earningsTimestamp"], timezone.utc).date().isoformat()

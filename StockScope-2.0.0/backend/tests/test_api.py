@@ -11,6 +11,7 @@ H = {"X-Device-Id": "device-aaaa1111"}
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(main, "API_KEY", "")
+    monkeypatch.setattr(main, "get_smart_money", lambda *args: {"available": False, "status": "test_stub", "score": None, "activity": [], "note": "Test stub"})
     main.limiter.hits.clear()
     main.ai_chat_limiter.hits.clear()
     with TestClient(app) as c:
@@ -52,8 +53,8 @@ def test_rate_limit(monkeypatch):
 def test_device_isolation_and_crud(client):
     other = {"X-Device-Id": "device-bbbb2222"}
     assert client.post("/api/watchlist", json={"symbol": "msft", "market": "US"}, headers=H).json() == {"symbol": "MSFT", "market": "US"}
-    assert client.post("/api/watchlist", json={"symbol": "tcs", "market": "IN"}, headers=H).status_code == 400
-    assert client.get("/api/watchlist?market=IN", headers=H).status_code == 400
+    assert client.post("/api/watchlist", json={"symbol": "tcs", "market": "XX"}, headers=H).status_code == 400
+    assert client.get("/api/watchlist?market=XX", headers=H).status_code == 400
     assert client.get("/api/watchlist", headers=other).json()["items"] == []
     assert client.delete("/api/watchlist/US/MSFT", headers=other).json()["deleted"] is False
     assert client.delete("/api/watchlist/US/MSFT", headers=H).json()["deleted"] is True
@@ -93,10 +94,22 @@ def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     assert w["weights"]["technical"] == 1.0
 
 
-def test_india_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
-    assert client.get("/api/analysis/RELIANCE?market=IN").status_code == 400
-    assert client.get("/api/analysis/RELIANCE.NS").status_code == 400
-    assert client.get("/api/analysis/RELIANCE.BO").status_code == 400
+def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch):
+    monkeypatch.setattr(main, "get_smart_money", lambda *args: {
+        "available": True, "status": "reported_activity", "score": 100.0,
+        "new_count": 1, "added_count": 1, "reduced_count": 0, "exited_count": 0,
+        "activity": [], "note": "Delayed quarterly filings",
+    })
+    result = client.get("/api/analysis/TEST").json()
+    assert result["smart_money"]["available"] is True
+    assert result["dimensions"]["smart_money"] == 100.0
+    assert result["weights_used"]["smart_money"] == 0.05
+    assert result["score"] == pytest.approx(round(result["score_before_smart_money"] * 0.95 + 5.0, 2))
+
+
+def test_unsupported_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
+    assert client.get("/api/analysis/RELIANCE?market=XX").status_code == 400
+    assert client.get("/api/analysis/EXAMPLE.ZZ").status_code == 400
 
 
 def test_canadian_market_config_watchlist_and_cad_portfolio(client, fake_hub):
@@ -106,6 +119,8 @@ def test_canadian_market_config_watchlist_and_cad_portfolio(client, fake_hub):
     assert "TSX" in markets["CA"]["name"]
     added = client.post("/api/watchlist", json={"symbol": "SHOP", "market": "CA"}, headers=H)
     assert added.status_code == 200 and added.json()["symbol"] == "SHOP"
+    from app.service import normalize_symbol
+    assert normalize_symbol("ABST.NE", "CA") == "ABST.NE"
     rows = client.get("/api/watchlist?market=CA", headers=H).json()["items"]
     assert rows[0]["symbol"] == "SHOP" and rows[0]["market"] == "CA"
     position = client.post("/api/portfolio", json={

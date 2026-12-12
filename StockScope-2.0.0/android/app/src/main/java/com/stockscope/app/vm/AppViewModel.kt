@@ -48,6 +48,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val market = MutableStateFlow(if (settings.market.equals("CA", true)) "CA" else "US")
     val home = MutableStateFlow<Load>(Load.Idle)
     val discover = MutableStateFlow<Load>(Load.Idle)
+    val stockSearch = MutableStateFlow<Load>(Load.Idle)
     val lowRisk = MutableStateFlow<Load>(Load.Idle)
     val screener = MutableStateFlow<Load>(Load.Idle)
     val filters = MutableStateFlow(ScreenerFilters())
@@ -118,6 +119,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadHome() = load(home) { api.get("api/home", mapOf("market" to market.value)) }
 
+    fun searchStocks(query: String) {
+        val clean = query.trim()
+        if (clean.isBlank()) { stockSearch.value = Load.Idle; return }
+        stockSearch.value = Load.Loading
+        load(stockSearch) { api.yahooSearch(clean) }
+    }
+
+    fun clearStockSearch() { stockSearch.value = Load.Idle }
+
     fun loadDiscover() {
         load(discover) { api.get("api/screener", mapOf("market" to market.value, "sort" to "score", "limit" to "8", "min_score" to "1")) }
         load(lowRisk) { api.get("api/screener", mapOf("market" to market.value, "sort" to "risk", "limit" to "5", "risk" to "Low,Medium")) }
@@ -154,7 +164,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun yahooTicker(symbol: String, mkt: String): String {
         val ticker = symbol.trim().uppercase()
-        return if (mkt.equals("CA", true) && !ticker.endsWith(".TO") && !ticker.endsWith(".V") && !ticker.endsWith(".CN")) "$ticker.TO" else ticker
+        return if (mkt.equals("CA", true) && !ticker.endsWith(".TO") && !ticker.endsWith(".V") && !ticker.endsWith(".CN") && !ticker.endsWith(".NE")) "$ticker.TO" else ticker
     }
 
     fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
@@ -230,7 +240,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         add(jsonObj("role" to line.role, "content" to line.content))
                     }
                 }
-                val remote = runCatching {
+                val remote = if (mkt.equals("CA", true)) null else runCatching {
                     api.post("api/chat/stock", jsonObj(
                         "symbol" to symbol.trim().uppercase(),
                         "market" to mkt.uppercase(),

@@ -32,21 +32,21 @@ def normalize_symbol(symbol: str, market: str = "US") -> str:
         raise ValueError("Invalid ticker symbol")
     market = market.upper()
     if market == "CA":
-        if value.endswith((".TO", ".V", ".CN")):
+        if value.endswith((".TO", ".V", ".CN", ".NE")):
             return value
         if re.search(r"\.[A-Z]{2}$", value):
             raise ValueError("Use .TO (TSX), .V (TSXV), or .CN (CSE) for Canadian listings")
         return value + ".TO"
     if market != "US":
         raise ValueError("Supported markets are US and CA")
-    if re.search(r"\.(TO|V|CN|NS|BO)$", value) or re.search(r"\.[A-Z]{2}$", value):
+    if re.search(r"\.(TO|V|CN|NE)$", value) or re.search(r"\.[A-Z]{2}$", value):
         raise ValueError("Use a US-listed ticker without a Canadian or unsupported exchange suffix")
     return value
 
 
 def display_symbol(symbol: str, market: str) -> str:
     value = symbol.upper()
-    return value[:-3] if market.upper() == "CA" and value.endswith(".TO") else value
+    return value[:-3] if market.upper() == "CA" and value.endswith((".TO", ".NE")) else value
 
 
 def provider_symbol(symbol: str, market: str) -> str:

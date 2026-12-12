@@ -1,4 +1,4 @@
-# StockScope 3.1.0
+# StockScope 3.2.0
 
 StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.1 supports US and Canadian listings. It provides evidence-backed research signals, not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
@@ -14,6 +14,15 @@ StockScope is a dark-first Android stock research app built with Kotlin, Jetpack
 - Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
 - Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
 - Android version metadata is now 3.1.0 (versionCode 6).
+
+## Smart money tracker
+
+- Stock detail includes a Smart Money / institutional-holdings panel sourced from official SEC EDGAR Form 13F filings.
+- Compares the latest two reported quarters for selected institutional managers (Berkshire Hathaway, Citadel Advisors, Bridgewater Associates and Pershing Square Capital Management) and labels positions as new, added, reduced, held or exited when the issuer name can be matched.
+- When a match is available, the institutional score contributes only 5% of the composite signal. It is never treated as a probability of profit.
+- Data is cached server-side for four hours and requires no paid market-data API key.
+- Important limitations: 13F reports are delayed (filed up to 45 days after quarter-end), show only specified reportable securities, omit short positions and do not reveal current trades. This initial feed covers selected US institutional filers; Canadian listings are not reliably covered.
+- Official source: https://www.sec.gov/edgar/search/ and SEC Form 13F FAQ: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f.
 
 ## Markets and data
 
