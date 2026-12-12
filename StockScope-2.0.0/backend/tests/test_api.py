@@ -53,8 +53,8 @@ def test_rate_limit(monkeypatch):
 def test_device_isolation_and_crud(client):
     other = {"X-Device-Id": "device-bbbb2222"}
     assert client.post("/api/watchlist", json={"symbol": "msft", "market": "US"}, headers=H).json() == {"symbol": "MSFT", "market": "US"}
-    assert client.post("/api/watchlist", json={"symbol": "tcs", "market": "IN"}, headers=H).status_code == 400
-    assert client.get("/api/watchlist?market=IN", headers=H).status_code == 400
+    assert client.post("/api/watchlist", json={"symbol": "tcs", "market": "XX"}, headers=H).status_code == 400
+    assert client.get("/api/watchlist?market=XX", headers=H).status_code == 400
     assert client.get("/api/watchlist", headers=other).json()["items"] == []
     assert client.delete("/api/watchlist/US/MSFT", headers=other).json()["deleted"] is False
     assert client.delete("/api/watchlist/US/MSFT", headers=H).json()["deleted"] is True
@@ -107,10 +107,9 @@ def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch
     assert result["score"] == pytest.approx(round(result["score_before_smart_money"] * 0.95 + 5.0, 2))
 
 
-def test_india_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
-    assert client.get("/api/analysis/RELIANCE?market=IN").status_code == 400
-    assert client.get("/api/analysis/RELIANCE.NS").status_code == 400
-    assert client.get("/api/analysis/RELIANCE.BO").status_code == 400
+def test_unsupported_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
+    assert client.get("/api/analysis/RELIANCE?market=XX").status_code == 400
+    assert client.get("/api/analysis/EXAMPLE.ZZ").status_code == 400
 
 
 def test_canadian_market_config_watchlist_and_cad_portfolio(client, fake_hub):
