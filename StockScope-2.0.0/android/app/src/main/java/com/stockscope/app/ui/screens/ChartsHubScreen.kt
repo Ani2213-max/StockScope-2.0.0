@@ -23,7 +23,7 @@ fun ChartsHubScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     Page("Charts", vm, onRefresh = { vm.loadWatchlist() }) {
         ScCard {
             Text("Find a stock chart", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            SymbolSearch(market, vm, onGo = openStock)
+            SymbolSearch(market, vm, onGo = openStock, showFilters = true)
             Text("Search by company, brand or ticker. Select a result to open its chart, indicators and research.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
         }
         ScCard {
