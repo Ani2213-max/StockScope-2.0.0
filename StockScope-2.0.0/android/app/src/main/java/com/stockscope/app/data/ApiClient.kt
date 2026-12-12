@@ -124,6 +124,14 @@ class ApiClient(
                     val isCanada = symbol.endsWith(".TO") || symbol.endsWith(".V") || symbol.endsWith(".CN") ||
                         exchange.contains("Toronto", true) || exchange.contains("Canadian", true) ||
                         exchange.contains("TSX", true) || exchange.contains("Cboe Canada", true)
+                    val isUs = exchange.contains("Nasdaq", true) || exchange.contains("NYSE", true) ||
+                        exchange.contains("New York", true) || exchange.contains("NYSE American", true) ||
+                        exchange.contains("NYSE Arca", true) || exchange.contains("BATS", true) ||
+                        exchange.contains("Cboe BZX", true) ||
+                        exchange.uppercase() in setOf("NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS", "NYS")
+                    // Yahoo search can return securities from exchanges outside our supported markets.
+                    // Do not silently mislabel those results as US listings.
+                    if (!isCanada && !isUs) return@forEach
                     val name = q.get("longname")?.asString ?: q.get("shortname")?.asString ?: symbol
                     if (seen.add(symbol)) results.add(JsonObject().apply {
                         addProperty("symbol", symbol); addProperty("name", name); addProperty("exchange", exchange)
