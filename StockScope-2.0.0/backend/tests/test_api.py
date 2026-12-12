@@ -119,6 +119,8 @@ def test_canadian_market_config_watchlist_and_cad_portfolio(client, fake_hub):
     assert "TSX" in markets["CA"]["name"]
     added = client.post("/api/watchlist", json={"symbol": "SHOP", "market": "CA"}, headers=H)
     assert added.status_code == 200 and added.json()["symbol"] == "SHOP"
+    from app.service import normalize_symbol
+    assert normalize_symbol("ABST.NE", "CA") == "ABST.NE"
     rows = client.get("/api/watchlist?market=CA", headers=H).json()["items"]
     assert rows[0]["symbol"] == "SHOP" and rows[0]["market"] == "CA"
     position = client.post("/api/portfolio", json={
