@@ -39,7 +39,7 @@ def normalize_symbol(symbol: str, market: str = "US") -> str:
         return value + ".TO"
     if market != "US":
         raise ValueError("Supported markets are US and CA")
-    if re.search(r"\.(TO|V|CN|NS|BO)$", value) or re.search(r"\.[A-Z]{2}$", value):
+    if re.search(r"\.(TO|V|CN)$", value) or re.search(r"\.[A-Z]{2}$", value):
         raise ValueError("Use a US-listed ticker without a Canadian or unsupported exchange suffix")
     return value
 
