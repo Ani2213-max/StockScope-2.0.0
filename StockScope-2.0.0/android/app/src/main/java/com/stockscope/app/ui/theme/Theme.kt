@@ -1,6 +1,5 @@
 package com.stockscope.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -13,18 +12,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object SC {
-    val Bg = Color(0xFF081321)
-    val Surface = Color(0xFF14253A)
-    val SurfaceHi = Color(0xFF1C324C)
-    val Outline = Color(0xFF36536F)
-    val Text = Color(0xFFF4F8FF)
-    val Muted = Color(0xFFB2C2D5)
+    val Bg = Color(0xFFF4F7FB)
+    val Surface = Color(0xFFFFFFFF)
+    val SurfaceHi = Color(0xFFEAF0F7)
+    val Outline = Color(0xFFD7E0EB)
+    val Text = Color(0xFF17243A)
+    val Muted = Color(0xFF52627A)
     val Green = Color(0xFF22C55E)
     val Red = Color(0xFFEF4444)
     val Amber = Color(0xFFF59E0B)
-    val Blue = Color(0xFF54D6FF)
-    val Purple = Color(0xFFB9A2FF)
-    val Neutral = Color(0xFF94A3B8)
+    val Blue = Color(0xFF2457C5)
+    val Purple = Color(0xFF7050B5)
+    val Neutral = Color(0xFF65758B)
 
     fun verdict(v: String?): Color = when (v) {
         "Strong Buy" -> Color(0xFF16A34A)
@@ -50,22 +49,13 @@ object SC {
     }
 }
 
-private val darkScheme = darkColorScheme(
-    primary = SC.Blue, onPrimary = Color(0xFF061827),
-    secondary = SC.Green, onSecondary = Color(0xFF06130D),
+private val lightScheme = lightColorScheme(
+    primary = Color(0xFF2457C5), onPrimary = Color.White,
+    secondary = Color(0xFF16794A), onSecondary = Color.White,
     background = SC.Bg, onBackground = SC.Text,
     surface = SC.Surface, onSurface = SC.Text,
     surfaceVariant = SC.SurfaceHi, onSurfaceVariant = SC.Muted,
-    outline = SC.Outline, error = SC.Red,
-)
-
-private val lightScheme = lightColorScheme(
-    primary = Color(0xFF315FC4), onPrimary = Color.White,
-    secondary = Color(0xFF16834B), onSecondary = Color.White,
-    background = Color(0xFFF4F6FA), onBackground = Color(0xFF142033),
-    surface = Color.White, onSurface = Color(0xFF142033),
-    surfaceVariant = Color(0xFFE9EEF6), onSurfaceVariant = Color(0xFF52627A),
-    outline = Color(0xFFD5DDE9), error = Color(0xFFB42318),
+    outline = SC.Outline, error = Color(0xFFB42318),
 )
 
 private val typo = Typography(
@@ -82,9 +72,8 @@ private val typo = Typography(
 
 val Mono = FontFamily.Monospace
 
-/** Dark-first theme; follows the device appearance so a light palette remains available. */
+/** High-contrast light theme: readable regardless of device dark-mode settings. */
 @Composable
 fun StockScopeTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    MaterialTheme(colorScheme = if (dark) darkScheme else lightScheme, typography = typo, content = content)
+    MaterialTheme(colorScheme = lightScheme, typography = typo, content = content)
 }
