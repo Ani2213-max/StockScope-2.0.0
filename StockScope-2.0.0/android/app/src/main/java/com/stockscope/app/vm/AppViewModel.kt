@@ -240,7 +240,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         add(jsonObj("role" to line.role, "content" to line.content))
                     }
                 }
-                val remote = runCatching {
+                val remote = if (mkt.equals("CA", true)) null else runCatching {
                     api.post("api/chat/stock", jsonObj(
                         "symbol" to symbol.trim().uppercase(),
                         "market" to mkt.uppercase(),
