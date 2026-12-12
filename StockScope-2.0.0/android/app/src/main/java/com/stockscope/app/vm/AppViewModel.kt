@@ -164,7 +164,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun yahooTicker(symbol: String, mkt: String): String {
         val ticker = symbol.trim().uppercase()
-        return if (mkt.equals("CA", true) && !ticker.endsWith(".TO") && !ticker.endsWith(".V") && !ticker.endsWith(".CN")) "$ticker.TO" else ticker
+        return if (mkt.equals("CA", true) && !ticker.endsWith(".TO") && !ticker.endsWith(".V") && !ticker.endsWith(".CN") && !ticker.endsWith(".NE")) "$ticker.TO" else ticker
     }
 
     fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
