@@ -11,6 +11,7 @@ H = {"X-Device-Id": "device-aaaa1111"}
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(main, "API_KEY", "")
+    monkeypatch.setattr(main, "get_smart_money", lambda *args: {"available": False, "status": "test_stub", "score": None, "activity": [], "note": "Test stub"})
     main.limiter.hits.clear()
     main.ai_chat_limiter.hits.clear()
     with TestClient(app) as c:
@@ -91,6 +92,19 @@ def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     assert client.get("/api/analysis/TEST?strong_buy=50&buy=60&hold=40").status_code == 400
     w = client.get("/api/analysis/TEST?technical=100&fundamental=0&sentiment=0&risk=0").json()
     assert w["weights"]["technical"] == 1.0
+
+
+def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch):
+    monkeypatch.setattr(main, "get_smart_money", lambda *args: {
+        "available": True, "status": "reported_activity", "score": 100.0,
+        "new_count": 1, "added_count": 1, "reduced_count": 0, "exited_count": 0,
+        "activity": [], "note": "Delayed quarterly filings",
+    })
+    result = client.get("/api/analysis/TEST").json()
+    assert result["smart_money"]["available"] is True
+    assert result["dimensions"]["smart_money"] == 100.0
+    assert result["weights_used"]["smart_money"] == 0.05
+    assert result["score"] == pytest.approx(result["score_before_smart_money"] * 0.95 + 5.0)
 
 
 def test_india_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
