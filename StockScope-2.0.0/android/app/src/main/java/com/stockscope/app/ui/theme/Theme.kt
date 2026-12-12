@@ -18,15 +18,15 @@ object SC {
     val Outline = Color(0xFFD7E0EB)
     val Text = Color(0xFF17243A)
     val Muted = Color(0xFF52627A)
-    val Green = Color(0xFF22C55E)
-    val Red = Color(0xFFEF4444)
-    val Amber = Color(0xFFF59E0B)
+    val Green = Color(0xFF16803C)
+    val Red = Color(0xFFB42318)
+    val Amber = Color(0xFF9A5B00)
     val Blue = Color(0xFF2457C5)
     val Purple = Color(0xFF7050B5)
     val Neutral = Color(0xFF65758B)
 
     fun verdict(v: String?): Color = when (v) {
-        "Strong Buy" -> Color(0xFF16A34A)
+        "Strong Buy" -> Color(0xFF167A3E)
         "Buy" -> Green
         "Hold" -> Amber
         "Avoid" -> Red
@@ -65,9 +65,9 @@ private val typo = Typography(
     titleSmall = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontSize = 14.sp),
     bodyMedium = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-    bodySmall = TextStyle(fontSize = 11.5.sp, lineHeight = 15.sp),
-    labelSmall = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium),
-    labelMedium = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
+    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
 )
 
 val Mono = FontFamily.Monospace
