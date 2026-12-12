@@ -102,7 +102,7 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         DELETE FROM scan_runs WHERE upper(market) NOT IN ('US', 'CA')
             OR universe NOT IN ('SP500', 'NASDAQ100', 'TSX50', 'WATCHLIST');
         DELETE FROM cache;
-    """),,
+    """),
 ]
 
 
