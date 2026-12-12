@@ -122,6 +122,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun searchStocks(query: String) {
         val clean = query.trim()
         if (clean.isBlank()) { stockSearch.value = Load.Idle; return }
+        stockSearch.value = Load.Loading
         load(stockSearch) { api.yahooSearch(clean) }
     }
 
