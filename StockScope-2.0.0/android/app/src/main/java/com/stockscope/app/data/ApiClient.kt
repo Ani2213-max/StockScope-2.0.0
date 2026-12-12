@@ -121,7 +121,7 @@ class ApiClient(
                     val type = q.get("quoteType")?.asString ?: ""
                     if (type != "EQUITY" && type != "ETF") return@forEach
                     val exchange = q.get("exchDisp")?.asString ?: q.get("exchange")?.asString ?: ""
-                    val isCanada = symbol.endsWith(".TO") || symbol.endsWith(".V") || symbol.endsWith(".CN") ||
+                    val isCanada = symbol.endsWith(".TO") || symbol.endsWith(".V") || symbol.endsWith(".CN") || symbol.endsWith(".NE") ||
                         exchange.contains("Toronto", true) || exchange.contains("Canadian", true) ||
                         exchange.contains("TSX", true) || exchange.contains("Cboe Canada", true)
                     val isUs = exchange.contains("Nasdaq", true) || exchange.contains("NYSE", true) ||
@@ -184,7 +184,7 @@ class ApiClient(
                 val age = asOf?.let { ((now - it) / 60.0).coerceAtLeast(0.0) }
                 val session = meta.str("marketState") ?: "Unknown"
                 val closed = session.equals("CLOSED", true)
-                val canadianListing = ticker.endsWith(".TO") || ticker.endsWith(".V") || ticker.endsWith(".CN")
+                val canadianListing = ticker.endsWith(".TO") || ticker.endsWith(".V") || ticker.endsWith(".CN") || ticker.endsWith(".NE")
                 val status = when {
                     closed -> "last_close"
                     age == null -> "unknown"
