@@ -73,15 +73,36 @@ MIGRATIONS: list[tuple[int, str, str]] = [
     (3, "latest snapshot lookup index", """
         CREATE INDEX idx_snapshots_created ON analysis_snapshots(created_at DESC);
     """),
-    (4, "remove India-only saved market data", """
-        DELETE FROM watchlist WHERE market = 'IN' OR upper(symbol) LIKE '%.NS' OR upper(symbol) LIKE '%.BO';
-        DELETE FROM portfolio_positions WHERE market = 'IN' OR upper(symbol) LIKE '%.NS' OR upper(symbol) LIKE '%.BO';
-        DELETE FROM alerts WHERE market = 'IN' OR upper(symbol) LIKE '%.NS' OR upper(symbol) LIKE '%.BO';
-        DELETE FROM notifications WHERE market = 'IN' OR upper(COALESCE(symbol, '')) LIKE '%.NS' OR upper(COALESCE(symbol, '')) LIKE '%.BO';
-        DELETE FROM analysis_snapshots WHERE market = 'IN' OR upper(symbol) LIKE '%.NS' OR upper(symbol) LIKE '%.BO';
-        DELETE FROM scan_runs WHERE market = 'IN' OR universe IN ('NIFTY50', 'SENSEX30');
-        DELETE FROM cache WHERE cache_key LIKE 'bars:%.NS:%' OR cache_key LIKE 'bars:%.BO:%' OR cache_key LIKE 'analysis:%.NS:%' OR cache_key LIKE 'analysis:%.BO:%' OR cache_key LIKE 'market-news:IN%';
+    (4, "purge unsupported market data", """
+        DELETE FROM watchlist WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM portfolio_positions WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM alerts WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM notifications WHERE upper(COALESCE(market, '')) NOT IN ('US', 'CA')
+            OR (upper(COALESCE(market, '')) = 'US' AND upper(COALESCE(symbol, '')) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM analysis_snapshots WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM scan_runs WHERE upper(market) NOT IN ('US', 'CA')
+            OR universe NOT IN ('SP500', 'NASDAQ100', 'TSX50', 'WATCHLIST');
+        DELETE FROM cache;
     """),
+    (5, "revalidate supported market data", """
+        DELETE FROM watchlist WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM portfolio_positions WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM alerts WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM notifications WHERE upper(COALESCE(market, '')) NOT IN ('US', 'CA')
+            OR (upper(COALESCE(market, '')) = 'US' AND upper(COALESCE(symbol, '')) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM analysis_snapshots WHERE upper(market) NOT IN ('US', 'CA')
+            OR (upper(market) = 'US' AND upper(symbol) GLOB '*.[A-Z][A-Z]');
+        DELETE FROM scan_runs WHERE upper(market) NOT IN ('US', 'CA')
+            OR universe NOT IN ('SP500', 'NASDAQ100', 'TSX50', 'WATCHLIST');
+        DELETE FROM cache;
+    """),,
 ]
 
 
