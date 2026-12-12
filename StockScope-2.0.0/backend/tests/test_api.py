@@ -104,7 +104,7 @@ def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch
     assert result["smart_money"]["available"] is True
     assert result["dimensions"]["smart_money"] == 100.0
     assert result["weights_used"]["smart_money"] == 0.05
-    assert result["score"] == pytest.approx(result["score_before_smart_money"] * 0.95 + 5.0)
+    assert result["score"] == pytest.approx(round(result["score_before_smart_money"] * 0.95 + 5.0, 2))
 
 
 def test_india_markets_and_exchange_suffixes_are_rejected(client, fake_hub):
