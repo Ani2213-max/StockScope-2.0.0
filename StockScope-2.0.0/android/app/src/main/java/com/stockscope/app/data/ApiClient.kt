@@ -179,8 +179,8 @@ class ApiClient(
                 val preMarket = session == "PRE"
                 val postMarket = session == "POST"
                 val price = when {
-                    preMarket -> meta.num("preMarketPrice")
-                    postMarket -> meta.num("postMarketPrice")
+                    preMarket -> meta.num("preMarketPrice") ?: meta.num("regularMarketPrice")
+                    postMarket -> meta.num("postMarketPrice") ?: meta.num("regularMarketPrice")
                     else -> meta.num("regularMarketPrice")
                 } ?: result.obj("indicators")?.el("quote")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()
                     ?.el("close")?.asJsonArray?.lastOrNull()?.asDouble
@@ -202,7 +202,7 @@ class ApiClient(
                     age == null -> "unknown"
                     age > 60 -> "stale"
                     preMarket || postMarket -> "extended_hours"
-                    yahooRealtimeVenue -> "realtime"
+                    yahooRealtimeVenue && session == "REGULAR" -> "realtime"
                     else -> "delayed"
                 }
                 val label = when (status) {
