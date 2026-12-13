@@ -26,7 +26,7 @@ private data class Dest(val route: String, val label: String, val icon: ImageVec
 
 private val DESTS = listOf(
     Dest("home", "Markets", Icons.Default.Public),
-    Dest("daily-picks", "Daily Picks", Icons.Default.AutoAwesome),
+    Dest("daily-picks", "Daily Picks", Icons.Default.Lightbulb),
     Dest("watchlist", "Watchlist", Icons.Default.Star),
     Dest("charts", "Charts", Icons.Default.ShowChart),
     Dest("alerts", "Alerts", Icons.Default.Notifications),
