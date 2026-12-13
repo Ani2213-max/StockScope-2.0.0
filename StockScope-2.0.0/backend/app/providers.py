@@ -151,7 +151,7 @@ class ProviderHub:
                 if price is not None and float(price) > 0:
                     quote = yahoo.label_quote(float(price), float(previous) if previous else None, None, "Unknown",
                                               fast.get("currency"), "Yahoo Finance via yfinance (fast_info)")
-                    cache_set(cache_key, quote, 60)
+                    cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
                     return quote
             except Exception as exc:
                 log.info("yfinance quote unavailable for %s: %s", symbol, exc)
@@ -165,7 +165,7 @@ class ProviderHub:
                 if price:
                     quote = yahoo.label_quote(float(price), float(payload["pc"]) if payload.get("pc") else None,
                                               payload.get("t"), "Unknown", None, "Finnhub quote")
-                    cache_set(cache_key, quote, 60)
+                    cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
                     return quote
             except Exception as exc:
                 log.info("Finnhub quote unavailable for %s: %s", symbol, exc)
@@ -176,7 +176,7 @@ class ProviderHub:
                 quote = yahoo.label_quote(float(close.iloc[-1]), prev, None, "Unknown", None, "Latest daily close (quote providers unavailable)")
                 quote.update({"data_status": "last_close", "delay_label": "Latest daily close, not a current quote",
                               "as_of_utc": str(close.index[-1])[:10], "intraday_quote": False})
-                cache_set(cache_key, quote, 60)
+                cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
                 return quote
         return {"price": None, "source": "No quote or daily close available", "provider": None,
                 "data_status": "unavailable", "delay_label": "Quote unavailable", "intraday_quote": False}
