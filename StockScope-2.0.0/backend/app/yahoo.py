@@ -136,7 +136,7 @@ def label_quote(price: float, previous: float | None, as_of: float | None, sessi
     elif session == "Open" and (canadian_exchange or nasdaq_exchange):
         status, label = "realtime", "Yahoo lists this exchange as a real-time venue; timestamp is the last reported trade, not a streaming feed"
     else:
-        status, label = "delayed", "Real-time status is unconfirmed for this exchange; quote may be delayed"
+        status, label = "delayed", "Real-time status is not confirmed for this exchange; potentially delayed"
     change = (price - previous) if previous else None
     q = {"price": float(price), "previous_close": previous, "change": change,
          "change_pct": (change / previous * 100) if previous else None, "currency": currency,
