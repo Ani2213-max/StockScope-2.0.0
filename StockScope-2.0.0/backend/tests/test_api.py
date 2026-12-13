@@ -121,7 +121,7 @@ def test_portfolio_review_analyzes_saved_us_and_canadian_positions(client, monke
         "symbol": "SHOP", "market": "CA", "quantity": 3, "avg_cost": 100,
     }, headers=headers).status_code == 200
 
-    def fake_analysis(symbol, market, persist=True, use_cache=True, **kwargs):
+    def fake_analysis(symbol, market, weights=None, persist=True, thresholds=None, use_cache=True, **kwargs):
         price = 120.0 if symbol == "NVDA" else 90.0
         verdict = "Buy" if symbol == "NVDA" else "Hold"
         return {
