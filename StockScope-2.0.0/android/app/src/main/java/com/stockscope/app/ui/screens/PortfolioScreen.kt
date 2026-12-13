@@ -83,7 +83,8 @@ private fun PortfolioReviewResults(state: Load, openStock: (String, String) -> U
                     }
                 }
                 state.obj.num("omitted_count")?.takeIf { it > 0 }?.let {
-                    Text("${it.toInt()} additional holdings were not included in this review (20-holding safety limit).", style = MaterialTheme.typography.bodySmall, color = SC.Amber)
+                    val limit = state.obj.num("position_limit")?.toInt() ?: 20
+                    Text("${it.toInt()} additional holdings were not included in this review (up to $limit per run).", style = MaterialTheme.typography.bodySmall, color = SC.Amber)
                 }
             }
             state.obj.objs("positions").forEach { p ->
