@@ -539,8 +539,8 @@ private fun SmartMoneySection(a: JsonObject) {
             return@Collapsible
         }
         KV("Latest report quarter", smart.str("report_date") ?: UNAVAILABLE)
-        KV("Institutional score", smart.num("score")?.let { String.format("%.0f / 100", it) } ?: UNAVAILABLE,
-            note = "A small 5% overlay in the composite score; not a probability of profit.")
+        KV("Reported ownership context", smart.num("score")?.let { String.format("%.0f / 100", it) } ?: UNAVAILABLE,
+            note = "Based on selected managers' quarterly filings. It is not a probability of profit and does not change the StockScope score.")
         KV("Reported activity", "${smart.num("new_count")?.toInt() ?: 0} new / ${smart.num("added_count")?.toInt() ?: 0} added / ${smart.num("reduced_count")?.toInt() ?: 0} reduced / ${smart.num("exited_count")?.toInt() ?: 0} exited")
         smart.objs("activity").forEach { item ->
             ScCard {
