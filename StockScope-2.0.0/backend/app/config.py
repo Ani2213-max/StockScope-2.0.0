@@ -22,7 +22,7 @@ CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-3-5-haiku-latest").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 DEFAULT_MARKET = os.getenv("DEFAULT_MARKET", "US").upper()
-ENABLE_DAILY_SCAN = os.getenv("ENABLE_DAILY_SCAN", "false").lower() in {"1", "true", "yes"}
+ENABLE_DAILY_SCAN = os.getenv("ENABLE_DAILY_SCAN", "true").lower() in {"1", "true", "yes"}
 DAILY_SCAN_UTC = os.getenv("DAILY_SCAN_UTC", "12:00")
 DAILY_SCAN_UNIVERSE = os.getenv("DAILY_SCAN_UNIVERSE", "watchlist").upper()
 
