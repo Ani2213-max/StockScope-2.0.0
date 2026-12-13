@@ -291,7 +291,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadPortfolioReview() {
         portfolioReview.value = Load.Loading
-        load(portfolioReview) { api.get("api/portfolio/review", useCache = false) }
+        load(portfolioReview) { api.get("api/portfolio/review", scoreParams() + mapOf("fresh" to "true"), useCache = false) }
     }
 
     fun addPosition(symbol: String, mkt: String, qty: Double, cost: Double) =
