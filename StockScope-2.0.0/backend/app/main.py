@@ -517,6 +517,12 @@ def portfolio_review(technical: float | None = Query(None, ge=0, le=100),
                      fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
                      device: str = Depends(auth)):
     """Run the same evidence-based stock analysis and scoring settings across saved holdings."""
+    try:
+        selected_weights = weights_q(technical, fundamental, sentiment, risk)
+        selected_thresholds = thresholds_q(strong_buy, buy, hold)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
     positions = svc.get_portfolio(device)
     if not positions:
         return {
@@ -542,7 +548,7 @@ def portfolio_review(technical: float | None = Query(None, ge=0, le=100),
             "currency": currency, "quantity": quantity, "average_cost": average_cost,
         }
         try:
-            analysis_result = svc.analyze_stock(symbol, market, weights_q(technical, fundamental, sentiment, risk),\n                                           persist=False, thresholds=thresholds_q(strong_buy, buy, hold),\n                                           use_cache=not fresh)
+            analysis_result = svc.analyze_stock(symbol, market, selected_weights,\n                                           persist=False, thresholds=selected_thresholds,\n                                           use_cache=not fresh)
             price_value = analysis_result.get("price")
             price = float(price_value) if price_value is not None and float(price_value) > 0 else None
             unrealized_pl = (price - average_cost) * quantity if price is not None and average_cost > 0 else None
