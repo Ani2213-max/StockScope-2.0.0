@@ -1,30 +1,30 @@
-# StockScope 3.2.0
+# StockScope 3.4.0
 
-StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.1 supports US and Canadian listings. It provides evidence-backed research signals, not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
+StockScope is a high-contrast Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.4 supports US and Canadian listings and adds a portfolio-wide research review. It provides evidence-backed research signals, not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
-## What's new in 3.0.0
+## Product overview (3.4.0)
 
 - Reworked the primary navigation into six dedicated destinations: Markets, Watchlist, Charts, Alerts, Screener and Settings. Portfolio and the stock research/chat pages remain accessible.
 - Dual-market coverage: US listings (NYSE/NASDAQ) and Canadian listings (TSX, TSXV and CSE). Canadian TSX symbols default to Yahoo Finance .TO tickers; use .V for TSXV and .CN for CSE. A curated TSX leaders basket can be scanned.
-- Added a dark-first theme with an optional light palette that follows the device appearance.
+- Uses a high-contrast light palette with white surfaces, dark text and clear control states.
 - Added a dedicated Charts launcher and one-tap handoff to TradingView in the installed app or browser. The in-app chart remains available in stock detail.
 - Expanded technical calculations with VWAP, Stochastic, Supertrend, Ichimoku components, OBV, pivot levels, Bollinger squeeze and prior-range breakout/breakdown checks.
 - Added a breakout monitor with prior 20-bar levels, volume confirmation, a heuristic confidence estimate and a low-volume/weak-close false-break warning.
-- Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.
+- Keeps the interface readable with high-contrast text, light surfaces and clear navigation states.
 - Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
 - Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
-- Android version metadata is now 3.1.0 (versionCode 6).
+- Android version metadata is now 3.4.0 (versionCode 9).
 
 ## Smart money tracker
 
 - Stock detail includes a Smart Money / institutional-holdings panel sourced from official SEC EDGAR Form 13F filings.
 - Compares the latest two reported quarters for selected institutional managers (Berkshire Hathaway, Citadel Advisors, Bridgewater Associates and Pershing Square Capital Management) and labels positions as new, added, reduced, held or exited when the issuer name can be matched.
-- When a match is available, the institutional score contributes only 5% of the composite signal. It is never treated as a probability of profit.
+- Institutional holdings are shown as separate context and never change the technical/fundamental score or verdict.
 - Data is cached server-side for four hours and requires no paid market-data API key.
 - Important limitations: 13F reports are delayed (filed up to 45 days after quarter-end), show only specified reportable securities, omit short positions and do not reveal current trades. This initial feed covers selected US institutional filers; Canadian listings are not reliably covered.
 - Official source: https://www.sec.gov/edgar/search/ and SEC Form 13F FAQ: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f.
 
-## Markets and data
+## Portfolio intelligence review\n\n- The Portfolio screen can run a research review across saved US and Canadian holdings.\n- Each holding displays the current StockScope verdict, score, risk level, data-coverage score, recent price context, and estimated unrealized P/L against the saved average cost where prices are available.\n- Holdings with missing or stale data are labelled unavailable rather than being assigned a positive or negative signal.\n- CAD and USD are kept separate; the review does not silently convert currencies or place trades.\n- Review uses a bounded set of concurrent requests and reviews up to 20 holdings per run.\n\n## Markets and data
 
 - Supported markets: US-listed stocks and ETFs (NYSE/NASDAQ), plus Canadian listings (TSX/TSXV/CSE). CAD and USD portfolios are valued separately; totals are not converted between currencies.
 - Starter universes: S&P 500 and NASDAQ 100 curated baskets. They are not represented as guaranteed current index constituents.
