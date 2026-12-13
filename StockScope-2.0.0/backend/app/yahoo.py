@@ -66,9 +66,10 @@ def get_json(url: str, params: dict[str, Any] | None = None, attempts: int = 3) 
     raise YahooError(f"Yahoo request failed after {attempts} attempts: {last}")
 
 
-def chart(symbol: str, rng: str = "2y", interval: str = "1d") -> dict[str, Any]:
+def chart(symbol: str, rng: str = "2y", interval: str = "1d", include_pre_post: bool = False) -> dict[str, Any]:
     data = get_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
-                    {"range": rng, "interval": interval, "includePrePost": "false", "events": "div,splits"})
+                    {"range": rng, "interval": interval, "includePrePost": "true" if include_pre_post else "false",
+                     "events": "div,splits"})
     chart_obj = (data or {}).get("chart") or {}
     if chart_obj.get("error"):
         raise YahooError(str(chart_obj["error"].get("description") or chart_obj["error"]))
@@ -117,18 +118,25 @@ def label_quote(price: float, previous: float | None, as_of: float | None, sessi
                 currency: str | None, provider: str, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     now = time.time()
     age_min = (now - as_of) / 60 if as_of else None
-    exchange = str((extra or {}).get("exchange") or "").lower()
+    details = extra or {}
+    exchange = str(details.get("exchange") or "").lower()
     canadian_exchange = any(name in exchange for name in ("toronto", "tsx", "canadian securities", "tsx venture", "cboe canada"))
+    nasdaq_exchange = "nasdaq" in exchange
+    extended_hours_price = bool(details.get("extended_hours_price"))
     if session == "Unknown" or as_of is None:
         status, label = "unknown", "Timestamp unavailable: treat as delayed or stale"
     elif session.startswith("Closed"):
         status, label = "last_close", "Market closed: latest available close"
-    elif age_min is not None and age_min > 60:
-        status, label = "stale", f"Stale: last update {age_min:.0f} min ago"
-    elif canadian_exchange:
-        status, label = "realtime", "Yahoo Finance lists this Canadian exchange feed as real-time; check the quote timestamp"
+    elif age_min is not None and age_min > 15:
+        status, label = "stale", f"Last reported trade is {age_min:.0f} min old; quote may be stale or illiquid"
+    elif session in ("Pre-market", "After-hours") and extended_hours_price:
+        status, label = "extended_hours", "Extended-hours price supplied by Yahoo; spreads and liquidity can be thinner"
+    elif session in ("Pre-market", "After-hours"):
+        status, label = "extended_unavailable", "Extended session active, but no extended-hours price was supplied; showing regular-session price"
+    elif session == "Open" and (canadian_exchange or nasdaq_exchange):
+        status, label = "realtime", "Yahoo lists this exchange as a real-time venue; timestamp is the last reported trade, not a streaming feed"
     else:
-        status, label = "delayed", "Delayed: Yahoo Finance data may be behind the exchange; it is not independently verified real-time"
+        status, label = "delayed", "Yahoo does not confirm real-time delivery for this exchange; treat as potentially delayed"
     change = (price - previous) if previous else None
     q = {"price": float(price), "previous_close": previous, "change": change,
          "change_pct": (change / previous * 100) if previous else None, "currency": currency,
@@ -136,24 +144,33 @@ def label_quote(price: float, previous: float | None, as_of: float | None, sessi
          "retrieved_at_utc": datetime.fromtimestamp(now, timezone.utc).isoformat(),
          "age_minutes": round(age_min, 1) if age_min is not None else None,
          "market_session": session, "data_status": status, "delay_label": label,
-         "provider": provider, "source": provider, "intraday_quote": status in ("realtime", "delayed", "stale")}
-    q.update(extra or {})
+         "provider": provider, "source": provider,
+         "intraday_quote": status in ("realtime", "delayed", "stale", "extended_hours")}
+    q.update(details)
     return q
 
 
 def quote_from_chart(symbol: str) -> dict[str, Any]:
-    result = chart(symbol, "5d", "1d")
+    result = chart(symbol, "5d", "1d", include_pre_post=True)
     meta = result.get("meta") or {}
     closes = [c for c in (result["indicators"]["quote"][0].get("close") or []) if c is not None]
-    price = meta.get("regularMarketPrice") or (closes[-1] if closes else None)
+    market_state = str(meta.get("marketState") or "").upper()
+    pre_market_price = meta.get("preMarketPrice") if market_state == "PRE" else None
+    post_market_price = meta.get("postMarketPrice") if market_state == "POST" else None
+    use_extended_price = pre_market_price is not None or post_market_price is not None
+    price = pre_market_price or post_market_price or meta.get("regularMarketPrice") or (closes[-1] if closes else None)
     if price is None:
         raise YahooError("No price in chart meta")
     prev = closes[-2] if len(closes) >= 2 else meta.get("chartPreviousClose")
-    return label_quote(price, prev, meta.get("regularMarketTime"), session_status(meta), meta.get("currency"),
+    as_of = (meta.get("preMarketTime") if pre_market_price is not None else
+             meta.get("postMarketTime") if post_market_price is not None else meta.get("regularMarketTime"))
+    session = session_status(meta)
+    return label_quote(price, prev, as_of, session, meta.get("currency"),
                        "Yahoo Finance (chart API)",
                        {"day_high": meta.get("regularMarketDayHigh"), "day_low": meta.get("regularMarketDayLow"),
                         "volume": meta.get("regularMarketVolume"), "exchange": meta.get("fullExchangeName"),
-                        "name": meta.get("longName") or meta.get("shortName")})
+                        "name": meta.get("longName") or meta.get("shortName"),
+                        "market_state": market_state, "extended_hours_price": use_extended_price})
 
 
 def search_profile(symbol: str) -> dict[str, Any]:
