@@ -18,10 +18,16 @@ import com.stockscope.app.vm.AppViewModel
 fun WatchlistScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     val market by vm.market.collectAsState()
     val state by vm.watchlist.collectAsState()
-    LaunchedEffect(market) { vm.loadWatchlist() }
+    LaunchedEffect(market) {
+        vm.loadWatchlist()
+        while (true) {
+            kotlinx.coroutines.delay(15_000)
+            vm.loadWatchlist()
+        }
+    }
     Page("Watchlist", vm, showMarket = true, onRefresh = { vm.loadWatchlist() }) {
-        SymbolSearch(market, onGo = { vm.addToWatchlist(it, market) })
-        Text("Track US and Canadian stocks and ETFs. Yahoo Finance quotes may be delayed.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        SymbolSearch(market, vm, onGo = { symbol, selectedMarket -> vm.addToWatchlist(symbol, selectedMarket) })
+        Text("Watchlist quotes refresh every 15 seconds. Check each quote's venue label and timestamp for freshness.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
         LoadView(state, { vm.loadWatchlist() }) { o ->
             val items = o.objs("items")
             if (items.isEmpty()) EmptyNote("No stocks yet.")

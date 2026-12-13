@@ -1,8 +1,8 @@
-# StockScope 3.1.0
+# StockScope 3.4.0
 
-StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.1 supports US and Canadian listings. It provides evidence-backed research signals, not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
+StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.4 focuses on US and Canadian listings. It combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
-## What's new in 3.0.0
+## Core research experience
 
 - Reworked the primary navigation into six dedicated destinations: Markets, Watchlist, Charts, Alerts, Screener and Settings. Portfolio and the stock research/chat pages remain accessible.
 - Dual-market coverage: US listings (NYSE/NASDAQ) and Canadian listings (TSX, TSXV and CSE). Canadian TSX symbols default to Yahoo Finance .TO tickers; use .V for TSXV and .CN for CSE. A curated TSX leaders basket can be scanned.
@@ -13,7 +13,25 @@ StockScope is a dark-first Android stock research app built with Kotlin, Jetpack
 - Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.
 - Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
 - Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
-- Android version metadata is now 3.1.0 (versionCode 6).
+- Android version metadata is now 3.4.0 (versionCode 9).
+
+## Quote freshness and market sessions
+
+- The stock detail screen fetches the Yahoo Finance chart quote directly from the Android device, avoiding an extra StockScope-backend hop for the displayed price.
+- While the market is in regular, pre-market or post-market trading, the screen requests a fresh quote every 5 seconds. When the market is closed or the session is unknown, it refreshes every 30 seconds.
+- When Yahoo returns extended-hours fields, StockScope uses the pre-market or post-market price for the matching session.
+- Every quote shows the provider timestamp and exchange. The app labels Nasdaq and supported Canadian listings (TSX, TSXV, CSE and Cboe Canada) as real-time only when the returned exchange matches Yahoo's published real-time venue list. Other US venues are marked as potentially delayed; stale or missing timestamps are not presented as live.
+- Five-second polling is not a streaming feed and cannot remove delays imposed upstream by an exchange or data vendor. Thinly traded securities can also have an older last-trade timestamp.
+- Yahoo's published data page states that its information must not be redistributed. This no-key feed is suitable only within the limits of Yahoo's terms; a public/commercial release needs a separately licensed display-data provider and exchange permissions. See [Yahoo Finance exchange coverage and data-delay table](https://help.yahoo.com/kb/finance/article-exchanges-data-delays-sln2310.html).
+
+## Smart money tracker
+
+- Stock detail includes a Smart Money / institutional-holdings panel sourced from official SEC EDGAR Form 13F filings.
+- Compares the latest two reported quarters for selected institutional managers (Berkshire Hathaway, Citadel Advisors, Bridgewater Associates and Pershing Square Capital Management) and labels positions as new, added, reduced, held or exited when the issuer name can be matched.
+- When a match is available, the institutional score contributes only 5% of the composite signal. It is never treated as a probability of profit.
+- Data is cached server-side for four hours and requires no paid market-data API key.
+- Important limitations: 13F reports are delayed (filed up to 45 days after quarter-end), show only specified reportable securities, omit short positions and do not reveal current trades. This initial feed covers selected US institutional filers; Canadian listings are not reliably covered.
+- Official source: https://www.sec.gov/edgar/search/ and SEC Form 13F FAQ: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f.
 
 ## Markets and data
 
@@ -40,7 +58,7 @@ gradle --no-daemon assembleDebug
 APK output:
 `StockScope-2.0.0/android/app/build/outputs/apk/debug/app-debug.apk`
 
-The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.1.0-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
+The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.4.0-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
 
 ## Backend
 

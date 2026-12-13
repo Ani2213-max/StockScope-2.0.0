@@ -11,7 +11,7 @@ import httpx
 import pandas as pd
 
 from .config import (
-    ANTHROPIC_API_KEY, CACHE_TTL_SECONDS, FINNHUB_API_KEY, FMP_API_KEY,
+    ANTHROPIC_API_KEY, CACHE_TTL_SECONDS, QUOTE_CACHE_TTL_SECONDS, FINNHUB_API_KEY, FMP_API_KEY,
     FRED_API_KEY, NEWSAPI_API_KEY, CLAUDE_MODEL, REQUEST_TIMEOUT_SECONDS,
 )
 from .db import cache_get, cache_get_stale, cache_set
@@ -138,7 +138,7 @@ class ProviderHub:
             return cached
         try:  # Yahoo chart API gives a provider timestamp and exchange session periods
             quote = yahoo.quote_from_chart(symbol)
-            cache_set(cache_key, quote, 60)
+            cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
             return quote
         except Exception as exc:
             log.info("Yahoo chart quote unavailable for %s: %s", symbol, exc)
@@ -151,7 +151,7 @@ class ProviderHub:
                 if price is not None and float(price) > 0:
                     quote = yahoo.label_quote(float(price), float(previous) if previous else None, None, "Unknown",
                                               fast.get("currency"), "Yahoo Finance via yfinance (fast_info)")
-                    cache_set(cache_key, quote, 60)
+                    cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
                     return quote
             except Exception as exc:
                 log.info("yfinance quote unavailable for %s: %s", symbol, exc)
@@ -160,12 +160,12 @@ class ProviderHub:
         if FINNHUB_API_KEY:
             try:
                 payload = self._request_json("https://finnhub.io/api/v1/quote",
-                                             {"symbol": symbol, "token": FINNHUB_API_KEY}, cache_ttl=60)
+                                             {"symbol": symbol, "token": FINNHUB_API_KEY}, cache_ttl=QUOTE_CACHE_TTL_SECONDS)
                 price = payload.get("c") if isinstance(payload, dict) else None
                 if price:
                     quote = yahoo.label_quote(float(price), float(payload["pc"]) if payload.get("pc") else None,
                                               payload.get("t"), "Unknown", None, "Finnhub quote")
-                    cache_set(cache_key, quote, 60)
+                    cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
                     return quote
             except Exception as exc:
                 log.info("Finnhub quote unavailable for %s: %s", symbol, exc)
@@ -176,7 +176,7 @@ class ProviderHub:
                 quote = yahoo.label_quote(float(close.iloc[-1]), prev, None, "Unknown", None, "Latest daily close (quote providers unavailable)")
                 quote.update({"data_status": "last_close", "delay_label": "Latest daily close, not a current quote",
                               "as_of_utc": str(close.index[-1])[:10], "intraday_quote": False})
-                cache_set(cache_key, quote, 60)
+                cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
                 return quote
         return {"price": None, "source": "No quote or daily close available", "provider": None,
                 "data_status": "unavailable", "delay_label": "Quote unavailable", "intraday_quote": False}
@@ -320,7 +320,7 @@ class ProviderHub:
             "dividend_yield": self._first(ratios, "dividendYieldTTM") or yh.get("dividendYield"),
             "payout_ratio": self._first(ratios, "dividendPayoutRatioTTM") or yh.get("payoutRatio"),
             "beta": self._first(profile, "beta") or yh.get("beta") or fh.get("beta"),
-            "currency": yh.get("currency") or profile.get("currency") or ("CAD" if any(symbol.upper().endswith(suffix) for suffix in (".TO", ".V", ".CN")) else "USD"),
+            "currency": yh.get("currency") or profile.get("currency") or ("CAD" if any(symbol.upper().endswith(suffix) for suffix in (".TO", ".V", ".CN", ".NE")) else "USD"),
             "description": profile.get("description") or yh.get("longBusinessSummary"),
             "employees": yh.get("fullTimeEmployees"),
             "next_earnings": (datetime.fromtimestamp(yh["earningsTimestamp"], timezone.utc).date().isoformat()

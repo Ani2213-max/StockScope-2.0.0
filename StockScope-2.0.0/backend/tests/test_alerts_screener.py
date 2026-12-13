@@ -57,7 +57,7 @@ def test_screener_filters_and_sorting():
     snap("AAA", 90, "Strong Buy", 80, "Low", "Tech", 20, 3e11, 0.3, 5e6, tech=95, fund=70)
     snap("BBB", 72, "Buy", 60, "High", "Energy", 150, 5e9, 0.02, 2e5, tech=50, fund=90)
     snap("CCC", 30, "Avoid", 90, "Very High", "Tech", 10, 1e9, -0.1, 1e4, tech=20, fund=30)
-    snap("RELI", 80, "Buy", 70, "Low", "Energy", 2500, 1e12, 0.1, 1e6, market="IN")
+    snap("SHOP", 82, "Buy", 72, "Medium", "Technology", 90, 1e10, 0.15, 2e6, market="CA")
     r = svc.screen({"market": "US", "sort": "score"})
     assert [x["symbol"] for x in r["results"]] == ["AAA", "BBB", "CCC"]
     assert [x["symbol"] for x in svc.screen({"market": "US", "sort": "fundamental"})["results"]][0] == "BBB"
@@ -72,7 +72,7 @@ def test_screener_filters_and_sorting():
     assert [x["symbol"] for x in svc.screen({"market": "US", "min_revenue_growth": 5})["results"]] == ["AAA"]
     assert [x["symbol"] for x in svc.screen({"market": "US", "cap_band": ["Mega"]})["results"]] == ["AAA"]
     assert [x["symbol"] for x in svc.screen({"market": "US", "min_score": 70, "max_price": 100})["results"]] == ["AAA"]
-    assert [x["symbol"] for x in svc.screen({"market": "IN"})["results"]] == ["RELI"]
+    assert [x["symbol"] for x in svc.screen({"market": "CA"})["results"]] == ["SHOP"]
 
 
 def test_scan_records_completeness(fake_hub, monkeypatch):

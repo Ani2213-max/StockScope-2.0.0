@@ -47,8 +47,8 @@ fun fmtCompact(v: Double?, currency: String? = null): String {
     return prefix + String.format(Locale.US, if (div == 1.0) "%.0f" else "%.2f", v / div) + suffix
 }
 
-/** Display ticker: hide the usual TSX provider suffix; retain .V and .CN to distinguish venture/exchange listings. */
-fun displaySymbol(symbol: String): String = symbol.removeSuffix(".NS").removeSuffix(".TO")
+/** Display ticker: hide TSX and Cboe Canada provider suffixes; retain .V and .CN to distinguish listings. */
+fun displaySymbol(symbol: String): String = symbol.removeSuffix(".TO").removeSuffix(".NE")
 
 private val shortFmt = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.US).withZone(ZoneId.systemDefault())
 

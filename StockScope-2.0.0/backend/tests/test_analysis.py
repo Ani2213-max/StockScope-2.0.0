@@ -1,7 +1,7 @@
 import pytest
 
 from app.analysis import (DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, build_analysis, classify, compute_trade_plan,
-                          fundamental_score, normalize_thresholds, normalize_weights, risk_score)
+                          fundamental_score, normalize_thresholds, normalize_weights, risk_score, technical_score)
 from app.indicators import calculate_indicators, latest_indicators
 from conftest import CTX, GOOD_F, NEWS, make_history
 from app.sentiment import keyword_sentiment
@@ -130,3 +130,37 @@ def test_fundamental_score_bounds_and_risk_flags(history):
     calm, _, _ = risk_score(ind, {}, {"vix": 15, "macro_risk_flags": []})
     stressed, _, flags = risk_score(ind, {}, {"vix": 15, "macro_risk_flags": ["Inflation elevated", "Yield curve inverted"]})
     assert stressed < calm and "Yield curve inverted" in flags
+
+
+def test_technical_score_uses_multi_indicator_confirmation():
+    bullish = {
+        "close": 110, "sma_20": 105, "sma_50": 102, "sma_200": 95,
+        "rsi_14": 60, "macd_hist": 1.2, "adx_14": 30, "plus_di": 28,
+        "minus_di": 12, "volume_ratio": 1.8, "supertrend_bull": True,
+        "vwap_20": 104, "ichimoku_span_a": 103, "ichimoku_span_b": 101,
+        "stoch_k": 68, "stoch_d": 55, "breakout_up": True,
+        "breakout_false_warning": False, "volume_trend_20_60": 1.2,
+    }
+    score, reasons = technical_score(bullish)
+    assert score > 50
+    assert any("Supertrend is bullish" in reason for reason in reasons)
+    assert any("volume confirmation" in reason for reason in reasons)
+    assert any("Ichimoku cloud" in reason for reason in reasons)
+
+    bearish = {
+        **bullish, "close": 80, "sma_20": 90, "sma_50": 95, "sma_200": 100,
+        "rsi_14": 40, "macd_hist": -1.2, "plus_di": 10, "minus_di": 30,
+        "supertrend_bull": False, "vwap_20": 90, "ichimoku_span_a": 92,
+        "ichimoku_span_b": 94, "stoch_k": 30, "stoch_d": 45,
+        "breakout_up": False, "breakout_down": True,
+    }
+    bear_score, bear_reasons = technical_score(bearish)
+    assert bear_score < 50
+    assert any("Supertrend is bearish" in reason for reason in bear_reasons)
+
+
+def test_confidence_is_explicitly_data_coverage_not_win_probability(history):
+    result = run(history)
+    assert result["confidence_label"] == "Data coverage (not probability of profit)"
+    assert "not a forecast probability" in result["confidence_note"]
+    assert "data-coverage score" in result["summary"]

@@ -70,7 +70,7 @@ fun SelectChip(text: String, selected: Boolean, onClick: () -> Unit) {
         selected = selected, onClick = onClick,
         label = { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = SC.Blue.copy(alpha = 0.25f), selectedLabelColor = SC.Text,
+            selectedContainerColor = SC.Blue, selectedLabelColor = Color.White,
             containerColor = SC.Surface, labelColor = SC.Muted,
         ),
         border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = SC.Outline, selectedBorderColor = SC.Blue),
@@ -189,8 +189,8 @@ fun Collapsible(title: String, initiallyOpen: Boolean = false, content: @Composa
 @Composable
 fun Disclaimer(modifier: Modifier = Modifier) {
     Text(
-        DISCLAIMER, style = MaterialTheme.typography.labelSmall, color = SC.Muted, lineHeight = 12.sp,
-        modifier = modifier.fillMaxWidth().background(Color(0xFF0D1730)).padding(horizontal = 10.dp, vertical = 5.dp),
+        DISCLAIMER, style = MaterialTheme.typography.labelSmall, color = SC.Text, lineHeight = 14.sp,
+        modifier = modifier.fillMaxWidth().background(Color(0xFFEAF0F7)).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
 

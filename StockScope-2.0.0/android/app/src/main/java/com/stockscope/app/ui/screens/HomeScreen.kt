@@ -21,7 +21,13 @@ import com.stockscope.app.vm.AppViewModel
 fun HomeScreen(vm: AppViewModel, openStock: (String, String) -> Unit, openDiscover: () -> Unit = {}) {
     val market by vm.market.collectAsState()
     val state by vm.home.collectAsState()
-    LaunchedEffect(market) { vm.loadHome() }
+    LaunchedEffect(market) {
+        vm.loadHome()
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            vm.loadHome()
+        }
+    }
     Page("StockScope", vm, showMarket = true, onRefresh = { vm.loadHome() }) {
         OutlinedButton(onClick = openDiscover, modifier = Modifier.fillMaxWidth()) { Text("Discover ranked stock ideas") }
         LoadView(state, { vm.loadHome() }) { h ->

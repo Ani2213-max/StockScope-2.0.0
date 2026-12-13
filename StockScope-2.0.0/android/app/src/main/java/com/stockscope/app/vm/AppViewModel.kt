@@ -7,6 +7,8 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.stockscope.app.data.*
 import com.stockscope.app.work.AlertScheduler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -47,7 +49,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val market = MutableStateFlow(if (settings.market.equals("CA", true)) "CA" else "US")
     val home = MutableStateFlow<Load>(Load.Idle)
+    val dailyPicks = MutableStateFlow<Load>(Load.Idle)
     val discover = MutableStateFlow<Load>(Load.Idle)
+    val stockSearch = MutableStateFlow<Load>(Load.Idle)
     val lowRisk = MutableStateFlow<Load>(Load.Idle)
     val screener = MutableStateFlow<Load>(Load.Idle)
     val filters = MutableStateFlow(ScreenerFilters())
@@ -67,6 +71,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     var detailKey: String? = null
         private set
+    private var quoteJob: Job? = null
+    private var quoteJobKey: String? = null
 
     private fun scoreParams(): Map<String, String?> {
         val w = settings.weights.normalized()
@@ -111,12 +117,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (market.value == selected) return
         market.value = selected
         settings.market = selected
-        home.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle
+        home.value = Load.Idle; dailyPicks.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle
         screener.value = Load.Idle; watchlist.value = Load.Idle; detail.value = Load.Idle
         liveQuote.value = Load.Idle; backtest.value = Load.Idle; detailKey = null
     }
 
     fun loadHome() = load(home) { api.get("api/home", mapOf("market" to market.value)) }
+
+    fun loadDailyPicks() = load(dailyPicks) { api.get("api/daily-picks", mapOf("market" to market.value)) }
+
+    fun searchStocks(query: String) {
+        val clean = query.trim()
+        if (clean.isBlank()) { stockSearch.value = Load.Idle; return }
+        stockSearch.value = Load.Loading
+        load(stockSearch) { api.yahooSearch(clean) }
+    }
+
+    fun clearStockSearch() { stockSearch.value = Load.Idle }
 
     fun loadDiscover() {
         load(discover) { api.get("api/screener", mapOf("market" to market.value, "sort" to "score", "limit" to "8", "min_score" to "1")) }
@@ -154,11 +171,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun yahooTicker(symbol: String, mkt: String): String {
         val ticker = symbol.trim().uppercase()
-        return if (mkt.equals("CA", true) && !ticker.endsWith(".TO") && !ticker.endsWith(".V") && !ticker.endsWith(".CN")) "$ticker.TO" else ticker
+        return if (mkt.equals("CA", true) && !ticker.endsWith(".TO") && !ticker.endsWith(".V") && !ticker.endsWith(".CN") && !ticker.endsWith(".NE")) "$ticker.TO" else ticker
     }
 
-    fun loadQuote(symbol: String, mkt: String) = load(liveQuote) {
-        api.yahooQuote(yahooTicker(symbol, mkt))
+    fun loadQuote(symbol: String, mkt: String) {
+        val ticker = yahooTicker(symbol, mkt)
+        val key = "${mkt.uppercase()}:$ticker"
+        if (quoteJobKey == key && quoteJob?.isActive == true) return
+
+        val previous = if (quoteJobKey == key) liveQuote.value else Load.Idle
+        if (quoteJobKey != key) {
+            quoteJob?.cancel()
+            liveQuote.value = Load.Idle
+        }
+        quoteJobKey = key
+        if (previous !is Load.Ok) liveQuote.value = Load.Loading
+
+        quoteJob = viewModelScope.launch {
+            try {
+                liveQuote.value = Load.Ok(api.yahooQuote(ticker))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                if (previous is Load.Ok) {
+                    liveQuote.value = previous
+                    messages.tryEmit(e.message ?: "Quote refresh failed")
+                } else {
+                    liveQuote.value = Load.Err(e.message ?: "Quote unavailable")
+                }
+            } catch (e: Exception) {
+                if (previous is Load.Ok) {
+                    liveQuote.value = previous
+                    messages.tryEmit(e.message ?: "Quote refresh failed")
+                } else {
+                    liveQuote.value = Load.Err(e.message ?: "Quote unavailable")
+                }
+            } finally {
+                if (quoteJobKey == key) quoteJob = null
+            }
+        }
     }
 
     fun loadDetail(symbol: String, mkt: String, force: Boolean = false) {
@@ -230,7 +281,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         add(jsonObj("role" to line.role, "content" to line.content))
                     }
                 }
-                val remote = runCatching {
+                val remote = if (mkt.equals("CA", true)) null else runCatching {
                     api.post("api/chat/stock", jsonObj(
                         "symbol" to symbol.trim().uppercase(),
                         "market" to mkt.uppercase(),

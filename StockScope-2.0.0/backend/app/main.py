@@ -20,17 +20,18 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import service as svc
-from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS
+from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS, classify
 from .backtest import run_backtest
 from .config import (GEMINI_API_KEY, GEMINI_MODEL, API_KEY, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
                      FMP_API_KEY, FRED_API_KEY, NEWSAPI_API_KEY, RATE_LIMIT_PER_MIN)
 from .db import init_db, purge_expired_cache
 from .providers import DataUnavailable
 from .universes import UNIVERSES
+from .smart_money import get_smart_money
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "3.1.0"
+VERSION = "3.5.0"
 
 
 # ------------------------------------------------------------------ models
@@ -289,8 +290,42 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
              fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
              device: str = Depends(auth)):
     try:
-        return svc.analyze_stock(symbol, market_param(market), weights_q(technical, fundamental, sentiment, risk),
-                                 thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
+        selected_market = market_param(market)
+        result = svc.analyze_stock(symbol, selected_market, weights_q(technical, fundamental, sentiment, risk),
+                                   thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
+        # A small 5% overlay uses delayed SEC 13F holdings only when a selected
+        # manager's reported issuer name matches the company. Missing data is neutral.
+        smart_money = get_smart_money(symbol, selected_market, result.get("name"))
+        result["smart_money"] = smart_money
+        if smart_money.get("available") and smart_money.get("score") is not None and result.get("score") is not None:
+            base_score = float(result["score"])
+            institutional_score = float(smart_money["score"])
+            blended_score = round(base_score * 0.95 + institutional_score * 0.05, 2)
+            result["score_before_smart_money"] = base_score
+            result["score"] = blended_score
+            used_thresholds = result.get("thresholds") or DEFAULT_THRESHOLDS
+            previous_verdict = result.get("verdict")
+            result["verdict"] = classify(blended_score, used_thresholds)
+            if result["verdict"] != previous_verdict:
+                result["verdict_note"] = "The small institutional-holdings overlay changed the score category; inspect the delayed filings below."
+            dims = result.setdefault("dimensions", {})
+            dims["smart_money"] = round(institutional_score, 1)
+            used = result.setdefault("weights_used", {})
+            for key in list(used):
+                used[key] = round(float(used[key]) * 0.95, 4)
+            used["smart_money"] = 0.05
+            weights = result.setdefault("weights", {})
+            for key in list(weights):
+                weights[key] = round(float(weights[key]) * 0.95, 4)
+            weights["smart_money"] = 0.05
+            result["summary"] = (result.get("summary") or "") + " A 5% delayed institutional-holdings overlay is included where SEC 13F data matched."
+            result.setdefault("evidence", []).append({
+                "category": "Institutional holdings",
+                "text": f"Selected managers: {smart_money.get('new_count', 0)} new, {smart_money.get('added_count', 0)} added, "
+                        f"{smart_money.get('reduced_count', 0)} reduced and {smart_money.get('exited_count', 0)} exited reported positions. "
+                        "13F data is delayed and incomplete; it is not a live trade signal."
+            })
+        return result
     except HTTPException:
         raise
     except ValueError as exc:
@@ -463,6 +498,77 @@ def screener(market: str = "US", sector: str | None = None, verdict: str | None 
                        "cap_band": split(cap_band), "min_score": min_score, "max_score": max_score, "min_price": min_price,
                        "max_price": max_price, "budget": budget, "min_volume": min_volume,
                        "min_revenue_growth": min_revenue_growth, "horizon": horizon, "sort": sort, "limit": limit})
+
+
+@app.get("/api/daily-picks")
+def daily_picks(market: str = "US", device: str = Depends(auth)):
+    """Return only candidates from the latest completed daily market scan, plus prior-day changes."""
+    selected = market_param(market)
+    now = time.time()
+    required = ("TSX50",) if selected == "CA" else ("SP500", "NASDAQ100")
+    latest_runs = {r["universe"]: r for r in svc.scan_status()["runs"]}
+    relevant = [latest_runs.get(key) for key in required]
+    scans = [r for r in relevant if r]
+    fresh = len(scans) == len(required) and all(
+        r.get("finished_at") and r.get("status") in ("complete", "partial")
+        and now - float(r["finished_at"]) <= 20 * 3600
+        for r in scans
+    )
+    last_scan = min((float(r["finished_at"]) for r in scans if r.get("finished_at")), default=None)
+    target = datetime.now(timezone.utc)
+    try:
+        hour, minute = [int(x) for x in DAILY_SCAN_UTC.split(":", 1)]
+    except Exception:
+        hour, minute = 12, 0
+    next_refresh = target.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if next_refresh <= target:
+        next_refresh += timedelta(days=1)
+
+    current_rows = svc.latest_snapshots(selected, max_age_days=1.0) if fresh else []
+    summarized = [svc.summarize(row) for row in current_rows]
+    buy_rows = [row for row in summarized if row.get("signal_valid") and row.get("verdict") in ("Strong Buy", "Buy")]
+    buy_rows.sort(key=lambda row: (float(row.get("score") or 0) * float(row.get("confidence") or 0)), reverse=True)
+    watch_rows = [row for row in summarized if row.get("signal_valid") and row.get("verdict") == "Hold"]
+    watch_rows.sort(key=lambda row: float(row.get("score") or 0), reverse=True)
+
+    # Compare with snapshots from the previous 24-hour window to make daily list changes explicit.
+    previous_start, previous_end = now - 48 * 3600, now - 24 * 3600
+    with svc.db_session() as conn:
+        previous_rows = conn.execute(
+            "SELECT s.payload, s.created_at FROM analysis_snapshots s JOIN "
+            "(SELECT symbol, market, MAX(id) AS mid FROM analysis_snapshots "
+            "WHERE created_at>=? AND created_at<? AND market=? GROUP BY symbol, market) p ON s.id=p.mid",
+            (previous_start, previous_end, selected),
+        ).fetchall()
+    previous = []
+    for row in previous_rows:
+        try:
+            payload = json.loads(row["payload"])
+            payload["snapshot_at"] = row["created_at"]
+            previous.append(svc.summarize(payload))
+        except (ValueError, TypeError):
+            continue
+    previous_buy = {row["symbol"]: row for row in previous
+                    if row.get("signal_valid") and row.get("verdict") in ("Strong Buy", "Buy")}
+    current_symbols = {row["symbol"] for row in buy_rows}
+    for row in buy_rows:
+        row["change"] = "NEW" if row["symbol"] not in previous_buy else "CONTINUES"
+    removed = [row for symbol, row in previous_buy.items() if symbol not in current_symbols]
+    removed.sort(key=lambda row: float(row.get("score") or 0), reverse=True)
+
+    iso = lambda value: datetime.fromtimestamp(value, timezone.utc).isoformat() if value else None
+    return {
+        "market": selected,
+        "status": "fresh" if fresh else "awaiting_daily_scan",
+        "daily_date_utc": datetime.now(timezone.utc).date().isoformat(),
+        "last_scan_utc": iso(last_scan),
+        "next_refresh_utc": next_refresh.isoformat(),
+        "picks": buy_rows[:15],
+        "watch": watch_rows[:8],
+        "removed": removed[:15],
+        "scans": scans,
+        "note": "Daily scan candidates only. Signals are not guarantees and are not orders.",
+    }
 
 
 @app.get("/api/scans")
