@@ -157,12 +157,12 @@ class ApiClient(
           catch (e: Exception) { throw ApiException("Could not read stock search results.") }
     }
 
-    /** Direct Yahoo quote fetch so quote refresh does not require a StockScope backend. */
+    /** Direct quote fetch: no app backend hop; the detail screen refreshes it every five seconds. */
     suspend fun yahooQuote(symbol: String): ApiResult = withContext(Dispatchers.IO) {
         val ticker = symbol.trim().uppercase()
         val url = "https://query1.finance.yahoo.com/v8/finance/chart/$ticker".toHttpUrlOrNull()?.newBuilder()
             ?.addQueryParameter("range", "5d")?.addQueryParameter("interval", "1d")
-            ?.addQueryParameter("includePrePost", "false")?.build()
+            ?.addQueryParameter("includePrePost", "true")?.build()
             ?: throw ApiException("Invalid stock symbol.")
         val req = Request.Builder().url(url).header("Accept", "application/json")
             .header("User-Agent", "Mozilla/5.0").get().build()
@@ -175,29 +175,43 @@ class ApiClient(
                 val result = chart?.el("result")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()
                     ?: throw ApiException(chart?.obj("error")?.str("description") ?: "No quote found for $ticker.")
                 val meta = result.obj("meta") ?: throw ApiException("Yahoo Finance quote metadata unavailable.")
-                val price = meta.num("regularMarketPrice")
-                    ?: result.obj("indicators")?.el("quote")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()?.el("close")?.asJsonArray?.lastOrNull()?.asDouble
+                val session = (meta.str("marketState") ?: "UNKNOWN").uppercase()
+                val preMarket = session == "PRE"
+                val postMarket = session == "POST"
+                val price = when {
+                    preMarket -> meta.num("preMarketPrice")
+                    postMarket -> meta.num("postMarketPrice")
+                    else -> meta.num("regularMarketPrice")
+                } ?: result.obj("indicators")?.el("quote")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()
+                    ?.el("close")?.asJsonArray?.lastOrNull()?.asDouble
                     ?: throw ApiException("No current price returned for $ticker.")
                 val previous = meta.num("chartPreviousClose") ?: meta.num("previousClose")
-                val asOf = meta.num("regularMarketTime")
+                val asOf = when {
+                    preMarket -> meta.num("preMarketTime") ?: meta.num("regularMarketTime")
+                    postMarket -> meta.num("postMarketTime") ?: meta.num("regularMarketTime")
+                    else -> meta.num("regularMarketTime")
+                }
                 val now = System.currentTimeMillis() / 1000.0
                 val age = asOf?.let { ((now - it) / 60.0).coerceAtLeast(0.0) }
-                val session = meta.str("marketState") ?: "Unknown"
-                val closed = session.equals("CLOSED", true)
+                val exchange = meta.str("fullExchangeName") ?: meta.str("exchangeName") ?: "Unknown exchange"
                 val canadianListing = ticker.endsWith(".TO") || ticker.endsWith(".V") || ticker.endsWith(".CN") || ticker.endsWith(".NE")
+                val yahooRealtimeVenue = canadianListing || exchange.contains("nasdaq", ignoreCase = true)
+                val closed = session == "CLOSED"
                 val status = when {
                     closed -> "last_close"
                     age == null -> "unknown"
                     age > 60 -> "stale"
-                    canadianListing -> "realtime"
+                    preMarket || postMarket -> "extended_hours"
+                    yahooRealtimeVenue -> "realtime"
                     else -> "delayed"
                 }
                 val label = when (status) {
-                    "last_close" -> "Market closed: latest available close"
-                    "stale" -> "Stale quote: timestamp is over 60 minutes old"
-                    "realtime" -> "Yahoo Finance lists this Canadian exchange feed as real-time; check the quote timestamp"
+                    "last_close" -> "Market closed: latest available price"
+                    "stale" -> "Last reported trade is over 60 minutes old; quote may be stale"
+                    "realtime" -> "Yahoo lists $exchange as a real-time venue; timestamp is the last reported trade, not a streaming feed"
+                    "extended_hours" -> "Extended-hours price; spreads and liquidity can be thinner"
                     "unknown" -> "Quote timestamp unavailable; treat as delayed or stale"
-                    else -> "Yahoo Finance quote may be delayed; not independently verified real-time"
+                    else -> "Yahoo does not confirm real-time delivery for $exchange; treat as potentially delayed"
                 }
                 val change = previous?.let { price - it }
                 val quote = JsonObject().apply {
@@ -209,11 +223,12 @@ class ApiClient(
                     addProperty("retrieved_at_utc", java.time.Instant.now().toString())
                     age?.let { addProperty("age_minutes", it) }
                     addProperty("market_session", session); addProperty("data_status", status); addProperty("delay_label", label)
+                    addProperty("quote_refresh_seconds", 5)
                     addProperty("provider", "Yahoo Finance chart API (direct from device)")
                     meta.num("regularMarketDayHigh")?.let { addProperty("day_high", it) }
                     meta.num("regularMarketDayLow")?.let { addProperty("day_low", it) }
                     meta.num("regularMarketVolume")?.let { addProperty("volume", it) }
-                    meta.str("fullExchangeName")?.let { addProperty("exchange", it) }
+                    addProperty("exchange", exchange)
                     meta.str("longName")?.let { addProperty("name", it) }
                 }
                 ApiResult(quote)
