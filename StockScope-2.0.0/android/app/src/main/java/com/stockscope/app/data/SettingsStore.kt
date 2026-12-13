@@ -26,7 +26,17 @@ class SettingsStore(context: Context) : ConnectionConfig {
     private var memoryKey: String? = null
 
     override var baseUrl: String
-        get() = plain.getString("base_url", null)?.takeIf { it.isNotBlank() } ?: BuildConfig.DEFAULT_API_URL
+        get() {
+            val saved = plain.getString("base_url", null)?.takeIf { it.isNotBlank() }
+                ?: return BuildConfig.DEFAULT_API_URL
+            val normalized = ApiClient.normalizeBase(saved)
+            // Migrate installs that saved the retired API hostname before the Canada backend was deployed.
+            if (normalized.contains("stockscope-api.onrender.com", ignoreCase = true)) {
+                plain.edit().putString("base_url", BuildConfig.DEFAULT_API_URL).apply()
+                return BuildConfig.DEFAULT_API_URL
+            }
+            return normalized
+        }
         set(v) = plain.edit().putString("base_url", ApiClient.normalizeBase(v)).apply()
 
     override var apiKey: String
