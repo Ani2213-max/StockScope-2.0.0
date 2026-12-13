@@ -26,6 +26,7 @@ private data class Dest(val route: String, val label: String, val icon: ImageVec
 
 private val DESTS = listOf(
     Dest("home", "Markets", Icons.Default.Public),
+    Dest("daily-picks", "Daily Picks", Icons.Default.AutoAwesome),
     Dest("watchlist", "Watchlist", Icons.Default.Star),
     Dest("charts", "Charts", Icons.Default.ShowChart),
     Dest("alerts", "Alerts", Icons.Default.Notifications),
@@ -80,6 +81,7 @@ fun AppRoot(vm: AppViewModel) {
     ) { pad ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad).statusBarsPadding()) {
             composable("home") { HomeScreen(vm, openStock) { nav.navigate("discover") } }
+            composable("daily-picks") { DailyPicksScreen(vm, openStock) }
             composable("discover") { DiscoverScreen(vm, openStock) }
             composable("charts") { ChartsHubScreen(vm, openStock) }
             composable("screener") { ScreenerScreen(vm, openStock) }
