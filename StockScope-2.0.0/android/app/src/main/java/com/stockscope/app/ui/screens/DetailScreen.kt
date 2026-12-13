@@ -37,7 +37,7 @@ fun DetailScreen(vm: AppViewModel, symbol: String, market: String, onBack: () ->
         while (true) {
             val current = (vm.liveQuote.value as? Load.Ok)?.obj
             val session = current?.str("market_session")?.uppercase()
-            val refreshMs = if (session in setOf("REGULAR", "PRE", "POST")) 5_000L else 30_000L
+            val refreshMs = if (session == "REGULAR" || session == "PRE" || session == "POST") 5_000L else 30_000L
             kotlinx.coroutines.delay(refreshMs)
             vm.loadQuote(symbol, market)
         }
@@ -100,7 +100,7 @@ private fun Header(a: JsonObject, freshQuote: JsonObject? = null) {
         QuoteChips(q)
         q?.str("delay_label")?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = SC.Amber) }
         q?.str("as_of_utc")?.let { Text("Quote timestamp: $it", style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
-        Text("Auto-refreshes every 5 seconds while this stock page is open; provider delays still apply.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        Text("Auto-refreshes every 5 seconds during market sessions and every 30 seconds when closed; provider delays still apply.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
         q?.let { Text("Day range ${fmtNum(it.num("day_low"))} - ${fmtNum(it.num("day_high"))} | Volume ${fmtCompact(it.num("volume"))}", style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
     }
 }
