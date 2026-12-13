@@ -2,7 +2,7 @@
 
 StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.4 focuses on US and Canadian listings. It combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
-## What's new in 3.0.0
+## Core research experience
 
 - Reworked the primary navigation into six dedicated destinations: Markets, Watchlist, Charts, Alerts, Screener and Settings. Portfolio and the stock research/chat pages remain accessible.
 - Dual-market coverage: US listings (NYSE/NASDAQ) and Canadian listings (TSX, TSXV and CSE). Canadian TSX symbols default to Yahoo Finance .TO tickers; use .V for TSXV and .CN for CSE. A curated TSX leaders basket can be scanned.
@@ -13,7 +13,7 @@ StockScope is a dark-first Android stock research app built with Kotlin, Jetpack
 - Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.
 - Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
 - Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
-- Android version metadata is now 3.1.0 (versionCode 6).
+- Android version metadata is now 3.4.0 (versionCode 9).
 
 ## Quote freshness and market sessions
 
