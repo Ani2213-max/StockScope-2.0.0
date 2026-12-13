@@ -9,6 +9,8 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parents[1]
 DB_PATH = Path(os.getenv("STOCKSCOPE_DB", str(BASE_DIR / "data" / "stockscope.db")))
 CACHE_TTL_SECONDS = max(60, int(os.getenv("CACHE_TTL_SECONDS", "900")))
+# Quotes are time-sensitive; keep this separate from historical/fundamental cache TTLs.
+QUOTE_CACHE_TTL_SECONDS = max(1, min(60, int(os.getenv("QUOTE_CACHE_TTL_SECONDS", "5"))))
 REQUEST_TIMEOUT_SECONDS = max(3, int(os.getenv("REQUEST_TIMEOUT_SECONDS", "12")))
 FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "").strip()
 FMP_API_KEY = os.getenv("FMP_API_KEY", "").strip()
