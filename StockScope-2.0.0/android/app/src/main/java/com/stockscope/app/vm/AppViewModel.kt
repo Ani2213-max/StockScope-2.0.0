@@ -54,6 +54,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val filters = MutableStateFlow(ScreenerFilters())
     val watchlist = MutableStateFlow<Load>(Load.Idle)
     val portfolio = MutableStateFlow<Load>(Load.Idle)
+    val portfolioReview = MutableStateFlow<Load>(Load.Idle)
     val alerts = MutableStateFlow<Load>(Load.Idle)
     val notifications = MutableStateFlow<Load>(Load.Idle)
     val scans = MutableStateFlow<Load>(Load.Idle)
@@ -114,7 +115,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings.market = selected
         home.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle
         screener.value = Load.Idle; watchlist.value = Load.Idle; detail.value = Load.Idle
-        liveQuote.value = Load.Idle; backtest.value = Load.Idle; detailKey = null
+        liveQuote.value = Load.Idle; backtest.value = Load.Idle; portfolioReview.value = Load.Idle; detailKey = null
     }
 
     fun loadHome() = load(home) { api.get("api/home", mapOf("market" to market.value)) }
@@ -288,12 +289,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadPortfolio() = load(portfolio) { api.get("api/portfolio") }
 
+    fun loadPortfolioReview() {
+        portfolioReview.value = Load.Loading
+        load(portfolioReview) { api.get("api/portfolio/review", useCache = false) }
+    }
+
     fun addPosition(symbol: String, mkt: String, qty: Double, cost: Double) =
-        action("Position added", after = { loadPortfolio() }) {
+        action("Position added", after = { portfolioReview.value = Load.Idle; loadPortfolio() }) {
             api.post("api/portfolio", jsonObj("symbol" to symbol.trim().uppercase(), "market" to mkt, "quantity" to qty, "avg_cost" to cost))
         }
 
-    fun deletePosition(id: Int) = action("Position removed", after = { loadPortfolio() }) { api.delete("api/portfolio/$id") }
+    fun deletePosition(id: Int) = action("Position removed", after = { portfolioReview.value = Load.Idle; loadPortfolio() }) { api.delete("api/portfolio/$id") }
 
     fun positionSize(capital: Double, riskPct: Double, entry: Double, stop: Double, maxPositionPct: Double) {
         load(sizing) {
@@ -327,7 +333,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveConnection(url: String, key: String) {
         settings.baseUrl = url
         settings.apiKey = key
-        listOf(home, discover, lowRisk, screener, watchlist, portfolio, alerts, notifications, scans, detail, liveQuote).forEach { it.value = Load.Idle }
+        listOf(home, discover, lowRisk, screener, watchlist, portfolio, portfolioReview, alerts, notifications, scans, detail, liveQuote).forEach { it.value = Load.Idle }
         testConnection()
     }
 
