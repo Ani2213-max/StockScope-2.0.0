@@ -548,7 +548,9 @@ def portfolio_review(technical: float | None = Query(None, ge=0, le=100),
             "currency": currency, "quantity": quantity, "average_cost": average_cost,
         }
         try:
-            analysis_result = svc.analyze_stock(symbol, market, selected_weights,\n                                           persist=False, thresholds=selected_thresholds,\n                                           use_cache=not fresh)
+            analysis_result = svc.analyze_stock(symbol, market, selected_weights,
+                                           persist=False, thresholds=selected_thresholds,
+                                           use_cache=not fresh)
             price_value = analysis_result.get("price")
             price = float(price_value) if price_value is not None and float(price_value) > 0 else None
             unrealized_pl = (price - average_cost) * quantity if price is not None and average_cost > 0 else None
