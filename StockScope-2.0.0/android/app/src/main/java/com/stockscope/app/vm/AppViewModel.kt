@@ -49,6 +49,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val market = MutableStateFlow(if (settings.market.equals("CA", true)) "CA" else "US")
     val home = MutableStateFlow<Load>(Load.Idle)
+    val dailyPicks = MutableStateFlow<Load>(Load.Idle)
     val discover = MutableStateFlow<Load>(Load.Idle)
     val stockSearch = MutableStateFlow<Load>(Load.Idle)
     val lowRisk = MutableStateFlow<Load>(Load.Idle)
@@ -116,12 +117,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (market.value == selected) return
         market.value = selected
         settings.market = selected
-        home.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle
+        home.value = Load.Idle; dailyPicks.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle
         screener.value = Load.Idle; watchlist.value = Load.Idle; detail.value = Load.Idle
         liveQuote.value = Load.Idle; backtest.value = Load.Idle; detailKey = null
     }
 
     fun loadHome() = load(home) { api.get("api/home", mapOf("market" to market.value)) }
+
+    fun loadDailyPicks() = load(dailyPicks) { api.get("api/daily-picks", mapOf("market" to market.value)) }
 
     fun searchStocks(query: String) {
         val clean = query.trim()
