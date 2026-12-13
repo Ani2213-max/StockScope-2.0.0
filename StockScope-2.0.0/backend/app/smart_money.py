@@ -3,7 +3,7 @@ from __future__ import annotations
 """Free institutional-holdings overlay based on official SEC Form 13F filings.
 
 13F is a delayed, incomplete snapshot, not a live trade feed. This module only
-uses public filings and keeps the overlay deliberately small in the stock score.
+uses public filings and returns ownership context separately from the stock score.
 """
 
 import difflib
@@ -193,7 +193,7 @@ def _manager_snapshot(manager: dict[str, str]) -> dict[str, Any]:
 
 
 def get_smart_money(symbol: str, market: str, company_name: str | None) -> dict[str, Any]:
-    """Return delayed 13F activity for one issuer, with a deliberately small score overlay."""
+    """Return delayed 13F ownership context for one issuer; never a live-trade signal."""
     clean_symbol = (symbol or "").upper().strip()
     cache_key = f"{market.upper()}:{clean_symbol}:{normalize_company_name(company_name)}"
     now = time.monotonic()
