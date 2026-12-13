@@ -178,17 +178,18 @@ class ApiClient(
                 val session = (meta.str("marketState") ?: "UNKNOWN").uppercase()
                 val preMarket = session == "PRE"
                 val postMarket = session == "POST"
-                val price = when {
-                    preMarket -> meta.num("preMarketPrice") ?: meta.num("regularMarketPrice")
-                    postMarket -> meta.num("postMarketPrice") ?: meta.num("regularMarketPrice")
-                    else -> meta.num("regularMarketPrice")
-                } ?: result.obj("indicators")?.el("quote")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()
-                    ?.el("close")?.asJsonArray?.lastOrNull()?.asDouble
+                val preMarketPrice = if (preMarket) meta.num("preMarketPrice") else null
+                val postMarketPrice = if (postMarket) meta.num("postMarketPrice") else null
+                val usingExtendedHoursPrice = preMarketPrice != null || postMarketPrice != null
+                val extendedSessionWithoutPrice = (preMarket || postMarket) && !usingExtendedHoursPrice
+                val price = preMarketPrice ?: postMarketPrice ?: meta.num("regularMarketPrice")
+                    ?: result.obj("indicators")?.el("quote")?.asArrOrNull()?.firstOrNull()?.asObjOrNull()
+                        ?.el("close")?.asJsonArray?.lastOrNull()?.asDouble
                     ?: throw ApiException("No current price returned for $ticker.")
                 val previous = meta.num("chartPreviousClose") ?: meta.num("previousClose")
                 val asOf = when {
-                    preMarket -> meta.num("preMarketTime") ?: meta.num("regularMarketTime")
-                    postMarket -> meta.num("postMarketTime") ?: meta.num("regularMarketTime")
+                    preMarketPrice != null -> meta.num("preMarketTime") ?: meta.num("regularMarketTime")
+                    postMarketPrice != null -> meta.num("postMarketTime") ?: meta.num("regularMarketTime")
                     else -> meta.num("regularMarketTime")
                 }
                 val now = System.currentTimeMillis() / 1000.0
@@ -200,16 +201,18 @@ class ApiClient(
                 val status = when {
                     closed -> "last_close"
                     age == null -> "unknown"
-                    age > 60 -> "stale"
-                    preMarket || postMarket -> "extended_hours"
+                    age > 15 -> "stale"
+                    extendedSessionWithoutPrice -> "extended_unavailable"
+                    usingExtendedHoursPrice -> "extended_hours"
                     yahooRealtimeVenue && session == "REGULAR" -> "realtime"
                     else -> "delayed"
                 }
                 val label = when (status) {
                     "last_close" -> "Market closed: latest available price"
-                    "stale" -> "Last reported trade is over 60 minutes old; quote may be stale"
+                    "stale" -> "Last reported trade is over 15 minutes old; quote may be stale or illiquid"
                     "realtime" -> "Yahoo lists $exchange as a real-time venue; timestamp is the last reported trade, not a streaming feed"
-                    "extended_hours" -> "Extended-hours price; spreads and liquidity can be thinner"
+                    "extended_hours" -> "Extended-hours price supplied by Yahoo; spreads and liquidity can be thinner"
+                    "extended_unavailable" -> "Pre/post-market session is active, but no extended-hours price was supplied; showing the regular-session price"
                     "unknown" -> "Quote timestamp unavailable; treat as delayed or stale"
                     else -> "Yahoo does not confirm real-time delivery for $exchange; treat as potentially delayed"
                 }
