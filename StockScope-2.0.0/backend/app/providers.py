@@ -11,7 +11,7 @@ import httpx
 import pandas as pd
 
 from .config import (
-    ANTHROPIC_API_KEY, CACHE_TTL_SECONDS, FINNHUB_API_KEY, FMP_API_KEY,
+    ANTHROPIC_API_KEY, CACHE_TTL_SECONDS, QUOTE_CACHE_TTL_SECONDS, FINNHUB_API_KEY, FMP_API_KEY,
     FRED_API_KEY, NEWSAPI_API_KEY, CLAUDE_MODEL, REQUEST_TIMEOUT_SECONDS,
 )
 from .db import cache_get, cache_get_stale, cache_set
@@ -138,7 +138,7 @@ class ProviderHub:
             return cached
         try:  # Yahoo chart API gives a provider timestamp and exchange session periods
             quote = yahoo.quote_from_chart(symbol)
-            cache_set(cache_key, quote, 60)
+            cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
             return quote
         except Exception as exc:
             log.info("Yahoo chart quote unavailable for %s: %s", symbol, exc)
@@ -160,7 +160,7 @@ class ProviderHub:
         if FINNHUB_API_KEY:
             try:
                 payload = self._request_json("https://finnhub.io/api/v1/quote",
-                                             {"symbol": symbol, "token": FINNHUB_API_KEY}, cache_ttl=60)
+                                             {"symbol": symbol, "token": FINNHUB_API_KEY}, cache_ttl=QUOTE_CACHE_TTL_SECONDS)
                 price = payload.get("c") if isinstance(payload, dict) else None
                 if price:
                     quote = yahoo.label_quote(float(price), float(payload["pc"]) if payload.get("pc") else None,
