@@ -150,13 +150,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val key = universe.uppercase()
         api.post("api/scans/$key/run")
 
+        // Refresh immediately so the screen disables the button and shows progress.
+        scans.value = Load.Ok(api.get("api/scans"))
+
         // Wait for the backend's background scan to leave its running set.
         // The backend owns the scan/database; this client only polls its status.
         var completed = false
         for (attempt in 0 until 60) {
             delay(5_000)
-            val status = api.get("api/scans").obj
-            val running = status.getAsJsonArray("running")?.any { item ->
+            val statusResult = api.get("api/scans")
+            scans.value = Load.Ok(statusResult)
+            val running = statusResult.obj.getAsJsonArray("running")?.any { item ->
                 item.isJsonPrimitive && item.asString == key
             } == true
             if (!running) {
