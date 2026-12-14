@@ -190,7 +190,7 @@ fun DiscoverScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
                         Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                             LinearProgressIndicator()
                             Text(
-                                "Scanning ${run.int("succeeded")}/${run.int("requested")} stocks...",
+                                "Scanning ${run.num("succeeded")?.toInt() ?: 0}/${run.num("requested")?.toInt() ?: 0} stocks...",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
