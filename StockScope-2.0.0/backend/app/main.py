@@ -502,7 +502,7 @@ def screener(market: str = "US", sector: str | None = None, verdict: str | None 
 
 @app.get("/api/daily-picks")
 def daily_picks(market: str = "US", device: str = Depends(auth)):
-    """Return only candidates from the latest completed daily market scan, plus prior-day changes."""
+    """Return current scan candidates, falling back to recent cached snapshots when scans are stale."""
     selected = market_param(market)
     now = time.time()
     required = ("TSX50",) if selected == "CA" else ("SP500", "NASDAQ100")
@@ -514,7 +514,11 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
         and now - float(r["finished_at"]) <= 20 * 3600
         for r in scans
     )
-    last_scan = min((float(r["finished_at"]) for r in scans if r.get("finished_at")), default=None)
+    last_scan = min(
+        (float(r["finished_at"]) for r in scans if r.get("finished_at")),
+        default=None,
+    )
+
     target = datetime.now(timezone.utc)
     try:
         hour, minute = [int(x) for x in DAILY_SCAN_UTC.split(":", 1)]
@@ -524,14 +528,24 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
     if next_refresh <= target:
         next_refresh += timedelta(days=1)
 
-    current_rows = svc.latest_snapshots(selected, max_age_days=1.0) if fresh else []
+    # Use recent cached analysis even when the scheduled scan is stale or missing.
+    current_rows = svc.latest_snapshots(selected, max_age_days=1.0 if fresh else 7.0)
     summarized = [svc.summarize(row) for row in current_rows]
-    buy_rows = [row for row in summarized if row.get("signal_valid") and row.get("verdict") in ("Strong Buy", "Buy")]
-    buy_rows.sort(key=lambda row: (float(row.get("score") or 0) * float(row.get("confidence") or 0)), reverse=True)
-    watch_rows = [row for row in summarized if row.get("signal_valid") and row.get("verdict") == "Hold"]
+    buy_rows = [
+        row for row in summarized
+        if row.get("signal_valid") and row.get("verdict") in ("Strong Buy", "Buy")
+    ]
+    buy_rows.sort(
+        key=lambda row: float(row.get("score") or 0) * float(row.get("confidence") or 0),
+        reverse=True,
+    )
+    watch_rows = [
+        row for row in summarized
+        if row.get("signal_valid") and row.get("verdict") == "Hold"
+    ]
     watch_rows.sort(key=lambda row: float(row.get("score") or 0), reverse=True)
 
-    # Compare with snapshots from the previous 24-hour window to make daily list changes explicit.
+    # Compare with snapshots from the previous 24-hour window.
     previous_start, previous_end = now - 48 * 3600, now - 24 * 3600
     with svc.db_session() as conn:
         previous_rows = conn.execute(
@@ -540,6 +554,7 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
             "WHERE created_at>=? AND created_at<? AND market=? GROUP BY symbol, market) p ON s.id=p.mid",
             (previous_start, previous_end, selected),
         ).fetchall()
+
     previous = []
     for row in previous_rows:
         try:
@@ -548,18 +563,28 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
             previous.append(svc.summarize(payload))
         except (ValueError, TypeError):
             continue
-    previous_buy = {row["symbol"]: row for row in previous
-                    if row.get("signal_valid") and row.get("verdict") in ("Strong Buy", "Buy")}
+
+    previous_buy = {
+        row["symbol"]: row for row in previous
+        if row.get("signal_valid") and row.get("verdict") in ("Strong Buy", "Buy")
+    }
     current_symbols = {row["symbol"] for row in buy_rows}
     for row in buy_rows:
         row["change"] = "NEW" if row["symbol"] not in previous_buy else "CONTINUES"
-    removed = [row for symbol, row in previous_buy.items() if symbol not in current_symbols]
+    removed = [
+        row for symbol, row in previous_buy.items()
+        if symbol not in current_symbols
+    ]
     removed.sort(key=lambda row: float(row.get("score") or 0), reverse=True)
 
     iso = lambda value: datetime.fromtimestamp(value, timezone.utc).isoformat() if value else None
+    note = "Daily scan candidates only. Signals are not guarantees and are not orders."
+    if not fresh:
+        note = "Using latest cached analysis (daily scans not fresh). " + note
+
     return {
         "market": selected,
-        "status": "fresh" if fresh else "awaiting_daily_scan",
+        "status": "fresh" if fresh else "using_cached_data",
         "daily_date_utc": datetime.now(timezone.utc).date().isoformat(),
         "last_scan_utc": iso(last_scan),
         "next_refresh_utc": next_refresh.isoformat(),
@@ -567,7 +592,7 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
         "watch": watch_rows[:8],
         "removed": removed[:15],
         "scans": scans,
-        "note": "Daily scan candidates only. Signals are not guarantees and are not orders.",
+        "note": note,
     }
 
 
