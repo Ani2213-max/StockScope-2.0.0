@@ -9,6 +9,7 @@ import com.stockscope.app.data.*
 import com.stockscope.app.work.AlertScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -145,8 +146,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadScans() = load(scans) { api.get("api/scans") }
 
-    fun runScan(universe: String) = action("Scan started. Results appear as stocks finish.", after = { loadScans() }) {
-        api.post("api/scans/${universe.uppercase()}/run")
+    fun runScan(universe: String) = action(after = { loadDiscover() }) {
+        val key = universe.uppercase()
+        api.post("api/scans/$key/run")
+
+        // Wait for the backend's background scan to leave its running set.
+        // The backend owns the scan/database; this client only polls its status.
+        var completed = false
+        for (attempt in 0 until 60) {
+            delay(5_000)
+            val status = api.get("api/scans").obj
+            val running = status.getAsJsonArray("running")?.any { item ->
+                item.isJsonPrimitive && item.asString == key
+            } == true
+            if (!running) {
+                completed = true
+                break
+            }
+        }
+        if (completed) {
+            messages.tryEmit("$key scan finished. Discover lists refreshed.")
+        } else {
+            messages.tryEmit("$key scan is still running. Check Discover again shortly.")
+        }
     }
 
     fun loadScreener() {
