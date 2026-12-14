@@ -171,12 +171,31 @@ fun DiscoverScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
             val universes = if (market == "CA") listOf("TSX50" to "TSX liquid leaders starter basket") else listOf("SP500" to "S&P 500 starter basket", "NASDAQ100" to "NASDAQ 100 starter basket")
             universes.forEach { (id, name) ->
                 val run = runs.firstOrNull { it.str("universe") == id }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(name, style = MaterialTheme.typography.titleSmall)
-                        ScanStatusLine(run, "Status")
+                val isRunning = run?.str("status") == "running"
+                Column(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(name, style = MaterialTheme.typography.titleSmall)
+                            ScanStatusLine(run, "Status")
+                        }
+                        OutlinedButton(
+                            onClick = { vm.runScan(id) },
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            enabled = !isRunning,
+                        ) {
+                            Text(if (isRunning) "Running..." else "Run now")
+                        }
                     }
-                    OutlinedButton(onClick = { vm.runScan(id) }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Run now") }
+                    if (isRunning) {
+                        Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            LinearProgressIndicator()
+                            Text(
+                                "Scanning ${run.int("succeeded")}/${run.int("requested")} stocks...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                 }
             }
             Text(
