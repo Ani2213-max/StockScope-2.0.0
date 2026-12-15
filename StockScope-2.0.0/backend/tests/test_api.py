@@ -22,6 +22,10 @@ def test_public_endpoints(client):
     root = client.get("/")
     assert root.status_code == 200 and "text/html" in root.headers.get("content-type", "")
     assert "StockScope" in root.text
+    assert "text/javascript" in client.get("/app.js").headers.get("content-type", "")
+    assert client.get("/styles.css").status_code == 200
+    assert client.get("/manifest.webmanifest").status_code == 200
+    assert client.get("/sw.js").status_code == 200
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and h["schema_version"] >= 3
     cfg = client.get("/api/config").json()
