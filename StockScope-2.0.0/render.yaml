@@ -3,8 +3,8 @@ services:
   - type: web
     name: stockscope-api
     runtime: docker
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: .
+    dockerfilePath: ./StockScope-2.0.0/backend/Dockerfile
+    dockerContext: ./StockScope-2.0.0/backend
     plan: free
     healthCheckPath: /api/health
     autoDeploy: true
