@@ -25,6 +25,9 @@ def test_public_endpoints(client):
     assert "text/javascript" in client.get("/app.js").headers.get("content-type", "")
     app_js = client.get("/app.js").text
     assert "renderChart" in app_js and "data-chart-range" in app_js
+    assert "renderTechnical" in app_js and "renderNews" in app_js
+    assert "renderChat" in app_js and "/api/chat/stock" in app_js
+    assert "Detailed technical analysis" in app_js and "Company news and potential catalysts" in app_js
     assert 'aria-pressed="' in app_js and "watch-added" in app_js
     assert client.get("/styles.css").status_code == 200
     assert client.get("/manifest.webmanifest").status_code == 200
