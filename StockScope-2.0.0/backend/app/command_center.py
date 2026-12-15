@@ -85,7 +85,7 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "target": plan.get("target_1"),
         "rr_ratio": (plan.get("risk_reward") or {}).get("t1"),
         "timeframe": "position" if "month" in str(analysis.get("horizon") or "").lower() else "swing",
-        "signal_state": "active" if valid else "invalidated",
+        "signal_state": "active" if valid else None,
         "reasoning": analysis.get("summary"),
         "signal_valid": valid,
         "quote": quote,
@@ -127,7 +127,7 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "news": news,
         "sources": [
             {"title": str(n.get("title") or "Company headline"), "url": str(n.get("url") or ""),
-             "published_at": str(n.get("published_at") or generated)}
+             "published_at": str(n.get("published_at")) if n.get("published_at") else None}
             for n in news if isinstance(n, dict)
         ][:8],
         "data_sources": sorted(set(research_sources))[:16],

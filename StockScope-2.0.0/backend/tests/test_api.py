@@ -365,3 +365,62 @@ def test_stock_chat_prefers_nvidia_nim_when_configured(client, monkeypatch):
     assert captured["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert captured["headers"]["Authorization"] == "Bearer test-nvidia-key"
     assert captured["body"]["messages"][0]["role"] == "system"
+
+
+def test_command_center_returns_real_usd_cad_snapshot(client, monkeypatch):
+    from app import service as svc
+
+    analysis = {
+        "symbol": "RY", "currency": "CAD", "verdict": "Buy", "score": 78.0,
+        "confidence": 81.0, "signal_valid": True, "horizon": "Swing",
+        "summary": "Provider-backed test summary.", "quote": {
+            "price": 110.0, "delay_label": "Delayed quote", "data_status": "last_close",
+            "provider": "Test", "as_of_utc": "2026-12-15T15:00:00+00:00",
+        },
+        "sources": {"prices": "Test provider", "stale": False},
+        "indicators": {"rsi_14": 55.0}, "fundamentals": {
+            "pe": 12.0, "revenue_growth": 0.12, "roe": 0.15,
+        },
+        "trade_plan": {"entry_range": [108.0, 111.0], "stop_loss": 102.0,
+                       "target_1": 124.0, "risk_reward": {"t1": 2.0}},
+        "news": [{"title": "Test catalyst", "url": "https://example.com/news",
+                  "source": "Test", "published_at": "2026-12-15T12:00:00Z"}],
+        "key_risks": ["Test risk"], "bull_case": [], "bear_case": [],
+        "sentiment": {"score": 62, "label": "positive", "method": "test"},
+        "peer_comparison": [],
+        "market_context": {"regime": "Bull", "vix": 16.0, "indices": {},
+                           "macro": {}, "macro_risk_flags": []},
+    }
+    monkeypatch.setattr(svc, "analyze_stock", lambda *a, **k: analysis)
+    monkeypatch.setattr(svc, "latest_snapshots", lambda *a, **k: [])
+    monkeypatch.setattr(svc, "portfolio_view", lambda device: {
+        "positions": [{
+            "symbol": "RY", "market": "CA", "currency": "CAD", "quantity": 2,
+            "avg_cost": 100.0, "last_price": 110.0, "unrealized_pl": 20.0,
+            "unrealized_pl_pct": 10.0, "sector": "Financials",
+        }],
+        "totals": {"CAD": {"market_value": 220.0, "unrealized_pl": 20.0,
+                           "unrealized_pl_pct": 10.0}},
+        "notes": [],
+    })
+    monkeypatch.setattr(svc, "watchlist_with_quotes", lambda device: [
+        {"symbol": "SHOP", "market": "CA", "quote": {"price": 100.0, "currency": "CAD"},
+         "verdict": "Hold"}
+    ])
+    monkeypatch.setattr(svc, "get_alerts", lambda device: [])
+    monkeypatch.setattr(svc.HUB, "get_quote", lambda symbol, history=None: {
+        "price": 1.35, "currency": "CAD", "as_of_utc": "2026-12-15T15:00:00Z"
+    } if symbol == "CAD=X" else {})
+
+    response = client.get("/api/command-center?ticker=RY&market=CA", headers=H)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["market"] == "CA" and data["currency"] == "CAD"
+    assert data["signal"]["score"] == 78.0
+    assert data["research"]["sources"][0]["url"] == "https://example.com/news"
+    assert data["portfolio"]["total_usd"] == "162.96"
+    assert data["portfolio"]["total_cad"] == "220.00"
+    assert data["portfolio"]["positions"][0]["pnl_usd"] == "14.81"
+    assert data["watchlist"]["tickers"] == ["SHOP"]
+    assert data["watchlist"]["items"][0]["symbol"] == "SHOP"
+    assert len(data["orchestrator"]["agents"]) == 6

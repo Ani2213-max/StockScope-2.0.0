@@ -478,7 +478,7 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
         with httpx.Client(timeout=90) as client:
             if NVIDIA_API_KEY:
                 messages = [{"role": "system", "content": system_prompt}] + [
-                    {"role": "assistant" if message.role == "model" else "user",
+                    {"role": "assistant" if message.get("role") == "model" else "user",
                      "content": message["parts"][0]["text"]}
                     for message in chat_messages
                 ]

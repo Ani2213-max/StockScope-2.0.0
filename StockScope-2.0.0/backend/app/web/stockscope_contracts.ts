@@ -227,3 +227,64 @@ export function validateSnapshot(snap:CommandCenterSnapshot,now:Date):string[] {
   if(snap.regime.current_regime==="risk-on"&&snap.regime.volatility==="extreme") errs.push("regime: risk-on with extreme volatility");
   return errs;
 }
+
+
+// Live API response contracts. Unlike the deterministic DEMO generators above,
+// these fields are nullable whenever a provider or account has not supplied data.
+export interface LiveSignalOutput extends Envelope<"signal"> {
+  ticker: string; provider_symbol: string; market: "US" | "CA"; currency: Currency;
+  direction: Direction; verdict: string; score: number | null; confidence_pct: number | null;
+  entry_range: number[] | null; entry: number | null; stop: number | null; target: number | null;
+  rr_ratio: number | null; timeframe: Timeframe; signal_state: SignalState | null;
+  reasoning: string | null; signal_valid: boolean; quote: Record<string, unknown>;
+  indicators: Record<string, number>; trade_plan_note: string | null;
+}
+export interface LiveResearchOutput extends Envelope<"research"> {
+  ticker: string; name: string | null; summary: string | null;
+  fundamentals: { revenue_growth_pct: number | string | null; margins: string | null; valuation: string | null };
+  fundamentals_raw: Record<string, unknown>; fundamentals_available: boolean;
+  catalysts: string[]; risks: string[]; bull_case: string[]; bear_case: string[];
+  sentiment: { score?: number | null; label?: string | null; method?: string | null } | null;
+  news: Record<string, unknown>[]; sources: { title: string; url: string; published_at: ISOTime | null }[];
+  data_sources: string[]; source_quality: string; ai_provider_configured: boolean; ai_note: string;
+}
+export interface LivePortfolioPosition {
+  symbol: string; ticker: string; market: "US" | "CA"; currency: Currency;
+  quantity: number; qty: number; avg_cost: Decimal; last_price: number | null;
+  current: Decimal | null; unrealized_pl: number | null; pnl_usd: Decimal | null; weight: number | null;
+  [key: string]: unknown;
+}
+export interface LivePortfolioOutput extends Envelope<"portfolio"> {
+  fx_rate: number | null; fx_as_of: ISOTime | null; total_usd: Decimal | null; total_cad: Decimal | null;
+  cash: Record<Currency, Decimal | null>; cash_weight: number | null; day_change_pct: number | null;
+  day_change_usd: Decimal | null; positions: LivePortfolioPosition[]; alerts: AlertItem[];
+  totals_by_currency: Record<string, unknown>; notes: string[]; cash_tracking: boolean; portfolio_scope: string;
+}
+export interface LivePeerLabOutput extends Envelope<"peer_lab"> {
+  target: { ticker: string; pe: number | null; growth_pct: number | null; signal_score: number | null };
+  peers: { ticker: string; sector: string | null; market_cap: number | null; pe: number | null;
+    growth_pct: number | null; signal_score: number | null; verdict: string | null; source: string }[];
+  metrics: { relative_pe: number | null; relative_growth: number | null; signal_divergence_z: number | null; signal_divergence_label: string };
+  insight: string;
+}
+export interface LiveRegimeOutput extends Envelope<"regime"> {
+  current_regime: RegimeLabel | null; source_regime: string; volatility: VolLevel | null; vix: number | null;
+  breadth: Record<string, unknown> | null; indices: Record<string, unknown>; macro: Record<string, unknown>;
+  macro_risk_flags: string[]; notes: string; unavailable: string[];
+}
+export interface LiveWatchlistOutput extends Envelope<"watchlist"> {
+  tickers: string[]; items: Record<string, unknown>[]; alerts: Record<string, unknown>[]; count: number;
+}
+export interface LiveOrchestratorOutput extends Envelope<"orchestrator"> {
+  agents: AgentStatusEntry[]; links: FleetLink[]; data_latency_ms: number;
+  market_feed: "live" | "delayed" | "down"; risk_engine: "ok" | "degraded" | "down";
+  environment: "dev" | "staging" | "prod"; data_stale: boolean; quote_delay_label: string;
+}
+export interface LiveCommandCenterSnapshot {
+  schema_version: typeof SCHEMA_VERSION; generated_at: ISOTime; market: "US" | "CA";
+  ticker: string; currency: Currency; orchestrator: LiveOrchestratorOutput;
+  signal: LiveSignalOutput; research: LiveResearchOutput; portfolio: LivePortfolioOutput;
+  peer_lab: LivePeerLabOutput; regime: LiveRegimeOutput; watchlist: LiveWatchlistOutput;
+  fx: { cad_per_usd: number; quote: Record<string, unknown> } | null;
+  ai_available: boolean; ai_context: Record<string, unknown>; disclaimer: string;
+}

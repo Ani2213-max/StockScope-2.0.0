@@ -40,7 +40,7 @@
   function status(message="", type="") { $("status").textContent=message; $("status").className="status "+type; }
   function showPage(tab) {
     state.tab=tab;
-    ["home","picks","watchlist","search","detail","command"].forEach(id => $(id+"-page").hidden = id !== tab);
+    ["home","picks","watchlist","search","detail","command"].forEach(id => { const page=$(id+"-page"); if(page) page.hidden = id !== tab; });
     document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
   }
   function headers() {
