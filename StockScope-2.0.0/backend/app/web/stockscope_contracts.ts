@@ -1,0 +1,229 @@
+// StockScope Command Center contracts v1.0.0
+// Demo generators are deterministic and MUST be labelled DEMO in the UI.
+export const SCHEMA_VERSION = "1.0.0" as const;
+export type AgentStatus = "idle" | "running" | "complete" | "error";
+export type AgentId = "orchestrator" | "signal" | "research" | "portfolio" | "peer_lab" | "regime" | "watchlist";
+export type WorkerId = Exclude<AgentId, "orchestrator">;
+export type Currency = "USD" | "CAD";
+export type Decimal = string;
+export type ISOTime = string;
+export interface Envelope<A extends AgentId> {
+  schema_version: typeof SCHEMA_VERSION; agent: A; run_id: string; status: AgentStatus;
+  confidence: number; generated_at: ISOTime; stale_after_s: number;
+  error?: { code: string; message: string };
+}
+export type Direction = "long" | "short" | "neutral";
+export type SignalState = "active" | "triggered" | "expired" | "invalidated";
+export type Timeframe = "intraday" | "swing" | "position";
+export interface SignalOutput extends Envelope<"signal"> {
+  ticker: string; currency: Currency; direction: Direction; score: number;
+  entry: Decimal; stop: Decimal; target: Decimal; rr_ratio: number;
+  timeframe: Timeframe; reasoning: string; signal_state: SignalState;
+}
+export type Valuation = "cheap" | "fair" | "rich";
+export type MarginTrend = "expanding" | "stable" | "compressing";
+export interface ResearchOutput extends Envelope<"research"> {
+  ticker: string; summary: string;
+  fundamentals: { revenue_growth_pct: number; margins: MarginTrend; valuation: Valuation };
+  catalysts: string[]; risks: string[]; sentiment: number;
+  sources: { title: string; url: string; published_at: ISOTime }[];
+}
+export interface Position {
+  ticker: string; currency: Currency; qty: number; avg_cost: Decimal;
+  current: Decimal; pnl_usd: Decimal; weight: number;
+}
+export type AlertSeverity = "info" | "warn" | "critical";
+export interface AlertItem {
+  code: "NEAR_TARGET" | "NEAR_STOP" | "HIGH_CORRELATION" | "CONCENTRATION";
+  severity: AlertSeverity; ticker?: string; message: string;
+}
+export interface PortfolioOutput extends Envelope<"portfolio"> {
+  fx_rate: number; fx_as_of: ISOTime; total_usd: Decimal; total_cad: Decimal;
+  cash: Record<Currency, Decimal>; cash_weight: number; day_change_pct: number;
+  day_change_usd: Decimal; positions: Position[]; alerts: AlertItem[];
+}
+export interface PeerRow { ticker: string; pe: number; growth_pct: number; signal_score: number }
+export interface PeerLabOutput extends Envelope<"peer_lab"> {
+  target: PeerRow; peers: PeerRow[];
+  metrics: { relative_pe: number; relative_growth: number; signal_divergence_z: number; signal_divergence_label: string };
+  insight: string;
+}
+export type RegimeLabel = "risk-on" | "risk-off" | "transition";
+export type VolLevel = "low" | "normal" | "elevated" | "extreme";
+export interface RegimeOutput extends Envelope<"regime"> {
+  current_regime: RegimeLabel; volatility: VolLevel; vix?: number; notes: string;
+}
+export interface WatchlistAlert {
+  ticker: string; condition: string; triggered_at: ISOTime; severity: AlertSeverity; signal?: SignalOutput;
+}
+export interface WatchlistOutput extends Envelope<"watchlist"> { tickers: string[]; alerts: WatchlistAlert[] }
+export interface AgentStatusEntry {
+  agent: WorkerId; status: AgentStatus; last_activity_at: ISOTime; last_run_id: string; confidence: number;
+}
+export interface FleetLink { from: AgentId; to: AgentId; kind: "hub" | "data" }
+export interface OrchestratorOutput extends Envelope<"orchestrator"> {
+  agents: AgentStatusEntry[]; links: FleetLink[]; data_latency_ms: number;
+  market_feed: "live" | "delayed" | "down"; risk_engine: "ok" | "degraded" | "down";
+  environment: "dev" | "staging" | "prod";
+}
+export type AnyOutput = SignalOutput | ResearchOutput | PortfolioOutput | PeerLabOutput | RegimeOutput | WatchlistOutput | OrchestratorOutput;
+export type WorkerOutput = Exclude<AnyOutput, OrchestratorOutput>;
+
+export function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export interface MockCtx { now: Date; seed: number; fxRate: number }
+export const FX_MAX_AGE_S = 300;
+export const MOCK_QUOTES: Record<string, { price: number; currency: Currency }> = {
+  AAPL:{price:192.4,currency:"USD"}, MSFT:{price:412.5,currency:"USD"},
+  GOOGL:{price:151.2,currency:"USD"}, AMZN:{price:176.8,currency:"USD"},
+  "RY.TO":{price:142,currency:"CAD"}
+};
+const iso=(d:Date):ISOTime=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
+const ago=(d:Date,s:number)=>new Date(d.getTime()-s*1000);
+const dec=(n:number):Decimal=>n.toFixed(2);
+const between=(r:()=>number,a:number,b:number)=>a+r()*(b-a);
+const pick=<T,>(r:()=>number,a:readonly T[]):T=>a[Math.floor(r()*a.length)];
+function envelope<A extends AgentId>(agent:A,ctx:MockCtx,r:()=>number,maxAge=600,stale=900):Envelope<A>{
+  return {schema_version:SCHEMA_VERSION,agent,run_id:agent+"-"+Math.floor(r()*1e8).toString(36),
+    status:"complete",confidence:+between(r,.62,.94).toFixed(2),
+    generated_at:iso(ago(ctx.now,Math.floor(between(r,8,maxAge)))),stale_after_s:stale};
+}
+export function withStatus<T extends Envelope<AgentId>>(out:T,status:AgentStatus):T {
+  if(status==="error") return {...out,status,error:{code:"MOCK_FAILURE",message:"Simulated agent failure"}};
+  const copy:Partial<T>={...out}; delete copy.error; return {...(copy as T),status};
+}
+export interface SignalOpts { nearTarget?:boolean; price?:number; currency?:Currency }
+export function mockSignal(ctx:MockCtx,ticker="AAPL",opts:SignalOpts={}):SignalOutput {
+  const r=rng(ctx.seed^0x51),q=MOCK_QUOTES[ticker],price=opts.price??q?.price;
+  if(price===undefined) throw new Error("mockSignal: pass a price for "+ticker);
+  const currency=opts.currency??q?.currency??"USD",direction:Direction=opts.nearTarget?"long":pick(r,["long","short"] as const);
+  const sign=direction==="long"?1:-1,risk=price*between(r,.02,.04),reward=risk*between(r,1.8,3);
+  const target=opts.nearTarget?price*1.006:price+sign*reward,entry=opts.nearTarget?target-reward:price,stop=entry-sign*risk;
+  const e=+dec(entry),s=+dec(stop),t=+dec(target);
+  return {...envelope("signal",ctx,r),ticker,currency,direction,score:Math.round(between(r,58,91)),
+    entry:dec(e),stop:dec(s),target:dec(t),rr_ratio:+(Math.abs(t-e)/Math.abs(e-s)).toFixed(2),
+    timeframe:pick(r,["intraday","swing","position"] as const),
+    reasoning:"Relative strength with volume confirmation above key level",signal_state:"active"};
+}
+export function mockResearch(ctx:MockCtx,ticker="AAPL"):ResearchOutput {
+  const r=rng(ctx.seed^0x72);
+  return {...envelope("research",ctx,r,900,3600),ticker,
+    summary:`${ticker} shows steady growth with stable margins; valuation is in line with history.`,
+    fundamentals:{revenue_growth_pct:+between(r,4,16).toFixed(1),margins:pick(r,["expanding","stable","compressing"] as const),valuation:pick(r,["cheap","fair","rich"] as const)},
+    catalysts:["Product cycle","Buyback program"],risks:["Regulatory pressure","Margin compression"],
+    sentiment:+between(r,-.25,.85).toFixed(2),
+    sources:[{title:"Mock source",url:"https://example.com/mock",published_at:iso(ago(ctx.now,3600))}]};
+}
+export interface PortfolioOpts { concentrated?:boolean; correlated?:boolean; concentrationThreshold?:number }
+export function mockPortfolio(ctx:MockCtx,signals:SignalOutput[]=[],opts:PortfolioOpts={}):PortfolioOutput {
+  const r=rng(ctx.seed^0x93),threshold=opts.concentrationThreshold??.22;
+  const seeds=[{t:"AAPL",q:1200,c:178.2},{t:"MSFT",q:opts.concentrated?2800:600,c:380},
+    {t:"GOOGL",q:900,c:135},{t:"AMZN",q:700,c:150},{t:"RY.TO",q:500,c:130}];
+  const toUsd=(v:number,c:Currency)=>c==="USD"?v:v/ctx.fxRate;
+  const raw=seeds.map(x=>({...x,p:MOCK_QUOTES[x.t].price,cur:MOCK_QUOTES[x.t].currency,
+    v:toUsd(x.q*MOCK_QUOTES[x.t].price,MOCK_QUOTES[x.t].currency)}));
+  const cashNative={USD:between(r,1e6,1.4e6),CAD:between(r,4e5,7e5)};
+  const cashUsd=toUsd(cashNative.USD,"USD")+toUsd(cashNative.CAD,"CAD");
+  const total=raw.reduce((a,x)=>a+x.v,0)+cashUsd;
+  const positions:Position[]=raw.map(x=>({ticker:x.t,currency:x.cur,qty:x.q,avg_cost:dec(x.c),current:dec(x.p),
+    pnl_usd:dec(toUsd((x.p-x.c)*x.q,x.cur)),weight:+(x.v/total).toFixed(4)}));
+  const dayPct=+between(r,-1.6,1.7).toFixed(2),dayUsd=total-total/(1+dayPct/100),alerts:AlertItem[]=[];
+  for(const sig of signals){const pos=positions.find(p=>p.ticker===sig.ticker);
+    if(!pos||sig.direction==="neutral"||pos.currency!==sig.currency) continue;
+    const cur=+pos.current;
+    if(Math.abs(+sig.target-cur)/cur<=.012) alerts.push({code:"NEAR_TARGET",severity:"info",ticker:sig.ticker,message:`${sig.ticker} within 1.2% of target`});
+    if(Math.abs(cur-+sig.stop)/cur<=.012) alerts.push({code:"NEAR_STOP",severity:"warn",ticker:sig.ticker,message:`${sig.ticker} within 1.2% of stop`});
+  }
+  for(const p of positions) if(p.weight>threshold) alerts.push({code:"CONCENTRATION",severity:"warn",ticker:p.ticker,message:`${p.ticker} weight ${(p.weight*100).toFixed(1)}%`});
+  if(opts.correlated) alerts.push({code:"HIGH_CORRELATION",severity:"warn",message:"MSFT / GOOGL / AMZN 30-day correlation above 0.85"});
+  return {...envelope("portfolio",ctx,r,45,120),fx_rate:ctx.fxRate,fx_as_of:iso(ago(ctx.now,90)),
+    total_usd:dec(total),total_cad:dec(total*ctx.fxRate),cash:{USD:dec(cashNative.USD),CAD:dec(cashNative.CAD)},
+    cash_weight:+(cashUsd/total).toFixed(4),day_change_pct:dayPct,day_change_usd:dec(dayUsd),positions,alerts};
+}
+export function mockPeerLab(ctx:MockCtx):PeerLabOutput {
+  const r=rng(ctx.seed^0xa4),row=(ticker:string):PeerRow=>({ticker,pe:+between(r,21,38).toFixed(1),growth_pct:+between(r,5,19).toFixed(1),signal_score:Math.round(between(r,48,92))});
+  const target=row("AAPL"),peers=["MSFT","GOOGL","AMZN"].map(row),avg=(f:(p:PeerRow)=>number)=>peers.reduce((a,p)=>a+f(p),0)/peers.length;
+  const mu=avg(p=>p.signal_score),sd=Math.sqrt(avg(p=>(p.signal_score-mu)**2))||1,z=(target.signal_score-mu)/sd,relPe=target.pe/avg(p=>p.pe);
+  return {...envelope("peer_lab",ctx,r,900,3600),target,peers,metrics:{relative_pe:+relPe.toFixed(2),
+    relative_growth:+(target.growth_pct/avg(p=>p.growth_pct)).toFixed(2),signal_divergence_z:+z.toFixed(2),
+    signal_divergence_label:z>.55?"target stronger momentum":z<-.55?"target weaker momentum":"in line"},
+    insight:`Target trades at ${relPe>=1?"a premium":"a discount"} to peers on P/E.`};
+}
+export function mockRegime(ctx:MockCtx):RegimeOutput {
+  const r=rng(ctx.seed^0xb5),vix=+between(r,11.5,31).toFixed(1);
+  const volatility:VolLevel=vix<14?"low":vix<20?"normal":vix<27?"elevated":"extreme";
+  const current_regime:RegimeLabel=volatility==="low"||volatility==="normal"?"risk-on":volatility==="extreme"?"risk-off":"transition";
+  return {...envelope("regime",ctx,r,600,1800),current_regime,volatility,vix,notes:`VIX ${vix} (${volatility}); regime classified as ${current_regime}.`};
+}
+export function mockWatchlist(ctx:MockCtx):WatchlistOutput {
+  const r=rng(ctx.seed^0xc6);
+  return {...envelope("watchlist",ctx,r,50,120),tickers:["NVDA","TSLA","JPM","RY.TO"],
+    alerts:[{ticker:"NVDA",condition:"Price crossed 20-day high",triggered_at:iso(ago(ctx.now,280)),severity:"info"},
+      {ticker:"TSLA",condition:"Unusual volume spike",triggered_at:iso(ago(ctx.now,620)),severity:"warn"}]};
+}
+export function mockOrchestrator(ctx:MockCtx,agents:AgentStatusEntry[]):OrchestratorOutput {
+  const r=rng(ctx.seed^0xd7),hub:FleetLink[]=agents.map(a=>({from:"orchestrator",to:a.agent,kind:"hub"}));
+  const data:FleetLink[]=[{from:"signal",to:"portfolio",kind:"data"},{from:"research",to:"signal",kind:"data"},
+    {from:"regime",to:"signal",kind:"data"},{from:"peer_lab",to:"research",kind:"data"},{from:"watchlist",to:"signal",kind:"data"}];
+  return {...envelope("orchestrator",ctx,r,30,60),agents,links:[...hub,...data],
+    data_latency_ms:Math.round(between(r,18,65)),market_feed:"delayed",
+    risk_engine:agents.some(a=>a.status==="error")?"degraded":"ok",environment:"dev"};
+}
+export interface CommandCenterSnapshot { orchestrator:OrchestratorOutput; signal:SignalOutput; research:ResearchOutput; portfolio:PortfolioOutput; peer_lab:PeerLabOutput; regime:RegimeOutput; watchlist:WatchlistOutput }
+export interface SnapshotOptions { fxRate:number; seed?:number; now?:Date; signalTicker?:string; statusOverrides?:Partial<Record<WorkerId,AgentStatus>>; nearTarget?:boolean; concentrated?:boolean; correlated?:boolean }
+export function mockCommandCenterSnapshot(opts:SnapshotOptions):CommandCenterSnapshot {
+  if(!(opts.fxRate>0)) throw new Error("fxRate must be a positive CAD-per-USD rate");
+  const ctx:MockCtx={now:opts.now??new Date(),seed:opts.seed??42,fxRate:opts.fxRate},ov=opts.statusOverrides??{};
+  const apply=<T extends Envelope<WorkerId>>(o:T):T=>ov[o.agent]?withStatus(o,ov[o.agent] as AgentStatus):o;
+  const ticker=opts.signalTicker??"AAPL",signal=apply(mockSignal(ctx,ticker,{nearTarget:opts.nearTarget}));
+  const research=apply(mockResearch(ctx,ticker)),portfolio=apply(mockPortfolio(ctx,[signal],{concentrated:opts.concentrated,correlated:opts.correlated}));
+  const peer_lab=apply(mockPeerLab(ctx)),regime=apply(mockRegime(ctx)),watchlist=apply(mockWatchlist(ctx));
+  const workers:WorkerOutput[]=[signal,research,portfolio,peer_lab,regime,watchlist];
+  const agents:AgentStatusEntry[]=workers.map(o=>({agent:o.agent,status:o.status,last_activity_at:o.generated_at,last_run_id:o.run_id,confidence:o.confidence}));
+  return {orchestrator:mockOrchestrator(ctx,agents),signal,research,portfolio,peer_lab,regime,watchlist};
+}
+export function validateSnapshot(snap:CommandCenterSnapshot,now:Date):string[] {
+  const errs:string[]=[];
+  for(const o of Object.values(snap) as AnyOutput[]){
+    const generated=new Date(o.generated_at).getTime();
+    if(!Number.isFinite(generated)) errs.push(`${o.agent}: generated_at invalid`);
+    else if(generated>now.getTime()) errs.push(`${o.agent}: generated_at is in the future`);
+    if(o.confidence<0||o.confidence>1) errs.push(`${o.agent}: confidence out of range`);
+    if(o.status==="error"&&!o.error) errs.push(`${o.agent}: status error without error object`);
+    if(o.status!=="error"&&o.error) errs.push(`${o.agent}: error object on non-error status`);
+    if(o.schema_version!==SCHEMA_VERSION) errs.push(`${o.agent}: schema_version mismatch`);
+  }
+  const p=snap.portfolio;
+  if(!(p.fx_rate>0)) errs.push("portfolio: fx_rate must be positive");
+  if(Math.abs(+p.total_usd*p.fx_rate-+p.total_cad)>.02) errs.push("portfolio: total_cad != total_usd * fx_rate");
+  const weights=p.positions.reduce((a,x)=>a+x.weight,0)+p.cash_weight;
+  if(Math.abs(weights-1)>.001) errs.push(`portfolio: weights sum to ${weights.toFixed(4)}`);
+  const fxAt=new Date(p.fx_as_of).getTime();
+  if(!Number.isFinite(fxAt)) errs.push("portfolio: fx_as_of invalid");
+  else if(fxAt>now.getTime()) errs.push("portfolio: fx_as_of is in the future");
+  else if((now.getTime()-fxAt)/1000>FX_MAX_AGE_S) errs.push(`portfolio: fx_as_of older than ${FX_MAX_AGE_S}s`);
+  const toUsd=(v:number,c:Currency)=>c==="USD"?v:v/p.fx_rate; let posValue=0;
+  for(const pos of p.positions){
+    const expected=toUsd((+pos.current-+pos.avg_cost)*pos.qty,pos.currency);
+    if(Math.abs(expected-+pos.pnl_usd)>.02) errs.push(`portfolio: ${pos.ticker} pnl_usd inconsistent with fx conversion`);
+    posValue+=toUsd(+pos.current*pos.qty,pos.currency);
+  }
+  const cashUsd=toUsd(+p.cash.USD,"USD")+toUsd(+p.cash.CAD,"CAD");
+  if(Math.abs(posValue+cashUsd-+p.total_usd)>.05) errs.push("portfolio: positions + cash do not sum to total_usd");
+  const s=snap.signal;
+  if(s.score<0||s.score>100) errs.push("signal: score out of range");
+  const held=p.positions.find(x=>x.ticker===s.ticker);
+  if(held&&held.currency!==s.currency) errs.push("signal: currency does not match held position");
+  const e=+s.entry,st=+s.stop,t=+s.target;
+  if(s.direction==="long"&&!(st<e&&e<t)) errs.push("signal: long levels out of order");
+  if(s.direction==="short"&&!(t<e&&e<st)) errs.push("signal: short levels out of order");
+  if(Math.abs(Math.abs(t-e)/Math.abs(e-st)-s.rr_ratio)>.01) errs.push("signal: rr_ratio inconsistent with levels");
+  const ids=new Set(snap.orchestrator.agents.map(a=>a.agent));
+  for(const id of ["signal","research","portfolio","peer_lab","regime","watchlist"] as const) if(!ids.has(id)) errs.push(`orchestrator: missing agent entry for ${id}`);
+  if(snap.regime.current_regime==="risk-on"&&snap.regime.volatility==="extreme") errs.push("regime: risk-on with extreme volatility");
+  return errs;
+}
