@@ -19,7 +19,9 @@ def client(monkeypatch):
 
 
 def test_public_endpoints(client):
-    assert client.get("/").status_code == 200
+    root = client.get("/")
+    assert root.status_code == 200 and "text/html" in root.headers.get("content-type", "")
+    assert "StockScope" in root.text
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and h["schema_version"] >= 3
     cfg = client.get("/api/config").json()
