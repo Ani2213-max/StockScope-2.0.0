@@ -1,6 +1,6 @@
 # StockScope 3.5.0 — Android + Safari PWA
 
-StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.4 focuses on US and Canadian listings. It combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
+StockScope is a dark-first stock research app for Android and iPhone Safari, backed by a FastAPI/Python research service. Version 3.5 adds an installable Safari PWA alongside the Kotlin/Jetpack Compose Android app. It focuses on US and Canadian listings and combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
 ## Core research experience
 
