@@ -95,6 +95,7 @@ def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     assert r.status_code == 200
     a = r.json()
     assert a["quote"]["delay_label"] and a["quote"]["provider"] and a["quote"]["as_of_utc"]
+    assert len(a["chart"]) >= 200 and {"date", "close", "sma20", "sma50"} <= set(a["chart"][-1])
     assert a["thresholds"] == {"strong_buy": 85.0, "buy": 70.0, "hold": 45.0}
     custom = client.get("/api/analysis/TEST?strong_buy=99&buy=98&hold=97").json()
     assert custom["verdict"] == "Avoid" and custom["thresholds"]["buy"] == 98
