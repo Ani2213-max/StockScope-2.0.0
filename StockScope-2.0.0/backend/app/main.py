@@ -455,6 +455,7 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
         "interpretation, and avoid guarantees or certainty. Never claim that you placed an order. Do not give a blanket "
         "buy/sell command; frame choices with conditions, risks, and what evidence would change the view. This is "
         "educational research, not personalized financial advice. Keep answers concise unless the user asks for depth. "
+        "When asked for a detailed report, use clear sections for business context, verified news catalysts, fundamental quality, technical trend/momentum/volume/levels, bull and bear scenarios, key risks, and what evidence would invalidate the thesis. "
         "When explaining technical indicators, identify the exact line that crossed, its direction, and whether the "
         "cross is recent or only the current line relationship. Treat bullish and bearish crosses as lagging evidence, "
         "look for confirmation in price versus moving averages, MACD zero-line position, ADX/+DI/-DI, volume and RSI, "
@@ -472,7 +473,7 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": contents,
-        "generationConfig": {"maxOutputTokens": 1200, "thinkingConfig": {"thinkingLevel": "low"}},
+        "generationConfig": {"maxOutputTokens": 1800, "thinkingConfig": {"thinkingLevel": "low"}},
     }
     try:
         with httpx.Client(timeout=50) as client:
