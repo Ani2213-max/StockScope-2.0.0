@@ -84,7 +84,8 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "stop": plan.get("stop_loss"),
         "target": plan.get("target_1"),
         "rr_ratio": (plan.get("risk_reward") or {}).get("t1"),
-        "timeframe": analysis.get("horizon"),
+        "timeframe": "position" if "month" in str(analysis.get("horizon") or "").lower() else "swing",
+        "signal_state": "active" if valid else "invalidated",
         "reasoning": analysis.get("summary"),
         "signal_valid": valid,
         "quote": quote,
@@ -111,7 +112,12 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "ticker": analysis.get("symbol") or ticker.upper(),
         "name": analysis.get("name"),
         "summary": analysis.get("summary"),
-        "fundamentals": fundamentals,
+        "fundamentals": {
+            "revenue_growth_pct": (float(fundamentals["revenue_growth"]) * 100 if isinstance(fundamentals.get("revenue_growth"), (int, float)) and abs(float(fundamentals["revenue_growth"])) <= 1.5 else fundamentals.get("revenue_growth")),
+            "margins": None,
+            "valuation": None,
+        },
+        "fundamentals_raw": fundamentals,
         "fundamentals_available": bool(analysis.get("fundamentals_available")),
         "catalysts": [n.get("title") for n in news if isinstance(n, dict) and n.get("title")][:6],
         "risks": _safe_list(analysis.get("key_risks"), 8),
@@ -119,7 +125,12 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "bear_case": _safe_list(analysis.get("bear_case"), 5),
         "sentiment": analysis.get("sentiment") or {},
         "news": news,
-        "sources": sorted(set(research_sources))[:16],
+        "sources": [
+            {"title": str(n.get("title") or "Company headline"), "url": str(n.get("url") or ""),
+             "published_at": str(n.get("published_at") or generated)}
+            for n in news if isinstance(n, dict)
+        ][:8],
+        "data_sources": sorted(set(research_sources))[:16],
         "source_quality": "provider-backed; missing fields remain unavailable",
         "ai_provider_configured": bool(NVIDIA_API_KEY or GEMINI_API_KEY),
         "ai_note": "Use the stock AI chat for an on-demand NVIDIA/Gemini synthesis of this evidence." if (NVIDIA_API_KEY or GEMINI_API_KEY) else "Cloud AI is not configured; this panel uses StockScope's rule-based research.",
@@ -157,7 +168,12 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
             "signal_score": score,
         },
         "peers": peer_rows,
-        "metrics": {"relative_pe": round(relative_pe, 3) if relative_pe is not None else None},
+        "metrics": {
+            "relative_pe": round(relative_pe, 3) if relative_pe is not None else None,
+            "relative_growth": None,
+            "signal_divergence_z": None,
+            "signal_divergence_label": "unavailable until peer analysis scores exist",
+        },
         "insight": (f"Target P/E is {relative_pe:.2f}x the available peer average." if relative_pe is not None else "Relative valuation is unavailable because comparable P/E data is incomplete."),
     }
 
@@ -167,9 +183,9 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     regime_label = str(context.get("regime") or "Unknown")
     regime = {
         **_envelope("regime", "complete" if regime_label != "Unknown" else "idle", confidence, generated, 1800),
-        "current_regime": "risk-on" if regime_label == "Bull" else "risk-off" if regime_label == "Bear" else "transition" if regime_label != "Unknown" else "unknown",
+        "current_regime": "risk-on" if regime_label == "Bull" else "risk-off" if regime_label == "Bear" else ("transition" if regime_label != "Unknown" else None),
         "source_regime": regime_label,
-        "volatility": _volatility(vix),
+        "volatility": _volatility(vix) if vix is not None else None,
         "vix": vix,
         "breadth": context.get("breadth"),
         "indices": context.get("indices") or {},
@@ -182,24 +198,8 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     # Portfolio and watchlist are scoped to the authenticated device; never use mock holdings.
     portfolio_raw = svc.portfolio_view(device)
     positions = _safe_list(portfolio_raw.get("positions"), 40)
-    portfolio = {
-        **_envelope("portfolio", "complete", 1.0 if positions else 0.0, generated, 180,
-                    None if positions else "No saved holdings. Add positions in StockScope Portfolio to populate this panel."),
-        "positions": positions,
-        "totals_by_currency": portfolio_raw.get("totals") or {},
-        "notes": _safe_list(portfolio_raw.get("notes"), 6),
-        "cash_tracking": False,
-        "portfolio_scope": "saved StockScope positions only; brokerage accounts are not connected",
-    }
-
     watch_rows = svc.watchlist_with_quotes(device)
     alert_rows = svc.get_alerts(device)
-    watchlist = {
-        **_envelope("watchlist", "complete", 1.0, generated, 180),
-        "tickers": watch_rows,
-        "alerts": _safe_list(alert_rows, 30),
-        "count": len(watch_rows),
-    }
 
     # USD/CAD conversion is displayed only when the FX quote is actually available.
     fx = None
@@ -210,6 +210,74 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
             fx = {"cad_per_usd": float(fx_price), "quote": fx_quote}
     except Exception:
         fx = None
+
+    fx_rate = fx.get("cad_per_usd") if fx else None
+    holdings_usd = 0.0
+    positions_out = []
+    for row in positions:
+        cur = str(row.get("currency") or ("CAD" if row.get("market") == "CA" else "USD")).upper()
+        qty = float(row.get("quantity") or 0)
+        avg_cost = float(row.get("avg_cost") or 0)
+        current = row.get("last_price")
+        value_native = qty * float(current) if isinstance(current, (int, float)) else None
+        value_usd = (value_native if cur == "USD" else value_native / fx_rate) if value_native is not None and (cur == "USD" or fx_rate) else None
+        pnl_native = row.get("unrealized_pl")
+        pnl_usd = (pnl_native if cur == "USD" else float(pnl_native) / fx_rate) if pnl_native is not None and (cur == "USD" or fx_rate) else None
+        if value_usd is not None:
+            holdings_usd += value_usd
+        positions_out.append({
+            **row,
+            "ticker": row.get("symbol"),
+            "qty": qty,
+            "avg_cost": f"{avg_cost:.4f}",
+            "current": f"{float(current):.4f}" if isinstance(current, (int, float)) else None,
+            "pnl_usd": f"{pnl_usd:.2f}" if pnl_usd is not None else None,
+            "weight": None,
+            "_value_usd": value_usd,
+        })
+    unconverted_cad = any(
+        str(position.get("currency") or "").upper() == "CAD" and position.get("_value_usd") is None
+        for position in positions_out
+    )
+    if not unconverted_cad and holdings_usd > 0:
+        for position in positions_out:
+            position["weight"] = round((position["_value_usd"] or 0) / holdings_usd, 6) if position["_value_usd"] is not None else None
+    for position in positions_out:
+        position.pop("_value_usd", None)
+
+    portfolio_alerts = []
+    for position in positions_out:
+        allocation = position.get("weight")
+        if allocation is not None and allocation > 0.25:
+            portfolio_alerts.append({
+                "code": "CONCENTRATION", "severity": "warn", "ticker": position.get("ticker"),
+                "message": f"{position.get('ticker')} is {allocation * 100:.1f}% of priced holdings."
+            })
+    portfolio = {
+        **_envelope("portfolio", "complete" if positions else "idle", 1.0 if positions else 0.0, generated, 180,
+                    None if positions else "No saved holdings. Add positions in StockScope Portfolio to populate this panel."),
+        "fx_rate": fx_rate,
+        "fx_as_of": (fx.get("quote") or {}).get("as_of_utc") if fx else None,
+        "total_usd": f"{holdings_usd:.2f}" if not unconverted_cad and holdings_usd > 0 else None,
+        "total_cad": f"{holdings_usd * fx_rate:.2f}" if fx_rate and not unconverted_cad and holdings_usd > 0 else None,
+        "cash": {"USD": None, "CAD": None},
+        "cash_weight": None,
+        "day_change_pct": None,
+        "day_change_usd": None,
+        "positions": positions_out,
+        "alerts": portfolio_alerts,
+        "totals_by_currency": portfolio_raw.get("totals") or {},
+        "notes": _safe_list(portfolio_raw.get("notes"), 6) + ["Cash balances and day P/L are not tracked; totals represent priced saved holdings only."],
+        "cash_tracking": False,
+        "portfolio_scope": "saved StockScope positions only; brokerage accounts are not connected",
+    }
+    watchlist = {
+        **_envelope("watchlist", "complete", 1.0, generated, 180),
+        "tickers": [str(row.get("symbol") or "").upper() for row in watch_rows if row.get("symbol")],
+        "items": watch_rows,
+        "alerts": _safe_list(alert_rows, 30),
+        "count": len(watch_rows),
+    }
 
     quote_available = isinstance(quote.get("price"), (int, float)) and float(quote.get("price")) > 0
     stale = bool(sources.get("stale")) or quote.get("data_status") in ("stale", "last_close")
