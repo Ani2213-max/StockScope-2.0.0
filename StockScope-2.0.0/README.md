@@ -52,9 +52,9 @@ The same Render service now serves a Safari-friendly Progressive Web App (PWA) a
 
 1. Deploy the updated `fix/safari-pwa-and-api` branch (or merge its pull request into the branch tracked by Render).
 2. Open the Render service URL in Safari on your iPhone.
-3. Open Settings (gear) in StockScope and enter the service URL plus the `STOCKSCOPE_API_KEY` value from Render → Environment.
-4. Tap **Save & connect**. The app checks `/api/health` before loading market data.
-5. In Safari, tap Share → Add to Home Screen. Keep **Open as Web App** enabled, then tap Add.
+3. Tap Share → Add to Home Screen. Keep **Open as Web App** enabled, then tap Add.
+4. Launch StockScope from the new Home Screen icon. (The installed web app has separate browser storage, so configure it after installing.)
+5. Open Settings (gear), paste the `STOCKSCOPE_API_KEY` value from Render → Environment, and tap **Save & connect**. The backend URL is filled in automatically.
 
 The PWA includes Overview, Daily Picks (with the date returned by the API), Watchlist, and ticker research/detail views for US and Canadian listings. Its service worker caches only the app shell; live API data is always requested from the server. If a free Render instance is asleep, the app retries slow startup requests and shows an actionable error instead of spinning forever.
 
