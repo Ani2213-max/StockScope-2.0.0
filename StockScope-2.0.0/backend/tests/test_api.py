@@ -104,7 +104,7 @@ def test_stock_ai_chat_explains_when_gemini_is_not_configured(client, monkeypatc
         "stock_context": {"symbol": "AAPL", "news": []},
     }, headers=H)
     assert response.status_code == 503
-    assert "GEMINI_API_KEY" in response.json()["detail"]
+    assert "NVIDIA_API_KEY" in response.json()["detail"] and "GEMINI_API_KEY" in response.json()["detail"]
 
 
 def test_analysis_endpoint_and_threshold_params(client, fake_hub):
@@ -233,7 +233,7 @@ def test_stock_chat_requires_server_ai_configuration(client, monkeypatch):
         "stock_context": {"score": 75, "verdict": "Buy"},
     }, headers=H)
     assert r.status_code == 503
-    assert "GEMINI_API_KEY" in r.json()["detail"]
+    assert "NVIDIA_API_KEY" in r.json()["detail"] and "GEMINI_API_KEY" in r.json()["detail"]
 
 
 def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
@@ -321,3 +321,47 @@ def test_us_daily_picks_starts_both_scans_when_cache_is_empty(client, monkeypatc
     assert payload["status"] == "scanning"
     assert "US S&P 500 and Nasdaq 100 scan is running" in payload["note"]
     assert started == [("SP500", "device-aaaa1111"), ("NASDAQ100", "device-aaaa1111")]
+
+
+def test_stock_chat_prefers_nvidia_nim_when_configured(client, monkeypatch):
+    monkeypatch.setattr(main, "NVIDIA_API_KEY", "test-nvidia-key")
+    monkeypatch.setattr(main, "NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
+    monkeypatch.setattr(main, "GEMINI_API_KEY", "test-gemini-key")
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "NVIDIA research reply"}}]}
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers, json):
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["body"] = json
+            return FakeResponse()
+
+    monkeypatch.setattr(main.httpx, "Client", FakeClient)
+    response = client.post("/api/chat/stock", json={
+        "symbol": "NVDA", "market": "US",
+        "messages": [{"role": "user", "content": "Analyze this stock."}],
+        "stock_context": {"quote": {"price": 100}},
+    }, headers=H)
+    assert response.status_code == 200
+    assert response.json()["provider"] == "NVIDIA NIM"
+    assert response.json()["model"] == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert response.json()["reply"] == "NVIDIA research reply"
+    assert captured["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert captured["headers"]["Authorization"] == "Bearer test-nvidia-key"
+    assert captured["body"]["messages"][0]["role"] == "system"

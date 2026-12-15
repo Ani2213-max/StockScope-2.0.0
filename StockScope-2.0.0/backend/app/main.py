@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 from . import service as svc
 from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS, classify
 from .backtest import run_backtest
-from .config import (GEMINI_API_KEY, GEMINI_MODEL, API_KEY, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
+from .config import (GEMINI_API_KEY, GEMINI_MODEL, NVIDIA_API_KEY, NVIDIA_MODEL, API_KEY, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
                      FMP_API_KEY, FRED_API_KEY, NEWSAPI_API_KEY, RATE_LIMIT_PER_MIN)
 from .db import init_db, purge_expired_cache
 from .providers import DataUnavailable
@@ -235,8 +235,8 @@ def config_status(device: str = Depends(auth)):
             "finnhub": "configured" if FINNHUB_API_KEY else "not configured (optional)",
             "fmp": "configured" if FMP_API_KEY else "not configured (optional)",
             "newsapi": "configured" if NEWSAPI_API_KEY else "not configured (optional)",
-            "gemini": "configured" if GEMINI_API_KEY else "not configured (optional)"},
-        "ai_chat": "local assistant available; Gemini cloud optional" if GEMINI_API_KEY else "local assistant available; cloud Gemini not configured",
+            "gemini": "configured" if GEMINI_API_KEY else "not configured (optional)",\n            "nvidia_nim": "configured" if NVIDIA_API_KEY else "not configured (optional)"},
+        "ai_chat": ("NVIDIA Nemotron cloud enabled" if NVIDIA_API_KEY else ("Gemini cloud enabled" if GEMINI_API_KEY else "local assistant available; cloud AI not configured")),
         "daily_scan_enabled": ENABLE_DAILY_SCAN, "daily_scan_utc": DAILY_SCAN_UTC,
         "disclaimer": DISCLAIMER}
 
@@ -414,11 +414,12 @@ def _saved_position_context(device: str, symbol: str, market: str, current_price
 
 @app.post("/api/chat/stock")
 def stock_chat(item: StockChatInput, device: str = Depends(auth)):
-    """Context-aware AI chat, available only from a selected stock's detail experience."""
+    """Context-aware AI chat; NVIDIA NIM is preferred, with Gemini as an optional fallback."""
     if not ai_chat_limiter.allow(device):
         raise HTTPException(429, "AI chat limit reached. Please wait a minute before sending another message.")
-    if not GEMINI_API_KEY:
-        raise HTTPException(503, "AI chat is not enabled. The server owner must configure GEMINI_API_KEY in Google AI Studio.")
+    provider = "NVIDIA NIM" if NVIDIA_API_KEY else ("Google Gemini" if GEMINI_API_KEY else None)
+    if provider is None:
+        raise HTTPException(503, "AI chat is not enabled. Configure NVIDIA_API_KEY for NVIDIA NIM or GEMINI_API_KEY for Gemini in Render.")
     try:
         market = market_param(item.market)
         normalized = svc.normalize_symbol(item.symbol, market)
@@ -455,55 +456,77 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
         "interpretation, and avoid guarantees or certainty. Never claim that you placed an order. Do not give a blanket "
         "buy/sell command; frame choices with conditions, risks, and what evidence would change the view. This is "
         "educational research, not personalized financial advice. Keep answers concise unless the user asks for depth. "
-        "When asked for a detailed report, use clear sections for business context, verified news catalysts, fundamental quality, technical trend/momentum/volume/levels, bull and bear scenarios, key risks, and what evidence would invalidate the thesis. "
-        "When explaining technical indicators, identify the exact line that crossed, its direction, and whether the "
-        "cross is recent or only the current line relationship. Treat bullish and bearish crosses as lagging evidence, "
-        "look for confirmation in price versus moving averages, MACD zero-line position, ADX/+DI/-DI, volume and RSI, "
-        "and explain conflicting clues. Never call a rule score or data-confidence value a probability of profit. Only "
-        "state historical win rates when a matching, clearly described backtest is supplied, including its sample size "
-        "and limitations.\n\n"
+        "When asked for a detailed report, use clear sections for business context, verified news catalysts, fundamental "
+        "quality, technical trend/momentum/volume/levels, bull and bear scenarios, key risks, and what evidence would "
+        "invalidate the thesis. When explaining technical indicators, identify the exact line that crossed, its direction, "
+        "and whether the cross is recent or only the current line relationship. Treat bullish and bearish crosses as "
+        "lagging evidence, look for confirmation in price versus moving averages, MACD zero-line position, ADX/+DI/-DI, "
+        "volume and RSI, and explain conflicting clues. Never call a rule score or data-confidence value a probability "
+        "of profit. Only state historical win rates when a matching, clearly described backtest is supplied, including its "
+        "sample size and limitations.\n\n"
         f"Selected security: {item.symbol.upper()} ({market}); provider ticker: {normalized}.\n"
         f"StockScope context (JSON): {context_json}"
     )
-    contents = [
+    chat_messages = [
         {"role": "model" if message.role == "assistant" else "user",
          "parts": [{"text": message.content.strip()}]}
         for message in item.messages[-12:]
     ]
-    payload = {
-        "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": contents,
-        "generationConfig": {"maxOutputTokens": 1800, "thinkingConfig": {"thinkingLevel": "low"}},
-    }
     try:
-        with httpx.Client(timeout=50) as client:
-            response = client.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-                headers={"x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json"},
-                json=payload,
-            )
-            response.raise_for_status()
-            data = response.json()
-        candidates = data.get("candidates", []) if isinstance(data, dict) else []
-        parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-        reply = "\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
+        with httpx.Client(timeout=90) as client:
+            if NVIDIA_API_KEY:
+                messages = [{"role": "system", "content": system_prompt}] + [
+                    {"role": "assistant" if message.role == "model" else "user",
+                     "content": message["parts"][0]["text"]}
+                    for message in chat_messages
+                ]
+                response = client.post(
+                    "https://integrate.api.nvidia.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {NVIDIA_API_KEY}", "content-type": "application/json"},
+                    json={
+                        "model": NVIDIA_MODEL,
+                        "messages": messages,
+                        "temperature": 0.6,
+                        "top_p": 0.95,
+                        "max_tokens": 1800,
+                        "reasoning_effort": "medium",
+                        "stream": False,
+                    },
+                )
+                response.raise_for_status()
+                data = response.json()
+                choices = data.get("choices", []) if isinstance(data, dict) else []
+                reply = str(choices[0].get("message", {}).get("content") or "").strip() if choices else ""
+            else:
+                payload = {
+                    "systemInstruction": {"parts": [{"text": system_prompt}]},
+                    "contents": chat_messages,
+                    "generationConfig": {"maxOutputTokens": 1800, "thinkingConfig": {"thinkingLevel": "low"}},
+                }
+                response = client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+                    headers={"x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json"},
+                    json=payload,
+                )
+                response.raise_for_status()
+                data = response.json()
+                candidates = data.get("candidates", []) if isinstance(data, dict) else []
+                parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+                reply = "\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
         if not reply:
-            feedback = data.get("promptFeedback", {}) if isinstance(data, dict) else {}
-            reason = feedback.get("blockReason")
-            detail = f"Gemini blocked the prompt ({reason})." if reason else "Gemini returned an empty answer."
-            raise ValueError(detail)
-        return {"reply": reply, "provider": "Google Gemini", "model": GEMINI_MODEL,
-                "position_context": position}
+            raise ValueError(f"{provider} returned an empty answer.")
+        model_name = NVIDIA_MODEL if NVIDIA_API_KEY else GEMINI_MODEL
+        return {"reply": reply, "provider": provider, "model": model_name, "position_context": position}
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
-        log.warning("Gemini chat provider returned HTTP %s", status)
+        log.warning("%s chat provider returned HTTP %s", provider, status)
         if status == 429:
-            raise HTTPException(429, "Gemini free-tier limit reached. Please wait and try again later.") from exc
+            raise HTTPException(429, f"{provider} rate limit reached. Please wait and try again later.") from exc
         if status in (401, 403):
-            raise HTTPException(502, "Gemini rejected the API key or this project is not eligible for the selected free model. Check Google AI Studio.") from exc
-        raise HTTPException(502, "Gemini could not complete the reply. Please retry.") from exc
+            raise HTTPException(502, f"{provider} rejected the API key or model access. Check the key and model access in its provider dashboard.") from exc
+        raise HTTPException(502, f"{provider} could not complete the reply. Please retry.") from exc
     except (httpx.RequestError, ValueError) as exc:
-        log.warning("Gemini chat request failed: %s", exc)
+        log.warning("%s chat request failed: %s", provider, exc)
         raise HTTPException(502, "StockScope AI is temporarily unavailable. Please retry in a moment.") from exc
     except Exception:
         log.exception("Unexpected StockScope AI chat failure")
