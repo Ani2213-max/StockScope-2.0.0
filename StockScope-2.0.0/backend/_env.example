@@ -9,7 +9,7 @@ FMP_API_KEY=
 FRED_API_KEY=
 NEWSAPI_API_KEY=
 ANTHROPIC_API_KEY=          # optional Claude summaries and StockScope AI chat; keep server-side only
-CLAUDE_MODEL=claude-haiku-5-5
+CLAUDE_MODEL=claude-haiku-5-5\nNVIDIA_API_KEY=             # optional NVIDIA NIM key; keep server-side only\nNVIDIA_MODEL=nvidia/nemotron-3-ultra-550b-a55b
 
 # ---- App settings ----
 STOCKSCOPE_DB=./data/stockscope.db
