@@ -68,7 +68,7 @@
     $("settings-dialog").close();
     await loadTab("home");
   }
-  function openSettings(){ $("api-url").value=store.url; $("api-key").value=store.key; $("settings-dialog").showModal(); }
+  function openSettings(){ $("api-url").value=store.url || window.location.origin; $("api-key").value=store.key; $("settings-dialog").showModal(); }
   async function loadTab(tab){
     if(!state.connected)return;
     showPage(tab); status("Loading "+(tab==="picks"?"daily picks":tab)+"…");
