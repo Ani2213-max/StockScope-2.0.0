@@ -28,6 +28,8 @@ def test_public_endpoints(client):
     assert "renderTechnical" in app_js and "renderNews" in app_js
     assert "renderChat" in app_js and "/api/chat/stock" in app_js
     assert "Detailed technical analysis" in app_js and "Company news and potential catalysts" in app_js
+    assert 'id="picks-sort"' in app_js and "Lowest share price first" in app_js
+    assert "not a measured historical win rate" in app_js
     assert 'aria-pressed="' in app_js and "watch-added" in app_js
     assert client.get("/styles.css").status_code == 200
     assert client.get("/manifest.webmanifest").status_code == 200
@@ -307,3 +309,15 @@ def test_canadian_daily_picks_starts_scan_when_cache_is_empty(client, monkeypatc
     assert payload["status"] == "scanning"
     assert "Canadian TSX scan is running" in payload["note"]
     assert started == [("TSX50", "device-aaaa1111")]
+
+def test_us_daily_picks_starts_both_scans_when_cache_is_empty(client, monkeypatch):
+    started = []
+    monkeypatch.setattr(main.svc, "scan_status", lambda: {"runs": [], "running": []})
+    monkeypatch.setattr(main.svc, "latest_snapshots", lambda *args, **kwargs: [])
+    monkeypatch.setattr(main.svc, "start_scan_background", lambda universe, device: started.append((universe, device)) or True)
+    response = client.get("/api/daily-picks?market=US", headers=H)
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "scanning"
+    assert "US S&P 500 and Nasdaq 100 scan is running" in payload["note"]
+    assert started == [("SP500", "device-aaaa1111"), ("NASDAQ100", "device-aaaa1111")]
