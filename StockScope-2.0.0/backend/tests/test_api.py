@@ -100,6 +100,20 @@ def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     assert w["weights"]["technical"] == 1.0
 
 
+def test_analysis_sanitizes_non_finite_market_data(client, monkeypatch):
+    monkeypatch.setattr(main.svc, "analyze_stock", lambda *args, **kwargs: {
+        "symbol": "TEST", "score": float("nan"),
+        "quote": {"price": float("inf")},
+        "dimensions": {"technical": float("-inf")},
+    })
+    response = client.get("/api/analysis/TEST")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["score"] is None
+    assert payload["quote"]["price"] is None
+    assert payload["dimensions"]["technical"] is None
+
+
 def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch):
     monkeypatch.setattr(main, "get_smart_money", lambda *args: {
         "available": True, "status": "reported_activity", "score": 100.0,
