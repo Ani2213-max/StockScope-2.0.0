@@ -72,12 +72,13 @@ def _weights_key(weights, thresholds) -> str:
 
 def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | None = None,
                   persist: bool = True, thresholds: dict[str, float] | None = None,
-                  use_cache: bool = True) -> dict[str, Any]:
+                  use_cache: bool = True, peer_universe_fallback: bool = True) -> dict[str, Any]:
     market = market.upper()
     normalized = normalize_symbol(symbol, market)
     normalize_weights(weights)           # validates numeric input
     normalize_thresholds(thresholds)     # raises ValueError on bad config
-    ckey = f"analysis:{market}:{normalized}:{_weights_key(weights, thresholds)}"
+    peer_mode = "universe" if peer_universe_fallback else "provider"
+    ckey = f"analysis:{market}:{normalized}:{_weights_key(weights, thresholds)}:{peer_mode}"
     if use_cache:
         cached = cache_get(ckey)
         if cached:
@@ -115,7 +116,7 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     result["provider_symbol"] = normalized
     result["quote"] = quote
     result["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
-    result["peer_comparison"] = peer_comparison(result, normalized)
+    result["peer_comparison"] = peer_comparison(result, normalized, allow_universe_fallback=peer_universe_fallback)
     summary = HUB.write_research_summary(result)
     if summary:
         result["summary"], result["summary_method"] = summary, "Claude-generated from supplied research data"
@@ -135,7 +136,7 @@ def _compact(a: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in a.items() if k not in ("chart", "news")}
 
 
-def peer_comparison(result: dict[str, Any], normalized: str, limit: int = 4) -> list[dict[str, Any]]:
+def peer_comparison(result: dict[str, Any], normalized: str, limit: int = 4, allow_universe_fallback: bool = True) -> list[dict[str, Any]]:
     """Peers: Finnhub peer list when configured, otherwise same-sector stocks already scanned by StockScope."""
     rows: list[dict[str, Any]] = []
     sector, market, symbol = result.get("sector"), result["market"], result["symbol"]
@@ -155,7 +156,7 @@ def peer_comparison(result: dict[str, Any], normalized: str, limit: int = 4) -> 
                              "verdict": snap.get("verdict"), "source": "StockScope scan snapshot"})
             if len(rows) >= limit:
                 break
-    if len(rows) < limit and sector:
+    if allow_universe_fallback and len(rows) < limit and sector:
         rows.extend(_universe_peers(result, rows, limit - len(rows)))
     return rows
 

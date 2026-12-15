@@ -22,3 +22,16 @@ def test_symbol_normalization():
 def test_rejects_invalid_ticker():
     with pytest.raises(ValueError):
         normalize_symbol("NVIDIA/BUY", "US")
+
+
+def test_peer_comparison_can_skip_slow_universe_fallback(monkeypatch):
+    from app import service as svc
+
+    monkeypatch.setattr(svc.HUB, "get_peers", lambda *args, **kwargs: [])
+    monkeypatch.setattr(svc, "latest_snapshots", lambda *args, **kwargs: [])
+    monkeypatch.setattr(
+        svc, "_universe_peers",
+        lambda *args, **kwargs: pytest.fail("slow universe fallback must be skipped"),
+    )
+    result = {"symbol": "AAPL", "market": "US", "sector": "Technology"}
+    assert svc.peer_comparison(result, "AAPL", allow_universe_fallback=False) == []
