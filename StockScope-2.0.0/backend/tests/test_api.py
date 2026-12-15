@@ -23,6 +23,9 @@ def test_public_endpoints(client):
     assert root.status_code == 200 and "text/html" in root.headers.get("content-type", "")
     assert "StockScope" in root.text
     assert "text/javascript" in client.get("/app.js").headers.get("content-type", "")
+    app_js = client.get("/app.js").text
+    assert "renderChart" in app_js and "data-chart-range" in app_js
+    assert 'aria-pressed="' in app_js and "watch-added" in app_js
     assert client.get("/styles.css").status_code == 200
     assert client.get("/manifest.webmanifest").status_code == 200
     assert client.get("/sw.js").status_code == 200
@@ -275,3 +278,16 @@ def test_stock_chat_validates_last_message_role(client, monkeypatch):
         "symbol": "AAPL", "messages": [{"role": "assistant", "content": "Hello"}],
     }, headers=H)
     assert r.status_code == 422
+
+
+def test_canadian_daily_picks_starts_scan_when_cache_is_empty(client, monkeypatch):
+    started = []
+    monkeypatch.setattr(main.svc, "scan_status", lambda: {"runs": [], "running": []})
+    monkeypatch.setattr(main.svc, "latest_snapshots", lambda *args, **kwargs: [])
+    monkeypatch.setattr(main.svc, "start_scan_background", lambda universe, device: started.append((universe, device)) or True)
+    response = client.get("/api/daily-picks?market=CA", headers=H)
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "scanning"
+    assert "Canadian TSX scan is running" in payload["note"]
+    assert started == [("TSX50", "device-aaaa1111")]
