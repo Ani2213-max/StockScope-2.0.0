@@ -555,21 +555,26 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
 
     # Use recent cached analysis even when the scheduled scan is stale or missing.
     current_rows = svc.latest_snapshots(selected, max_age_days=1.0 if fresh else 7.0)
-    # On a fresh Render instance the SQLite cache may be empty. Start the
-    # Canadian universe scan on demand instead of returning a permanently empty page.
-    if selected == "CA" and not current_rows and not fresh:
-        running = svc.scan_status().get("running", [])
-        latest_ca = latest_runs.get("TSX50") or {}
-        should_start = "TSX50" not in running and latest_ca.get("status") != "running"
-        if should_start:
-            svc.start_scan_background("TSX50", device)
-        if should_start or "TSX50" in running or latest_ca.get("status") == "running":
+    # A fresh Render instance can have an empty SQLite cache. Start the
+    # selected market's scans on demand rather than leaving Daily Picks empty.
+    if not current_rows and not fresh:
+        running = set(svc.scan_status().get("running", []))
+        to_start = ("TSX50",) if selected == "CA" else required
+        started = []
+        for universe in to_start:
+            latest = latest_runs.get(universe) or {}
+            if universe not in running and latest.get("status") != "running":
+                if svc.start_scan_background(universe, device):
+                    started.append(universe)
+        active = running | set(started)
+        if active.intersection(to_start):
+            label = "Canadian TSX" if selected == "CA" else "US S&P 500 and Nasdaq 100"
             return {
                 "market": selected, "status": "scanning", "daily_date_utc": datetime.now(timezone.utc).date().isoformat(),
                 "last_scan_utc": datetime.fromtimestamp(last_scan, timezone.utc).isoformat() if last_scan else None,
                 "next_refresh_utc": next_refresh.isoformat(),
                 "picks": [], "watch": [], "removed": [], "scans": scans,
-                "note": "The Canadian TSX scan is running. Refresh this page in a minute to load its results.",
+                "note": f"The {label} scan is running. Refresh this page in about a minute to load its results.",
             }
     summarized = [svc.summarize(row) for row in current_rows]
     buy_rows = [
