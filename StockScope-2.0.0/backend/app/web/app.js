@@ -195,7 +195,9 @@
   }
   function renderNews(d){
     const news=d.news||[],s=d.sentiment||{};
-    const summary='<div class="card"><div class="row"><strong>Headline sentiment</strong><span class="pill">'+esc(s.label||s.classification||"Unclassified")+'</span></div><p>'+esc(s.summary||s.method||"No reliable sentiment conclusion is available.")+'</p><p class="small">News can move expectations, but headlines alone do not establish financial impact. Verify the article, facts and company response.</p></div>';
+    const drivers=[...(s.bull_points||[]).map(x=>'<li class="positive">Potential upside: '+esc(x)+'</li>'),...(s.bear_points||[]).map(x=>'<li class="negative">Potential downside: '+esc(x)+'</li>')].join("");
+    const sourceList=(d.sources?.news||[]).join(", ")||"No news source reported";
+    const summary='<div class="card"><div class="row"><strong>Headline sentiment</strong><span class="pill">'+esc(s.label||s.classification||"Unclassified")+'</span></div><div class="row"><span class="muted">Rule / AI sentiment score</span><strong>'+metricValue("rsi_14",s.score,d)+'/100</strong></div><p>'+esc(s.summary||s.method||"No reliable sentiment conclusion is available.")+'</p>'+(drivers?'<ul class="analysis-list">'+drivers+'</ul>':"")+'<p class="small">News providers: '+esc(sourceList)+'. Headlines can move expectations, but do not establish financial impact. Verify the article, facts and company response.</p></div>';
     if(!news.length)return summary+'<div class="card muted">No company headlines were returned. This is a data gap, not evidence that no news exists.</div>';
     const cards=news.slice(0,12).map(n=>{
       const t=(String(n.title||"")+" "+String(n.summary||"")).toLowerCase();
