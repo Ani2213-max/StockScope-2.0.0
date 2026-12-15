@@ -61,7 +61,8 @@
     localStorage.setItem("ss_api_url",url); localStorage.setItem("ss_api_key",key);
     const health=await request("/api/health");
     if(health.status!=="ok") throw new Error("StockScope backend is not healthy yet.");
-    store.connected=true;
+    await request("/api/config");
+    state.connected=true;
     $("connection").textContent="Connected · v"+(health.version||"");
     $("connection").classList.add("ok");
     $("welcome").hidden=true; $("main-view").hidden=false;
@@ -130,7 +131,7 @@
   document.addEventListener("submit",async e=>{if(e.target.id==="search-form"){e.preventDefault();const s=$("ticker").value.trim().toUpperCase();if(s)await loadDetail(s);}});
   $("settings-open").addEventListener("click",openSettings);$("connect-open").addEventListener("click",openSettings);
   $("save-settings").addEventListener("click",async()=>{status("Connecting to your backend…");try{await connect();}catch(e){status(e.message,"error");}});
-  $("disconnect").addEventListener("click",()=>{localStorage.removeItem("ss_api_url");localStorage.removeItem("ss_api_key");store.connected=false;$("settings-dialog").close();$("main-view").hidden=true;$("welcome").hidden=false;$("connection").textContent="Not connected";$("connection").classList.remove("ok");status("Disconnected.");});
+  $("disconnect").addEventListener("click",()=>{localStorage.removeItem("ss_api_url");localStorage.removeItem("ss_api_key");state.connected=false;$("settings-dialog").close();$("main-view").hidden=true;$("welcome").hidden=false;$("connection").textContent="Not connected";$("connection").classList.remove("ok");status("Disconnected.");});
   if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
   if(store.url){$("api-url").value=store.url;$("api-key").value=store.key;connect().catch(e=>{status(e.message,"error");$("welcome").hidden=false;$("main-view").hidden=true;});}
 })();
