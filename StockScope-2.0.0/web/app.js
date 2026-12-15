@@ -59,7 +59,7 @@
     const key=$("api-key").value.trim();
     if(!/^https:\/\//i.test(url)) throw new Error("Enter the full HTTPS Render URL.");
     localStorage.setItem("ss_api_url",url); localStorage.setItem("ss_api_key",key);
-    const health=await fetch(url+"/api/health",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("Backend health check failed ("+r.status+").");return r.json();});
+    const health=await request("/api/health");
     if(health.status!=="ok") throw new Error("StockScope backend is not healthy yet.");
     store.connected=true;
     $("connection").textContent="Connected · v"+(health.version||"");
