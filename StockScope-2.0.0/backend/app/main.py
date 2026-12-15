@@ -5,6 +5,7 @@ import hmac
 import importlib.util
 import json
 import logging
+import math
 import re
 import time
 from pathlib import Path
@@ -164,7 +165,24 @@ async def lifespan(app: FastAPI):
             await t
 
 
+def _finite_json(value: Any) -> Any:
+    """Replace NaN/Infinity values from market-data providers before JSON serialization."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {str(key): _finite_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_finite_json(item) for item in value]
+    return value
+
+
+class SafeJSONResponse(JSONResponse):
+    def render(self, content: Any) -> bytes:
+        return super().render(_finite_json(content))
+
+
 app = FastAPI(title="StockScope API", version=VERSION, lifespan=lifespan,
+              default_response_class=SafeJSONResponse,
               description="Evidence-backed stock research signals. Educational only; not financial advice.")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
