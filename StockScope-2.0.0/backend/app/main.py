@@ -557,7 +557,7 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
     current_rows = svc.latest_snapshots(selected, max_age_days=1.0 if fresh else 7.0)
     # A fresh Render instance can have an empty SQLite cache. Start the
     # selected market's scans on demand rather than leaving Daily Picks empty.
-    if not current_rows and not fresh:
+    if not current_rows:
         running = set(svc.scan_status().get("running", []))
         to_start = ("TSX50",) if selected == "CA" else required
         started = []
