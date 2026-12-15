@@ -10,7 +10,7 @@
       return id;
     }
   };
-  const state = { market:"US", tab:"home", connected:false, busy:false, currentSymbol:null };
+  const state = { market:"US", tab:"home", connected:false, busy:false, currentSymbol:null, watchAdded:false, chartRows:[], chartRange:"6M" };
   const currency = () => state.market === "CA" ? "CAD" : "USD";
   const money = (v, cur=currency()) => v == null || !Number.isFinite(Number(v)) ? "—" : new Intl.NumberFormat(undefined,{style:"currency",currency:cur,maximumFractionDigits:2}).format(Number(v));
   const number = (v,d=1) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d);
@@ -106,21 +106,66 @@
   function renderSearch(){
     $("search-page").innerHTML='<p class="eyebrow">STOCK RESEARCH</p><h2>Research a ticker</h2><p class="muted">Enter a US or Canadian ticker. Canadian listings use the CA market setting.</p><form id="search-form" class="searchbar"><input id="ticker" maxlength="20" autocapitalize="characters" placeholder="e.g. NVDA or SHOP" required><button class="primary">Analyse</button></form><div class="muted">Data can be delayed or unavailable. StockScope scores are rule-based research signals, not probabilities of profit.</div>';
   }
+
+  function renderChart(rows, range=state.chartRange){
+    const counts={"1M":22,"3M":66,"6M":130,"1Y":260,"2Y":520};
+    const valid=(rows||[]).filter(p=>Number.isFinite(Number(p.close))&&Number(p.close)>0).slice(-(counts[range]||130));
+    if(valid.length<2)return '<div class="card muted">Price history is not available for this chart yet.</div>';
+    const prices=valid.map(p=>Number(p.close));
+    const min=Math.min(...prices),max=Math.max(...prices),span=max-min||Math.max(1,max*.01);
+    const x=i=>20+i*680/(valid.length-1), y=v=>190-(Number(v)-min)/span*160;
+    const pathFor=key=>{let started=false;return valid.map((p,i)=>{const v=Number(p[key]);if(!Number.isFinite(v)||v<=0)return "";const part=(started?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1);started=true;return part;}).filter(Boolean).join(" ");};
+    const line=pathFor("close"),sma20=pathFor("sma20"),sma50=pathFor("sma50");
+    const last=valid[valid.length-1],first=valid[0],change=(Number(last.close)/Number(first.close)-1)*100;
+    return '<div class="card chart-card"><div class="chart-toolbar"><div><strong>'+money(last.close)+'</strong><span class="small '+priceTone(change)+'">'+pct(change)+' in '+range+'</span></div><div class="chart-ranges">'+["1M","3M","6M","1Y","2Y"].map(r=>'<button class="chart-range '+(r===range?"active":"")+'" data-chart-range="'+r+'">'+r+'</button>').join("")+'</div></div><svg class="price-chart" viewBox="0 0 720 220" role="img" aria-label="Historical closing price chart"><line x1="20" y1="30" x2="700" y2="30" class="chart-grid"/><line x1="20" y1="110" x2="700" y2="110" class="chart-grid"/><line x1="20" y1="190" x2="700" y2="190" class="chart-grid"/><path d="'+line+'" class="chart-line"/>'+(sma20?'<path d="'+sma20+'" class="chart-sma20"/>':"")+(sma50?'<path d="'+sma50+'" class="chart-sma50"/>':"")+'</svg><div class="chart-legend"><span><i class="legend-price"></i> Close</span><span><i class="legend-sma20"></i> SMA 20</span><span><i class="legend-sma50"></i> SMA 50</span><span class="small">'+esc(first.date||"")+' — '+esc(last.date||"")+'</span></div></div>';
+  }
+  function setWatchButton(button, added){
+    if(!button)return;
+    button.disabled=false;
+    button.textContent=added?"✓ Added":"＋ Watchlist";
+    button.classList.toggle("watch-added",added);
+    button.setAttribute("aria-pressed",String(added));
+  }
+
   async function loadDetail(symbol){
     state.currentSymbol=symbol.toUpperCase();showPage("detail");status("Analysing "+state.currentSymbol+"… This can take a little while.");
     $("detail-page").innerHTML='<div class="skeleton"></div><div class="skeleton" style="margin-top:12px"></div>';
     try{
       const d=await request("/api/analysis/"+encodeURIComponent(state.currentSymbol)+"?market="+state.market);
       const q=d.quote||{},ind=d.indicators||{},fund=d.fundamentals||{};
+      state.chartRows=Array.isArray(d.chart)?d.chart:[];
+      try{const wl=await request("/api/watchlist?market="+state.market);state.watchAdded=(wl.items||[]).some(x=>x.symbol===state.currentSymbol||x.symbol===d.symbol);}catch(_){state.watchAdded=false;}
       const evidence=(d.evidence||[]).slice(0,8).map(e=>'<div class="stock-row"><div><strong>'+esc(e.category||"Evidence")+'</strong><p class="muted">'+esc(e.text||"")+'</p></div></div>').join("");
       const indicators=Object.entries(ind).filter(([,v])=>v!==null&&typeof v!=="object").slice(0,18).map(([k,v])=>'<div class="row"><span class="muted">'+esc(k.replaceAll("_"," "))+'</span><strong>'+esc(typeof v==="number"?number(v,2):v)+'</strong></div>').join("");
       const fundamentals=Object.entries(fund).filter(([,v])=>v!==null&&typeof v!=="object").slice(0,16).map(([k,v])=>'<div class="row"><span class="muted">'+esc(k.replaceAll("_"," "))+'</span><strong>'+esc(typeof v==="number"?number(v,2):v)+'</strong></div>').join("");
-      $("detail-page").innerHTML='<div class="section-head"><div><button class="secondary" data-tab="search">← Research</button><p class="eyebrow" style="margin-top:18px">'+esc(d.market||state.market)+' LISTING</p><h2>'+esc(d.name||d.symbol)+' · '+esc(d.symbol)+'</h2></div><button class="secondary" id="add-watch">＋ Watchlist</button></div><div class="detail-columns"><div class="card"><div class="small">Last price · '+esc(q.delay_label||"Data status unknown")+'</div><div class="metric">'+money(q.price??d.price,d.currency||currency())+'</div><p class="'+priceTone(q.change_pct)+'">'+pct(q.change_pct)+' today</p><p class="small">Provider: '+esc(q.provider||"—")+' · '+esc(q.as_of_utc||"Timestamp unavailable")+'</p></div><div class="card"><div class="small">StockScope research score</div><div class="detail-score">'+number(d.score,1)+'</div><span class="pill '+verdictClass(d.verdict)+'">'+esc(d.verdict||"Unavailable")+'</span><p class="small">Confidence: '+number(d.confidence,1)+' · Risk: '+esc(d.risk_level||"—")+'</p></div></div><div class="section-head"><h2>Research summary</h2></div><div class="card"><p>'+esc(d.summary||"No summary returned.")+'</p><p class="muted">'+esc(d.verdict_note||"")+'</p></div><div class="section-head"><h2>Evidence</h2></div><div class="list">'+(evidence||'<div class="card muted">No evidence items returned.</div>')+'</div><div class="detail-columns" style="margin-top:14px"><div class="card"><h3>Technical indicators</h3>'+indicators+'</div><div class="card"><h3>Fundamentals</h3>'+fundamentals+'</div></div><p class="hint">'+esc(d.disclaimer||"Educational research only. Not personalized financial advice.")+'</p>';
-      $("add-watch").addEventListener("click",async()=>{try{await request("/api/watchlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:state.currentSymbol,market:state.market})});status(state.currentSymbol+" added to your watchlist.","success");}catch(e){status(e.message,"error");}});
+      $("detail-page").innerHTML='<div class="section-head"><div><button class="secondary" data-tab="search">← Research</button><p class="eyebrow" style="margin-top:18px">'+esc(d.market||state.market)+' LISTING</p><h2>'+esc(d.name||d.symbol)+' · '+esc(d.symbol)+'</h2></div><button class="secondary" id="add-watch" aria-pressed="'+(state.watchAdded?'true':'false')+'" class="'+(state.watchAdded?'secondary watch-added':'secondary')+'">'+(state.watchAdded?'✓ Added':'＋ Watchlist')+'</button></div><div class="detail-columns"><div class="card"><div class="small">Last price · '+esc(q.delay_label||"Data status unknown")+'</div><div class="metric">'+money(q.price??d.price,d.currency||currency())+'</div><p class="'+priceTone(q.change_pct)+'">'+pct(q.change_pct)+' today</p><p class="small">Provider: '+esc(q.provider||"—")+' · '+esc(q.as_of_utc||"Timestamp unavailable")+'</p></div><div class="card"><div class="small">StockScope research score</div><div class="detail-score">'+number(d.score,1)+'</div><span class="pill '+verdictClass(d.verdict)+'">'+esc(d.verdict||"Unavailable")+'</span><p class="small">Confidence: '+number(d.confidence,1)+' · Risk: '+esc(d.risk_level||"—")+'</p></div></div><div class="section-head"><h2>Price chart</h2></div>'+renderChart(state.chartRows,state.chartRange)+'<div class="section-head"><h2>Research summary</h2></div><div class="card"><p>'+esc(d.summary||"No summary returned.")+'</p><p class="muted">'+esc(d.verdict_note||"")+'</p></div><div class="section-head"><h2>Evidence</h2></div><div class="list">'+(evidence||'<div class="card muted">No evidence items returned.</div>')+'</div><div class="detail-columns" style="margin-top:14px"><div class="card"><h3>Technical indicators</h3>'+indicators+'</div><div class="card"><h3>Fundamentals</h3>'+fundamentals+'</div></div><p class="hint">'+esc(d.disclaimer||"Educational research only. Not personalized financial advice.")+'</p>';
       status("");
     }catch(e){$("detail-page").innerHTML='<div class="card"><h2>Could not load '+esc(state.currentSymbol)+'</h2><p class="muted">'+esc(e.message)+'</p><button class="primary" data-retry-detail="'+esc(state.currentSymbol)+'">Retry analysis</button></div>';status(e.message,"error");}
   }
   document.addEventListener("click",async e=>{
+    const watch=e.target.closest("#add-watch");
+    if(watch){
+      watch.disabled=true;
+      try{
+        if(state.watchAdded){
+          const result=await request("/api/watchlist/"+state.market+"/"+encodeURIComponent(state.currentSymbol),{method:"DELETE"});
+          if(!result.deleted)throw new Error("The stock was not found in your watchlist.");
+          state.watchAdded=false;status(state.currentSymbol+" removed from your watchlist.","success");
+        }else{
+          await request("/api/watchlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:state.currentSymbol,market:state.market})});
+          state.watchAdded=true;status(state.currentSymbol+" added to your watchlist.","success");
+        }
+        setWatchButton(watch,state.watchAdded);
+      }catch(err){setWatchButton(watch,state.watchAdded);status(err.message,"error");}
+      return;
+    }
+    const chartRange=e.target.closest("[data-chart-range]");
+    if(chartRange){
+      state.chartRange=chartRange.dataset.chartRange;
+      const chart=chartRange.closest(".chart-card");
+      if(chart)chart.outerHTML=renderChart(state.chartRows,state.chartRange);
+      return;
+    }
     const tab=e.target.closest("[data-tab]");if(tab){if(tab.dataset.tab==="detail")return;await loadTab(tab.dataset.tab);return;}
     const market=e.target.closest("[data-market]");if(market){state.market=market.dataset.market;document.querySelectorAll(".market").forEach(b=>b.classList.toggle("active",b===market));await loadTab(state.tab==="detail"?"home":state.tab);return;}
     const sym=e.target.closest("[data-symbol]");if(sym){await loadDetail(sym.dataset.symbol);return;}

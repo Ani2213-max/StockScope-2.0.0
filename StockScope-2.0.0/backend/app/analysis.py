@@ -508,7 +508,7 @@ def build_analysis(symbol: str, market: str, history, fundamentals: dict[str, An
         "disclaimer": DISCLAIMER,
     }
     rows = []
-    for index, row in frame.tail(260).iterrows():
+    for index, row in frame.tail(520).iterrows():
         rows.append({
             "date": str(index)[:10], "open": _num(row.get("Open")), "high": _num(row.get("High")),
             "low": _num(row.get("Low")), "close": _num(row.get("Close")), "volume": _num(row.get("Volume")),
