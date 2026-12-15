@@ -11,6 +11,24 @@
     }
   };
   const state = { market:"US", tab:"home", connected:false, busy:false, currentSymbol:null, watchAdded:false, chartRows:[], chartRange:"6M", analysis:null, aiAvailable:false, aiProvider:null, chatMessages:[], chatBusy:false, picksSort:"confidence", picksData:null };
+  const watchlistKey = market => "ss_watchlist_" + String(market || "US").toUpperCase();
+  function localWatchlist(market) {
+    try {
+      const items=JSON.parse(localStorage.getItem(watchlistKey(market))||"[]");
+      return Array.isArray(items)?items.filter(x=>x&&x.symbol).map(x=>({...x,symbol:String(x.symbol).toUpperCase(),market:String(x.market||market).toUpperCase()})):[];
+    } catch (_) { return []; }
+  }
+  function saveLocalWatchlist(market, items) {
+    localStorage.setItem(watchlistKey(market),JSON.stringify(items));
+  }
+  function mergeWatchlists(localItems, serverItems, market) {
+    const merged=new Map();
+    for(const item of [...localItems,...(serverItems||[])]) {
+      const symbol=String(item.symbol||"").toUpperCase();
+      if(symbol) merged.set(symbol,{...(merged.get(symbol)||{}),...item,symbol,market:String(item.market||market).toUpperCase()});
+    }
+    return [...merged.values()];
+  }
   const currency = () => state.market === "CA" ? "CAD" : "USD";
   const money = (v, cur=currency()) => v == null || !Number.isFinite(Number(v)) ? "—" : new Intl.NumberFormat(undefined,{style:"currency",currency:cur,maximumFractionDigits:2}).format(Number(v));
   const number = (v,d=1) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d);
@@ -112,8 +130,17 @@
     renderPicks(d);
   }
   async function loadWatchlist(){
-    const d=await request("/api/watchlist?market="+state.market+"&quotes=true");
-    $("watchlist-page").innerHTML='<div class="section-head"><div><p class="eyebrow">YOUR TRACKED STOCKS</p><h2>Watchlist</h2></div><button class="secondary" data-retry="watchlist">Refresh</button></div>'+stockRows(d.items||[]);
+    const local=localWatchlist(state.market);
+    let serverItems=[], syncNote="";
+    try {
+      const d=await request("/api/watchlist?market="+state.market+"&quotes=true");
+      serverItems=d.items||[];
+    } catch (_) {
+      syncNote='<p class="small muted">Showing this device\'s saved watchlist. Cloud sync is temporarily unavailable.</p>';
+    }
+    const items=mergeWatchlists(local,serverItems,state.market);
+    saveLocalWatchlist(state.market,items);
+    $("watchlist-page").innerHTML='<div class="section-head"><div><p class="eyebrow">YOUR TRACKED STOCKS</p><h2>Watchlist</h2></div><button class="secondary" data-retry="watchlist">Refresh</button></div>'+syncNote+stockRows(items);
   }
   function renderSearch(){
     $("search-page").innerHTML='<p class="eyebrow">STOCK RESEARCH</p><h2>Research a ticker</h2><p class="muted">Enter a US or Canadian ticker. Canadian listings use the CA market setting.</p><form id="search-form" class="searchbar"><input id="ticker" maxlength="20" autocapitalize="characters" placeholder="e.g. NVDA or SHOP" required><button class="primary">Analyse</button></form><div class="muted">Data can be delayed or unavailable. StockScope scores are rule-based research signals, not probabilities of profit.</div>';
@@ -258,7 +285,14 @@
       const d=await request("/api/analysis/"+encodeURIComponent(state.currentSymbol)+"?market="+state.market);
       const q=d.quote||{},ind=d.indicators||{},fund=d.fundamentals||{};
       state.analysis=d;state.chatMessages=[];state.chartRows=Array.isArray(d.chart)?d.chart:[];
-      try{const wl=await request("/api/watchlist?market="+state.market);state.watchAdded=(wl.items||[]).some(x=>x.symbol===state.currentSymbol||x.symbol===d.symbol);}catch(_){state.watchAdded=false;}
+      const localWl=localWatchlist(state.market);
+      state.watchAdded=localWl.some(x=>x.symbol===state.currentSymbol||x.symbol===d.symbol);
+      try{
+        const wl=await request("/api/watchlist?market="+state.market);
+        const combined=mergeWatchlists(localWl,wl.items||[],state.market);
+        saveLocalWatchlist(state.market,combined);
+        state.watchAdded=combined.some(x=>x.symbol===state.currentSymbol||x.symbol===d.symbol);
+      }catch(_){}
       const evidence=(d.evidence||[]).slice(0,8).map(e=>'<div class="stock-row"><div><strong>'+esc(e.category||"Evidence")+'</strong><p class="muted">'+esc(e.text||"")+'</p></div></div>').join("");
       const indicators=renderTechnical(d);
       const fundamentals=renderFundamentals(d);
@@ -270,17 +304,21 @@
     const watch=e.target.closest("#add-watch");
     if(watch){
       watch.disabled=true;
-      try{
-        if(state.watchAdded){
-          const result=await request("/api/watchlist/"+state.market+"/"+encodeURIComponent(state.currentSymbol),{method:"DELETE"});
-          if(!result.deleted)throw new Error("The stock was not found in your watchlist.");
-          state.watchAdded=false;status(state.currentSymbol+" removed from your watchlist.","success");
-        }else{
-          await request("/api/watchlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:state.currentSymbol,market:state.market})});
-          state.watchAdded=true;status(state.currentSymbol+" added to your watchlist.","success");
-        }
-        setWatchButton(watch,state.watchAdded);
-      }catch(err){setWatchButton(watch,state.watchAdded);status(err.message,"error");}
+      const market=state.market, symbol=state.currentSymbol, local=localWatchlist(market);
+      if(state.watchAdded){
+        saveLocalWatchlist(market,local.filter(x=>x.symbol!==symbol));
+        state.watchAdded=false;
+        try{await request("/api/watchlist/"+market+"/"+encodeURIComponent(symbol),{method:"DELETE"});}
+        catch(_){}
+        status(symbol+" removed from your watchlist on this device.","success");
+      }else{
+        saveLocalWatchlist(market,mergeWatchlists(local,[{symbol,market,added_at:Date.now()/1000}],market));
+        state.watchAdded=true;
+        try{await request("/api/watchlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,market})});}
+        catch(_){status(symbol+" saved on this device. Cloud sync is temporarily unavailable.","success");}
+        if(!$("status").textContent)status(symbol+" added to your watchlist.","success");
+      }
+      setWatchButton(watch,state.watchAdded);
       return;
     }
     const chartRange=e.target.closest("[data-chart-range]");
