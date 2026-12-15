@@ -122,7 +122,7 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     else:
         result["summary_method"] = "Rule-based (optional Claude summary not configured)"
     cache_set(ckey, result, 120)
-    if persist and result.get("score") is not None:
+    if persist and result.get("score") is not None and math.isfinite(float(result["score"])):
         # The snapshots schema requires a numeric score. Keep valid analyses usable
         # even when a provider returns insufficient data for a composite score.
         save_snapshot(result["symbol"], market, _compact(result))
