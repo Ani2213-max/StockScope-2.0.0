@@ -10,7 +10,7 @@
       return id;
     }
   };
-  const state = { market:"US", tab:"home", connected:false, busy:false, currentSymbol:null, watchAdded:false, chartRows:[], chartRange:"6M", analysis:null, aiAvailable:false, chatMessages:[], chatBusy:false, picksSort:"confidence", picksData:null };
+  const state = { market:"US", tab:"home", connected:false, busy:false, currentSymbol:null, watchAdded:false, chartRows:[], chartRange:"6M", analysis:null, aiAvailable:false, aiProvider:null, chatMessages:[], chatBusy:false, picksSort:"confidence", picksData:null };
   const currency = () => state.market === "CA" ? "CAD" : "USD";
   const money = (v, cur=currency()) => v == null || !Number.isFinite(Number(v)) ? "—" : new Intl.NumberFormat(undefined,{style:"currency",currency:cur,maximumFractionDigits:2}).format(Number(v));
   const number = (v,d=1) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d);
@@ -61,7 +61,7 @@
     localStorage.setItem("ss_api_url",url); localStorage.setItem("ss_api_key",key);
     const health=await request("/api/health");
     if(health.status!=="ok") throw new Error("StockScope backend is not healthy yet.");
-    const config=await request("/api/config"); state.aiAvailable=config.providers?.gemini==="configured";
+    const config=await request("/api/config"); state.aiProvider=config.providers?.nvidia_nim==="configured"?"NVIDIA Nemotron":(config.providers?.gemini==="configured"?"Google Gemini":null); state.aiAvailable=!!state.aiProvider;
     state.connected=true;
     $("connection").textContent="Connected · v"+(health.version||"");
     $("connection").classList.add("ok");
@@ -232,7 +232,7 @@
   }
   function renderChat(){
     const transcript=state.chatMessages.map(m=>'<div class="chat-message '+(m.role==="user"?"user":"assistant")+'"><strong>'+(m.role==="user"?"You":"StockScope AI")+'</strong><p>'+esc(m.content).replace(/\n/g,"<br>")+'</p></div>').join("");
-    return '<section class="research-group ai-panel"><div class="section-head"><div><p class="eyebrow">RESEARCH COPILOT</p><h3>StockScope AI agent</h3></div><span class="pill">'+(state.aiAvailable?"Gemini connected":"AI not configured")+'</span></div><p class="muted">Ask about this company&#39;s news, conflicting indicators, valuation, risks or what could change the thesis. The agent receives this stock&#39;s actual analysis as context.</p>'+(state.aiAvailable?'<div id="ai-transcript" class="chat-transcript">'+(transcript||'<div class="card muted">Try: “Explain the bull and bear case, and the three biggest risks.”</div>')+(state.chatBusy?'<div class="chat-message assistant"><strong>StockScope AI</strong><p>Reviewing the data…</p></div>':"")+'</div><form id="ai-chat-form" class="chat-form"><textarea id="ai-chat-input" rows="2" maxlength="2400" placeholder="Ask about '+esc(state.currentSymbol)+'…" required></textarea><button class="primary" type="submit" '+(state.chatBusy?"disabled":"")+'>'+(state.chatBusy?"Thinking…":"Ask AI")+'</button></form>':'<div class="card muted">To enable the AI agent, add GEMINI_API_KEY in Render → stockscope-api → Environment. This is separate from your StockScope API key.</div>')+'</section>';
+    return '<section class="research-group ai-panel"><div class="section-head"><div><p class="eyebrow">RESEARCH COPILOT</p><h3>StockScope AI agent</h3></div><span class="pill">'+(state.aiAvailable?state.aiProvider+" connected":"AI not configured")+'</span></div><p class="muted">Ask about this company&#39;s news, conflicting indicators, valuation, risks or what could change the thesis. The agent receives this stock&#39;s actual analysis as context.</p>'+(state.aiAvailable?'<div id="ai-transcript" class="chat-transcript">'+(transcript||'<div class="card muted">Try: “Explain the bull and bear case, and the three biggest risks.”</div>')+(state.chatBusy?'<div class="chat-message assistant"><strong>StockScope AI</strong><p>Reviewing the data…</p></div>':"")+'</div><form id="ai-chat-form" class="chat-form"><textarea id="ai-chat-input" rows="2" maxlength="2400" placeholder="Ask about '+esc(state.currentSymbol)+'…" required></textarea><button class="primary" type="submit" '+(state.chatBusy?"disabled":"")+'>'+(state.chatBusy?"Thinking…":"Ask AI")+'</button></form>':'<div class="card muted">To enable the AI agent, add NVIDIA_API_KEY (recommended for NVIDIA Nemotron) or GEMINI_API_KEY in Render → stockscope-api → Environment. This is separate from your StockScope API key.</div>')+'</section>';
   }
   function aiContext(d){
     return {symbol:d.symbol,market:d.market,name:d.name,quote:d.quote,score:d.score,verdict:d.verdict,confidence:d.confidence,confidence_factors:d.confidence_factors,risk_level:d.risk_level,dimensions:d.dimensions,weights_used:d.weights_used,indicators:d.indicators,fundamentals:d.fundamentals,sentiment:d.sentiment,news:d.news,technical_reasons:d.technical_reasons,fundamental_reasons:d.fundamental_reasons,key_risks:d.key_risks,bull_case:d.bull_case,bear_case:d.bear_case,trade_plan:d.trade_plan,sources:d.sources,summary:d.summary,generated_at_utc:d.generated_at_utc};
