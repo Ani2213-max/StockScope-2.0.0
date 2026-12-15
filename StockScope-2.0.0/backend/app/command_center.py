@@ -53,7 +53,7 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     normalized = svc.normalize_symbol(ticker, market)
 
     # This is the same evidence-backed analysis used by StockScope's stock detail page.
-    analysis = svc.analyze_stock(ticker, market, persist=False, use_cache=not refresh)
+    analysis = svc.analyze_stock(ticker, market, persist=False, use_cache=not refresh, peer_universe_fallback=False)
     quote = analysis.get("quote") or {}
     sources = analysis.get("sources") or {}
     indicators = analysis.get("indicators") or {}
