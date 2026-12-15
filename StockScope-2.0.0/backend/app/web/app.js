@@ -10,7 +10,7 @@
       return id;
     }
   };
-  const state = { market:"US", tab:"home", connected:false, busy:false, currentSymbol:null, watchAdded:false, chartRows:[], chartRange:"6M", analysis:null, aiAvailable:false, chatMessages:[], chatBusy:false };
+  const state = { market:"US", tab:"home", connected:false, busy:false, currentSymbol:null, watchAdded:false, chartRows:[], chartRange:"6M", analysis:null, aiAvailable:false, chatMessages:[], chatBusy:false, picksSort:"confidence", picksData:null };
   const currency = () => state.market === "CA" ? "CAD" : "USD";
   const money = (v, cur=currency()) => v == null || !Number.isFinite(Number(v)) ? "—" : new Intl.NumberFormat(undefined,{style:"currency",currency:cur,maximumFractionDigits:2}).format(Number(v));
   const number = (v,d=1) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d);
@@ -94,10 +94,22 @@
     $("home-page").innerHTML='<div class="section-head"><div><p class="eyebrow">MARKET SNAPSHOT</p><h2>Good research starts here.</h2><p class="muted">Updated '+esc(d.generated_at_utc?new Date(d.generated_at_utc).toLocaleString():"just now")+'</p></div><button class="secondary" data-retry="home">Refresh</button></div><div class="grid">'+(indices||'<div class="card">Index data unavailable</div>')+'</div><div class="section-head"><h2>Market conditions</h2><span class="pill">'+esc(sentiment.regime||"Unknown")+'</span></div><div class="card"><div class="row"><span class="muted">VIX</span><strong>'+number(sentiment.vix,2)+'</strong></div><p class="muted">'+esc(sentiment.risk_note||"Market context is indicative, not a forecast.")+'</p></div><div class="section-head"><h2>Top opportunities</h2><button class="secondary" data-tab="picks">Daily picks</button></div>'+opps+'<div class="section-head"><h2>Market news</h2></div>'+((d.news||[]).length?'<div class="list">'+d.news.slice(0,5).map(n=>'<a class="stock-row" href="'+esc(n.url||"#")+'" target="_blank" rel="noopener"><span><strong>'+esc(n.title)+'</strong><span class="stock-name">'+esc(n.source||"News")+'</span></span><span>↗</span></a>').join("")+'</div>':'<div class="card muted">No news feed available right now.</div>');
     $("updated-at").textContent="Updated "+new Date().toLocaleTimeString();
   }
+  function renderPicks(d){
+    if(!d)return;
+    const date=d.daily_date_utc?new Date(d.daily_date_utc+"T00:00:00Z").toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}):new Date().toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"});
+    const picks=[...(Array.isArray(d.picks)?d.picks:[])];
+    const priceOf=x=>Number(x.price??x.quote?.price);
+    const confidenceOf=x=>Number(x.confidence);
+    if(state.picksSort==="price")picks.sort((a,b)=>{const ap=priceOf(a),bp=priceOf(b);const av=Number.isFinite(ap)&&ap>0?ap:Infinity,bv=Number.isFinite(bp)&&bp>0?bp:Infinity;return av-bv;});
+    else picks.sort((a,b)=>{const ac=confidenceOf(a),bc=confidenceOf(b);return (Number.isFinite(bc)?bc:-Infinity)-(Number.isFinite(ac)?ac:-Infinity);});
+    const scanRunning=d.status==="scanning";
+    const sortControl='<label class="picks-sort-label" for="picks-sort">Sort buy candidates</label><select id="picks-sort" class="picks-sort"><option value="confidence"'+(state.picksSort==="confidence"?' selected':'')+'>Highest confidence first</option><option value="price"'+(state.picksSort==="price"?' selected':'')+'>Lowest share price first</option></select>';
+    $("picks-page").innerHTML='<div class="section-head"><div><p class="eyebrow">RESEARCH SHORTLIST</p><h2>Daily Picks — '+esc(date)+'</h2><p class="muted">'+esc(scanRunning?"Market scan is running":d.status==="fresh"?"Latest scheduled scan":"Using cached analysis; scheduled scan is not fresh")+'</p></div><button class="secondary" data-retry="picks">Refresh</button></div><div class="card muted">'+esc(d.note||"Signals are research candidates, not instructions to trade.")+(scanRunning?' Tap Refresh in about a minute to check results.':'')+'</div><div class="picks-sort-row">'+sortControl+'</div><p class="small">Confidence is StockScope\'s research confidence score, not a measured historical win rate or probability of profit. Stocks without a valid price/confidence are placed last.</p><div class="section-head"><h2>Buy candidates</h2><span class="pill">'+picks.length+' stocks</span></div>'+stockRows(picks)+'<div class="section-head"><h2>Watch / Hold</h2></div>'+stockRows(d.watch||[])+'<div class="section-head"><h2>Removed from picks</h2></div>'+stockRows(d.removed||[]);
+  }
   async function loadPicks(){
     const d=await request("/api/daily-picks?market="+state.market);
-    const date=new Date().toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"});
-    $("picks-page").innerHTML='<div class="section-head"><div><p class="eyebrow">RESEARCH SHORTLIST</p><h2>Daily Picks — '+esc(date)+'</h2><p class="muted">'+esc(d.status==="fresh"?"Latest scheduled scan":"Using cached analysis; scheduled scan is not fresh")+'</p></div><button class="secondary" data-retry="picks">Refresh</button></div><div class="card muted">'+esc(d.note||"Signals are research candidates, not instructions to trade.")+'</div><div class="section-head"><h2>Buy candidates</h2><span class="pill">'+(d.picks||[]).length+' stocks</span></div>'+stockRows(d.picks||[])+'<div class="section-head"><h2>Watch / Hold</h2></div>'+stockRows(d.watch||[])+'<div class="section-head"><h2>Removed from picks</h2></div>'+stockRows(d.removed||[]);
+    state.picksData=d;
+    renderPicks(d);
   }
   async function loadWatchlist(){
     const d=await request("/api/watchlist?market="+state.market+"&quotes=true");
@@ -284,6 +296,7 @@
     const retry=e.target.closest("[data-retry]");if(retry){await loadTab(retry.dataset.retry);return;}
     const retryDetail=e.target.closest("[data-retry-detail]");if(retryDetail){await loadDetail(retryDetail.dataset.retryDetail);return;}
   });
+  document.addEventListener("change",e=>{if(e.target.id==="picks-sort"){state.picksSort=e.target.value;renderPicks(state.picksData);}});
   document.addEventListener("submit",async e=>{if(e.target.id==="search-form"){e.preventDefault();const s=$("ticker").value.trim().toUpperCase();if(s)await loadDetail(s);}});
   document.addEventListener("submit",async e=>{if(e.target.id==="ai-chat-form"){e.preventDefault();await sendAIMessage($("ai-chat-input")?.value||"");}});
   $("settings-open").addEventListener("click",openSettings);$("connect-open").addEventListener("click",openSettings);
