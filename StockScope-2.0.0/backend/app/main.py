@@ -235,7 +235,8 @@ def config_status(device: str = Depends(auth)):
             "finnhub": "configured" if FINNHUB_API_KEY else "not configured (optional)",
             "fmp": "configured" if FMP_API_KEY else "not configured (optional)",
             "newsapi": "configured" if NEWSAPI_API_KEY else "not configured (optional)",
-            "gemini": "configured" if GEMINI_API_KEY else "not configured (optional)",\n            "nvidia_nim": "configured" if NVIDIA_API_KEY else "not configured (optional)"},
+            "gemini": "configured" if GEMINI_API_KEY else "not configured (optional)",
+            "nvidia_nim": "configured" if NVIDIA_API_KEY else "not configured (optional)"},
         "ai_chat": ("NVIDIA Nemotron cloud enabled" if NVIDIA_API_KEY else ("Gemini cloud enabled" if GEMINI_API_KEY else "local assistant available; cloud AI not configured")),
         "daily_scan_enabled": ENABLE_DAILY_SCAN, "daily_scan_utc": DAILY_SCAN_UTC,
         "disclaimer": DISCLAIMER}
