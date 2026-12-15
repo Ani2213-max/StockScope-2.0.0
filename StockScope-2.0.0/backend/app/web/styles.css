@@ -10,3 +10,19 @@
 
 .picks-sort-row{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:12px 0 4px}.picks-sort-label{font-size:12px;color:var(--muted)}.picks-sort{max-width:100%;background:#080f1d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;font-size:13px}.picks-sort:focus{outline:1px solid var(--accent)}
 @media(max-width:420px){.picks-sort-row{align-items:stretch;flex-direction:column}.picks-sort{width:100%}}
+
+
+/* Daily picks and stock rows: prevent long names/prices from pushing past mobile viewport */
+.stock-row{width:100%;max-width:100%;min-width:0;overflow:hidden;align-items:center}
+.stock-row>button{flex:1 1 0%;width:0;min-width:0;max-width:100%;overflow:hidden;overflow-wrap:anywhere}
+.stock-row>button .ticker{display:block;overflow-wrap:anywhere}
+.stock-row>button .stock-name{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.stock-row>.price{flex:0 1 auto;min-width:0;max-width:44%;overflow-wrap:anywhere;word-break:break-word}
+.stock-row>.price .pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#picks-page,.page{min-width:0;max-width:100%;overflow-x:hidden}
+#picks-page .list{min-width:0;width:100%;max-width:100%}
+@media(max-width:480px){
+  #picks-page .stock-row{gap:8px;padding:12px 10px}
+  #picks-page .stock-row>.price{max-width:40%;font-size:13px}
+  #picks-page .stock-row .small{font-size:11px}
+}
