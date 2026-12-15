@@ -84,7 +84,7 @@
   function renderRetry(tab){const page=$(tab+"-page");if(page)page.insertAdjacentHTML("afterbegin",'<div class="card"><p class="muted">Data could not be loaded.</p><button class="primary" data-retry="'+tab+'">Retry</button></div>');}
   function stockRows(rows){
     if(!rows?.length)return '<div class="card muted">No saved research yet. Search for a ticker to analyse it.</div>';
-    return '<div class="list">'+rows.map(x=>'<div class="stock-row">'+symbolButton(x.symbol,x.name||x.sector||"")+'<div class="price"><div>'+money(x.price)+'</div><div class="'+priceTone(x.change_pct)+' small">'+pct(x.change_pct)+'</div><div class="pill '+verdictClass(x.verdict)+'">'+esc(x.verdict||"Research")+'</div></div></div>').join("")+'</div>';
+    return '<div class="list">'+rows.map(x=>'<div class="stock-row">'+symbolButton(x.symbol,x.name||x.sector||"")+'<div class="price"><div>'+money(x.price??x.quote?.price,x.currency||currency())+'</div><div class="'+priceTone(x.change_pct??x.quote?.change_pct)+' small">'+pct(x.change_pct??x.quote?.change_pct)+'</div><div class="pill '+verdictClass(x.verdict)+'">'+esc(x.verdict||"Research")+'</div></div></div>').join("")+'</div>';
   }
   async function loadHome(){
     const d=await request("/api/home?market="+state.market);
