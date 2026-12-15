@@ -34,7 +34,7 @@ from .smart_money import get_smart_money
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
 VERSION = "3.5.0"
-WEB_DIR = next((candidate for candidate in (Path(__file__).resolve().parents[1] / "web", Path(__file__).resolve().parents[2] / "web") if candidate.is_dir()), Path(__file__).resolve().parents[1] / "web")
+WEB_DIR = next((parent / "web" for parent in Path(__file__).resolve().parents if (parent / "web" / "index.html").is_file()), Path(__file__).resolve().parents[1] / "web")
 
 
 # ------------------------------------------------------------------ models
