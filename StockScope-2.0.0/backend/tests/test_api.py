@@ -93,6 +93,18 @@ def test_position_size_endpoint(client):
     assert client.post("/api/portfolio/position-size", json={"capital": 10000, "risk_pct": 9, "entry": 100, "stop": 95}).status_code == 422
 
 
+
+def test_stock_ai_chat_explains_when_gemini_is_not_configured(client, monkeypatch):
+    monkeypatch.setattr(main, "GEMINI_API_KEY", "")
+    response = client.post("/api/chat/stock", json={
+        "symbol": "AAPL", "market": "US",
+        "messages": [{"role": "user", "content": "Give me a detailed stock analysis."}],
+        "stock_context": {"symbol": "AAPL", "news": []},
+    }, headers=H)
+    assert response.status_code == 503
+    assert "GEMINI_API_KEY" in response.json()["detail"]
+
+
 def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     r = client.get("/api/analysis/TEST")
     assert r.status_code == 200
