@@ -6,6 +6,7 @@ on:
     paths:
       - "StockScope-2.0.0/android/**"
       - "StockScope-2.0.0/backend/**"
+      - "StockScope-2.0.0/backend/app/web/**"
       - "StockScope-2.0.0/render.yaml"
       - ".github/workflows/android-apk.yml"
 
@@ -19,6 +20,16 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Validate PWA JavaScript
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check PWA JavaScript syntax
+        run: |
+          node --check StockScope-2.0.0/backend/app/web/app.js
+          node --check StockScope-2.0.0/backend/app/web/sw.js
+      - name: Build API and PWA Docker image
+        run: docker build -f StockScope-2.0.0/backend/Dockerfile -t stockscope-api-test StockScope-2.0.0/backend
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5

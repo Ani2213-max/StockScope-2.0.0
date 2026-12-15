@@ -19,7 +19,13 @@ def client(monkeypatch):
 
 
 def test_public_endpoints(client):
-    assert client.get("/").status_code == 200
+    root = client.get("/")
+    assert root.status_code == 200 and "text/html" in root.headers.get("content-type", "")
+    assert "StockScope" in root.text
+    assert "text/javascript" in client.get("/app.js").headers.get("content-type", "")
+    assert client.get("/styles.css").status_code == 200
+    assert client.get("/manifest.webmanifest").status_code == 200
+    assert client.get("/sw.js").status_code == 200
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and h["schema_version"] >= 3
     cfg = client.get("/api/config").json()
@@ -92,6 +98,20 @@ def test_analysis_endpoint_and_threshold_params(client, fake_hub):
     assert client.get("/api/analysis/TEST?strong_buy=50&buy=60&hold=40").status_code == 400
     w = client.get("/api/analysis/TEST?technical=100&fundamental=0&sentiment=0&risk=0").json()
     assert w["weights"]["technical"] == 1.0
+
+
+def test_analysis_sanitizes_non_finite_market_data(client, monkeypatch):
+    monkeypatch.setattr(main.svc, "analyze_stock", lambda *args, **kwargs: {
+        "symbol": "TEST", "score": float("nan"),
+        "quote": {"price": float("inf")},
+        "dimensions": {"technical": float("-inf")},
+    })
+    response = client.get("/api/analysis/TEST")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["score"] is None
+    assert payload["quote"]["price"] is None
+    assert payload["dimensions"]["technical"] is None
 
 
 def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch):

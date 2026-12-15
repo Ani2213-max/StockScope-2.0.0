@@ -5,8 +5,10 @@ import hmac
 import importlib.util
 import json
 import logging
+import math
 import re
 import time
+from pathlib import Path
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta, timezone
@@ -16,7 +18,8 @@ import httpx
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import service as svc
@@ -32,6 +35,7 @@ from .smart_money import get_smart_money
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
 VERSION = "3.5.0"
+WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
 # ------------------------------------------------------------------ models
@@ -161,7 +165,24 @@ async def lifespan(app: FastAPI):
             await t
 
 
+def _finite_json(value: Any) -> Any:
+    """Replace NaN/Infinity values from market-data providers before JSON serialization."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {str(key): _finite_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_finite_json(item) for item in value]
+    return value
+
+
+class SafeJSONResponse(JSONResponse):
+    def render(self, content: Any) -> bytes:
+        return super().render(_finite_json(content))
+
+
 app = FastAPI(title="StockScope API", version=VERSION, lifespan=lifespan,
+              default_response_class=SafeJSONResponse,
               description="Evidence-backed stock research signals. Educational only; not financial advice.")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
@@ -181,6 +202,9 @@ async def access_log(request: Request, call_next):
 
 @app.get("/")
 def root():
+    web_index = WEB_DIR / "index.html"
+    if web_index.is_file():
+        return FileResponse(web_index)
     return {"app": "StockScope", "version": VERSION, "status": "ok", "docs": "/docs", "disclaimer": DISCLAIMER}
 
 
@@ -717,3 +741,8 @@ async def daily_scan_loop() -> None:
         if target <= now:
             target += timedelta(days=1)
         await asyncio.sleep(max(60, (target - now).total_seconds()))
+
+
+# Serve the Safari/PWA frontend from the same origin as the API. API routes above take precedence.
+if WEB_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

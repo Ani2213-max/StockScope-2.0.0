@@ -1,6 +1,6 @@
-# StockScope 3.4.0
+# StockScope 3.5.0 — Android + Safari PWA
 
-StockScope is a dark-first Android stock research app built with Kotlin, Jetpack Compose and Material 3, backed by a FastAPI/Python research service. Version 3.4 focuses on US and Canadian listings. It combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
+StockScope is a dark-first stock research app for Android and iPhone Safari, backed by a FastAPI/Python research service. Version 3.5 adds an installable Safari PWA alongside the Kotlin/Jetpack Compose Android app. It focuses on US and Canadian listings and combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
 ## Core research experience
 
@@ -45,6 +45,20 @@ StockScope is a dark-first Android stock research app built with Kotlin, Jetpack
 Current calculations include RSI, MACD, Bollinger Bands, SMA/EMA, ATR, ADX and directional movement, volume ratio, support/resistance, golden/death crosses, VWAP, Stochastic %K/%D, Supertrend, Ichimoku Tenkan/Kijun/Spans, OBV, classic pivots, squeeze state and prior-range breakout/breakdown detection. These calculations use completed historical bars supplied by the provider; they are not a guarantee of future price movement.
 
 The breakout confidence figure is a rule-based heuristic, not a statistically calibrated probability. A low-volume or weak-close warning is intended to prompt confirmation, not to predict a reversal.
+
+## Safari on iPhone (installable web app)
+
+The same Render service now serves a Safari-friendly Progressive Web App (PWA) at its root URL. It uses the existing FastAPI endpoints and does not require a separate frontend host or a paid Apple Developer account.
+
+1. Deploy the updated `fix/safari-pwa-and-api` branch (or merge its pull request into the branch tracked by Render).
+2. Open the Render service URL in Safari on your iPhone.
+3. Tap Share → Add to Home Screen. Keep **Open as Web App** enabled, then tap Add.
+4. Launch StockScope from the new Home Screen icon. (The installed web app has separate browser storage, so configure it after installing.)
+5. Open Settings (gear), paste the `STOCKSCOPE_API_KEY` value from Render → Environment, and tap **Save & connect**. The backend URL is filled in automatically.
+
+The PWA includes Overview, Daily Picks (with the current local date), Watchlist, and ticker research/detail views for US and Canadian listings. Its service worker caches only the app shell; live API data is always requested from the server. If a free Render instance is asleep, the app retries slow startup requests and shows an actionable error instead of spinning forever.
+
+**Security:** the API key is entered by the owner and stored in that browser's local storage. Do not share the key or publish it in frontend source. The existing API uses one shared server key, so this PWA is intended for personal/private use unless authentication is replaced with per-user accounts. Free Render instances can sleep while idle; the first request may be slow. The free plan's filesystem is ephemeral, so SQLite data can be lost on a redeploy/restart unless persistent storage or an external database is configured.
 
 ## Build an installable debug APK
 
