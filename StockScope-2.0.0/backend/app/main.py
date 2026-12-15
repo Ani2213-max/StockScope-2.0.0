@@ -31,6 +31,7 @@ from .db import init_db, purge_expired_cache
 from .providers import DataUnavailable
 from .universes import UNIVERSES
 from .smart_money import get_smart_money
+from .command_center import build_command_center
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
@@ -678,6 +679,21 @@ def scan_run(universe: str, device: str = Depends(auth)):
         raise HTTPException(404, "Unknown universe")
     started = svc.start_scan_background(key, device)
     return {"started": started, "message": "Scan started in the background" if started else "A scan for this universe is already running"}
+
+
+@app.get("/api/command-center")
+def command_center(ticker: str = Query("AAPL", min_length=1, max_length=20),
+                   market: str = "US", refresh: bool = False, device: str = Depends(auth)):
+    """Return a real-data Command Center snapshot scoped to this authenticated device."""
+    try:
+        return build_command_center(ticker, market_param(market), device, refresh=refresh)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except DataUnavailable as exc:
+        raise HTTPException(503, f"Command Center market data unavailable: {exc}") from exc
+    except Exception as exc:
+        log.exception("Command Center failed for %s", ticker)
+        raise HTTPException(503, f"Command Center could not assemble a complete snapshot: {str(exc)[:180]}") from exc
 
 
 @app.get("/api/portfolio")
