@@ -25,6 +25,9 @@ def test_public_endpoints(client):
     assert "text/javascript" in client.get("/app.js").headers.get("content-type", "")
     app_js = client.get("/app.js").text
     assert "renderChart" in app_js and "data-chart-range" in app_js
+    assert "renderTechnical" in app_js and "renderNews" in app_js
+    assert "renderChat" in app_js and "/api/chat/stock" in app_js
+    assert "Detailed technical analysis" in app_js and "Company news and potential catalysts" in app_js
     assert 'aria-pressed="' in app_js and "watch-added" in app_js
     assert client.get("/styles.css").status_code == 200
     assert client.get("/manifest.webmanifest").status_code == 200
@@ -88,6 +91,18 @@ def test_position_size_endpoint(client):
     r = client.post("/api/portfolio/position-size", json={"capital": 10000, "risk_pct": 1, "entry": 100, "stop": 95, "fee_pct": 0, "max_position_pct": 100})
     assert r.status_code == 200 and r.json()["shares"] == 20
     assert client.post("/api/portfolio/position-size", json={"capital": 10000, "risk_pct": 9, "entry": 100, "stop": 95}).status_code == 422
+
+
+
+def test_stock_ai_chat_explains_when_gemini_is_not_configured(client, monkeypatch):
+    monkeypatch.setattr(main, "GEMINI_API_KEY", "")
+    response = client.post("/api/chat/stock", json={
+        "symbol": "AAPL", "market": "US",
+        "messages": [{"role": "user", "content": "Give me a detailed stock analysis."}],
+        "stock_context": {"symbol": "AAPL", "news": []},
+    }, headers=H)
+    assert response.status_code == 503
+    assert "GEMINI_API_KEY" in response.json()["detail"]
 
 
 def test_analysis_endpoint_and_threshold_params(client, fake_hub):
