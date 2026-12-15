@@ -2,9 +2,9 @@ name: Daily Market Scan
 
 on:
   schedule:
-    # GitHub cron is UTC. Run at both possible UTC offsets and let Python
-    # select 9:30 AM America/New_York, so daylight-saving changes are handled.
-    - cron: '30 13,14 * * 1-5'
+    # GitHub cron uses UTC. Run at both possible UTC offsets for 4:30 PM
+    # America/New_York (20:30 EDT / 21:30 EST); Python selects the valid ET run.
+    - cron: '30 20,21 * * 1-5'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   daily-scan:
-    name: Trigger persistent backend scans
+    name: Trigger and monitor daily market scans
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -25,7 +25,6 @@ jobs:
           python - <<'PY'
           import json
           import os
-          import sys
           import time
           from datetime import datetime
           from urllib.request import Request, urlopen
@@ -39,7 +38,7 @@ jobs:
 
           now_et = datetime.now(ZoneInfo("America/New_York"))
           if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
-              if now_et.weekday() >= 5 or now_et.hour != 9 or not (25 <= now_et.minute <= 59):
+              if now_et.weekday() >= 5 or now_et.hour != 16 or not (25 <= now_et.minute <= 59):
                   print(f"Skipping duplicate/out-of-window cron run ({now_et.isoformat()}).")
                   raise SystemExit(0)
 
@@ -57,6 +56,7 @@ jobs:
               except URLError as exc:
                   raise RuntimeError(f"Could not reach StockScope backend: {exc}") from exc
 
+          # US and Canadian daily-pick universes supported by the current backend.
           for universe in ("SP500", "NASDAQ100", "TSX50"):
               status = request("GET", "/api/scans")
               current = next((r for r in status.get("runs", []) if r.get("universe") == universe), None)
