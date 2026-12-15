@@ -96,8 +96,7 @@
   }
   async function loadPicks(){
     const d=await request("/api/daily-picks?market="+state.market);
-    const raw=d.daily_date_utc||new Date().toISOString().slice(0,10);
-    const date=new Date(raw+"T00:00:00").toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"});
+    const date=new Date().toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"});
     $("picks-page").innerHTML='<div class="section-head"><div><p class="eyebrow">RESEARCH SHORTLIST</p><h2>Daily Picks — '+esc(date)+'</h2><p class="muted">'+esc(d.status==="fresh"?"Latest scheduled scan":"Using cached analysis; scheduled scan is not fresh")+'</p></div><button class="secondary" data-retry="picks">Refresh</button></div><div class="card muted">'+esc(d.note||"Signals are research candidates, not instructions to trade.")+'</div><div class="section-head"><h2>Buy candidates</h2><span class="pill">'+(d.picks||[]).length+' stocks</span></div>'+stockRows(d.picks||[])+'<div class="section-head"><h2>Watch / Hold</h2></div>'+stockRows(d.watch||[])+'<div class="section-head"><h2>Removed from picks</h2></div>'+stockRows(d.removed||[]);
   }
   async function loadWatchlist(){
