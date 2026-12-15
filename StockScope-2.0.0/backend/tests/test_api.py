@@ -424,3 +424,33 @@ def test_command_center_returns_real_usd_cad_snapshot(client, monkeypatch):
     assert data["watchlist"]["tickers"] == ["SHOP"]
     assert data["watchlist"]["items"][0]["symbol"] == "SHOP"
     assert len(data["orchestrator"]["agents"]) == 6
+
+
+def test_command_center_does_not_invent_missing_signal_or_portfolio_data(client, monkeypatch):
+    from app import service as svc
+
+    monkeypatch.setattr(svc, "analyze_stock", lambda *a, **k: {
+        "symbol": "AAPL", "quote": {}, "sources": {}, "indicators": {},
+        "fundamentals": {}, "trade_plan": {}, "score": None, "confidence": None,
+        "signal_valid": False, "verdict": "Insufficient data",
+        "peer_comparison": [], "market_context": {},
+    })
+    monkeypatch.setattr(svc, "latest_snapshots", lambda *a, **k: [])
+    monkeypatch.setattr(svc, "portfolio_view", lambda device: {
+        "positions": [], "totals": {}, "notes": [],
+    })
+    monkeypatch.setattr(svc, "watchlist_with_quotes", lambda device: [])
+    monkeypatch.setattr(svc, "get_alerts", lambda device: [])
+    monkeypatch.setattr(svc.HUB, "get_quote", lambda *a, **k: {})
+
+    response = client.get("/api/command-center?ticker=AAPL&market=US", headers=H)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["signal"]["status"] == "idle"
+    assert data["signal"]["signal_state"] is None
+    assert data["signal"]["score"] is None
+    assert data["signal"]["entry"] is None
+    assert data["research"]["sources"] == []
+    assert data["portfolio"]["total_usd"] is None
+    assert data["portfolio"]["total_cad"] is None
+    assert data["orchestrator"]["market_feed"] == "down"
