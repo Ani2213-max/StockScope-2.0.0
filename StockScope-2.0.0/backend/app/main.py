@@ -463,8 +463,8 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
         "lagging evidence, look for confirmation in price versus moving averages, MACD zero-line position, ADX/+DI/-DI, "
         "volume and RSI, and explain conflicting clues. Never call a rule score or data-confidence value a probability "
         "of profit. Only state historical win rates when a matching, clearly described backtest is supplied, including its "
-        "sample size and limitations.\\n\\n"
-        f"Selected security: {item.symbol.upper()} ({market}); provider ticker: {normalized}.\\n"
+        "sample size and limitations.\n\n"
+        f"Selected security: {item.symbol.upper()} ({market}); provider ticker: {normalized}.\n"
         f"StockScope context (JSON): {context_json}"
     )
     chat_messages = [
@@ -512,7 +512,7 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
                 data = response.json()
                 candidates = data.get("candidates", []) if isinstance(data, dict) else []
                 parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-                reply = "\\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
+                reply = "\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
         if not reply:
             raise ValueError(f"{provider} returned an empty answer.")
         model_name = NVIDIA_MODEL if NVIDIA_API_KEY else GEMINI_MODEL
