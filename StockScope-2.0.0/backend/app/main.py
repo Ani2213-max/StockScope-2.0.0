@@ -34,6 +34,7 @@ from .smart_money import get_smart_money
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
 VERSION = "3.5.0"
+WEB_DIR = next((candidate for candidate in (Path(__file__).resolve().parents[1] / "web", Path(__file__).resolve().parents[2] / "web") if candidate.is_dir()), Path(__file__).resolve().parents[1] / "web")
 
 
 # ------------------------------------------------------------------ models
@@ -183,7 +184,7 @@ async def access_log(request: Request, call_next):
 
 @app.get("/")
 def root():
-    web_index = Path(__file__).resolve().parents[1] / "web" / "index.html"
+    web_index = WEB_DIR / "index.html"
     if web_index.is_file():
         return FileResponse(web_index)
     return {"app": "StockScope", "version": VERSION, "status": "ok", "docs": "/docs", "disclaimer": DISCLAIMER}
@@ -725,6 +726,5 @@ async def daily_scan_loop() -> None:
 
 
 # Serve the Safari/PWA frontend from the same origin as the API. API routes above take precedence.
-WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 if WEB_DIR.is_dir():
     app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
