@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import time
+from pathlib import Path
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta, timezone
@@ -16,7 +17,8 @@ import httpx
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import service as svc
@@ -181,6 +183,9 @@ async def access_log(request: Request, call_next):
 
 @app.get("/")
 def root():
+    web_index = Path(__file__).resolve().parents[1] / "web" / "index.html"
+    if web_index.is_file():
+        return FileResponse(web_index)
     return {"app": "StockScope", "version": VERSION, "status": "ok", "docs": "/docs", "disclaimer": DISCLAIMER}
 
 
@@ -717,3 +722,9 @@ async def daily_scan_loop() -> None:
         if target <= now:
             target += timedelta(days=1)
         await asyncio.sleep(max(60, (target - now).total_seconds()))
+
+
+# Serve the Safari/PWA frontend from the same origin as the API. API routes above take precedence.
+WEB_DIR = Path(__file__).resolve().parents[1] / "web"
+if WEB_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
