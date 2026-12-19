@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-"""Free institutional-holdings overlay based on official SEC Form 13F filings.
+"""Free institutional-holdings context based on official SEC Form 13F filings.
 
 13F is a delayed, incomplete snapshot, not a live trade feed. This module only
 uses public filings and returns ownership context separately from the stock score.
