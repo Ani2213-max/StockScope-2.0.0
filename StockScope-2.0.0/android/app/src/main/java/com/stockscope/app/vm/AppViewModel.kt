@@ -11,6 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 sealed interface Load {
@@ -58,6 +61,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val filters = MutableStateFlow(ScreenerFilters())
     val watchlist = MutableStateFlow<Load>(Load.Idle)
     val portfolio = MutableStateFlow<Load>(Load.Idle)
+    val portfolioReview = MutableStateFlow<Load>(Load.Idle)
     val alerts = MutableStateFlow<Load>(Load.Idle)
     val notifications = MutableStateFlow<Load>(Load.Idle)
     val scans = MutableStateFlow<Load>(Load.Idle)
@@ -120,7 +124,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings.market = selected
         home.value = Load.Idle; dailyPicks.value = Load.Idle; discover.value = Load.Idle; lowRisk.value = Load.Idle
         screener.value = Load.Idle; watchlist.value = Load.Idle; detail.value = Load.Idle
-        liveQuote.value = Load.Idle; backtest.value = Load.Idle; detailKey = null
+        liveQuote.value = Load.Idle; backtest.value = Load.Idle; portfolioReview.value = Load.Idle; detailKey = null
     }
 
     fun loadHome() = load(home) { api.get("api/home", mapOf("market" to market.value)) }
@@ -245,7 +249,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         detail.value = Load.Idle
         backtest.value = Load.Idle
         sizing.value = Load.Idle
-        load(detail) { api.get("api/analysis/${symbol.trim().uppercase()}", mapOf("market" to mkt, "fresh" to if (force) "true" else null) + scoreParams()) }
+        load(detail) { contextOnlySmartMoney(api.get("api/analysis/${symbol.trim().uppercase()}", mapOf("market" to mkt, "fresh" to if (force) "true" else null) + scoreParams())) }
     }
 
     fun prepareStockChat(symbol: String, mkt: String) {
@@ -355,12 +359,168 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadPortfolio() = load(portfolio) { api.get("api/portfolio") }
 
+    /**
+     * Older already-hosted backends may not yet expose /api/portfolio/review.
+     * In that case, compose the same review from the existing per-stock analysis
+     * endpoint so the APK feature works without requiring a server migration.
+     */
+    private fun contextOnlySmartMoney(result: ApiResult): ApiResult {
+        val output = result.obj.deepCopy()
+        val baseScore = output.num("score_before_smart_money") ?: return result
+        output.addProperty("score", baseScore)
+        val thresholds = settings.thresholds.sanitized()
+        val baseVerdict = when {
+            baseScore >= thresholds.strongBuy -> "Strong Buy"
+            baseScore >= thresholds.buy -> "Buy"
+            baseScore >= thresholds.hold -> "Hold"
+            else -> "Avoid"
+        }
+        output.addProperty("verdict", baseVerdict)
+        output.obj("dimensions")?.remove("smart_money")
+        listOf("weights", "weights_used").forEach { key ->
+            val original = output.obj(key) ?: return@forEach
+            original.remove("smart_money")
+            val total = original.entrySet().sumOf { entry -> runCatching { entry.value.asDouble }.getOrDefault(0.0) }
+            if (total > 0.0) {
+                val normalized = JsonObject()
+                original.entrySet().forEach { entry -> normalized.addProperty(entry.key, entry.value.asDouble / total) }
+                output.add(key, normalized)
+            }
+        }
+        output.obj("smart_money")?.apply {
+            addProperty("context_only", true)
+            addProperty("score_influence", false)
+        }
+        output.str("summary")?.let {
+            output.addProperty("summary", it.replace(" A 5% delayed institutional-holdings overlay is included where SEC 13F data matched.", ""))
+        }
+        if (output.str("verdict_note")?.contains("institutional-holdings overlay", ignoreCase = true) == true) {
+            output.remove("verdict_note")
+        }
+        output.remove("score_before_smart_money")
+        return ApiResult(output, result.fromCache, result.cachedAtMillis)
+    }
+
+    private suspend fun reviewLegacyPosition(position: JsonObject): JsonObject {
+        val symbol = position.str("symbol").orEmpty()
+        val market = position.str("market") ?: "US"
+        val currency = position.str("currency") ?: if (market.equals("CA", true)) "CAD" else "USD"
+        val quantity = position.num("quantity") ?: 0.0
+        val averageCost = position.num("avg_cost") ?: 0.0
+        return try {
+            val analysis = contextOnlySmartMoney(
+                api.get(
+                    "api/analysis/${symbol.trim().uppercase()}",
+                    mapOf("market" to market, "fresh" to "true") + scoreParams(),
+                    useCache = false,
+                )
+            ).obj
+            val price = analysis.num("price")?.takeIf { it > 0.0 }
+            val pl = if (price != null && averageCost > 0.0) (price - averageCost) * quantity else null
+            val returnPct = if (price != null && averageCost > 0.0) (price / averageCost - 1.0) * 100.0 else null
+            val verdict = analysis.str("verdict")
+            val signalValid = analysis.bool("signal_valid") != false && analysis.num("score") != null && verdict != null
+            val status = when {
+                !signalValid -> "unavailable"
+                verdict == "Strong Buy" || verdict == "Buy" -> "positive"
+                verdict == "Avoid" -> "weak"
+                else -> "neutral"
+            }
+            val quote = analysis.obj("quote")
+            val sources = analysis.obj("sources")
+            position.deepCopy().apply {
+                addProperty("name", analysis.str("name") ?: symbol)
+                addProperty("currency", currency)
+                addProperty("current_price", price)
+                addProperty("unrealized_pl", pl)
+                addProperty("return_pct", returnPct)
+                addProperty("score", analysis.num("score"))
+                addProperty("verdict", verdict)
+                addProperty("risk_level", analysis.str("risk_level"))
+                addProperty("horizon", analysis.str("horizon"))
+                addProperty("signal_valid", signalValid)
+                addProperty("review_status", status)
+                addProperty("data_coverage", analysis.num("data_coverage"))
+                addProperty("quote_label", quote?.str("delay_label") ?: quote?.str("provider") ?: "See data sources in full report")
+                addProperty("quote_as_of", quote?.str("as_of_utc") ?: sources?.str("quote_as_of"))
+                addProperty("price_as_of", sources?.str("price_as_of"))
+                add("bull_case", analysis.get("bull_case")?.deepCopy() ?: JsonArray())
+                add("key_risks", analysis.get("key_risks")?.deepCopy() ?: JsonArray())
+                listOf("entry_range", "stop_loss", "target_1", "target_2", "target_3").forEach { key ->
+                    analysis.get(key)?.let { add(key, it.deepCopy()) }
+                }
+            }
+        } catch (e: Exception) {
+            position.deepCopy().apply {
+                addProperty("name", symbol)
+                addProperty("currency", currency)
+                addProperty("review_status", "unavailable")
+                addProperty("signal_valid", false)
+                addProperty("quote_label", "Unavailable")
+                add("key_risks", JsonArray().apply { add("Research data could not be retrieved. Retry when providers are available.") })
+            }
+        }
+    }
+
+    private suspend fun reviewPortfolioFromExistingEndpoints(): ApiResult {
+        val savedPortfolio = (portfolio.value as? Load.Ok)?.obj ?: api.get("api/portfolio", useCache = false).obj
+        val positions = savedPortfolio.objs("positions")
+        val selected = positions.take(8)
+        val rows = mutableListOf<JsonObject>()
+        for (batch in selected.chunked(4)) {
+            rows += coroutineScope {
+                batch.map { position -> async { reviewLegacyPosition(position) } }.awaitAll()
+            }
+        }
+        val summary = JsonObject().apply {
+            addProperty("positive_signals", rows.count { it.str("review_status") == "positive" })
+            addProperty("neutral_signals", rows.count { it.str("review_status") == "neutral" })
+            addProperty("weak_signals", rows.count { it.str("review_status") == "weak" })
+            addProperty("unavailable", rows.count { it.str("review_status") == "unavailable" })
+        }
+        val root = JsonObject().apply {
+            addProperty("generated_at_utc", java.time.Instant.now().toString())
+            addProperty("count", rows.size)
+            addProperty("omitted_count", (positions.size - selected.size).coerceAtLeast(0))
+            addProperty("position_limit", 8)
+            addProperty("review_source", "existing_analysis_endpoints")
+            add("summary", summary)
+            add("positions", JsonArray().apply { rows.forEach { add(it) } })
+            add("notes", JsonArray().apply {
+                add("This server does not yet expose the portfolio-review endpoint; StockScope built this review from its existing stock-analysis endpoints.")
+                add("The compatibility review is limited to eight holdings per run. USD and CAD remain separate.")
+                add("Quote timing and data coverage are shown where the server provides them. The review does not place trades.")
+            })
+        }
+        return ApiResult(root)
+    }
+
+    fun loadPortfolioReview() {
+        portfolioReview.value = Load.Loading
+        viewModelScope.launch {
+            try {
+                val query = scoreParams() + mapOf("fresh" to "true")
+                val result = try {
+                    api.get("api/portfolio/review", query, useCache = false)
+                } catch (e: ApiException) {
+                    if (e.code != 404) throw e
+                    reviewPortfolioFromExistingEndpoints()
+                }
+                portfolioReview.value = Load.Ok(result)
+            } catch (e: Exception) {
+                val message = e.message ?: "Portfolio review failed"
+                portfolioReview.value = Load.Err(message)
+                messages.tryEmit(message)
+            }
+        }
+    }
+
     fun addPosition(symbol: String, mkt: String, qty: Double, cost: Double) =
-        action("Position added", after = { loadPortfolio() }) {
+        action("Position added", after = { portfolioReview.value = Load.Idle; loadPortfolio() }) {
             api.post("api/portfolio", jsonObj("symbol" to symbol.trim().uppercase(), "market" to mkt, "quantity" to qty, "avg_cost" to cost))
         }
 
-    fun deletePosition(id: Int) = action("Position removed", after = { loadPortfolio() }) { api.delete("api/portfolio/$id") }
+    fun deletePosition(id: Int) = action("Position removed", after = { portfolioReview.value = Load.Idle; loadPortfolio() }) { api.delete("api/portfolio/$id") }
 
     fun positionSize(capital: Double, riskPct: Double, entry: Double, stop: Double, maxPositionPct: Double) {
         load(sizing) {
@@ -394,7 +554,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveConnection(url: String, key: String) {
         settings.baseUrl = url
         settings.apiKey = key
-        listOf(home, discover, lowRisk, screener, watchlist, portfolio, alerts, notifications, scans, detail, liveQuote).forEach { it.value = Load.Idle }
+        listOf(home, discover, lowRisk, screener, watchlist, portfolio, portfolioReview, alerts, notifications, scans, detail, liveQuote).forEach { it.value = Load.Idle }
         testConnection()
     }
 

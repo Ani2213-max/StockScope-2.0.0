@@ -135,7 +135,7 @@ def test_analysis_sanitizes_non_finite_market_data(client, monkeypatch):
     assert payload["dimensions"]["technical"] is None
 
 
-def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch):
+def test_smart_money_is_context_only_and_never_changes_signal_weights(client, fake_hub, monkeypatch):
     monkeypatch.setattr(main, "get_smart_money", lambda *args: {
         "available": True, "status": "reported_activity", "score": 100.0,
         "new_count": 1, "added_count": 1, "reduced_count": 0, "exited_count": 0,
@@ -143,9 +143,53 @@ def test_smart_money_overlay_is_small_and_explicit(client, fake_hub, monkeypatch
     })
     result = client.get("/api/analysis/TEST").json()
     assert result["smart_money"]["available"] is True
-    assert result["dimensions"]["smart_money"] == 100.0
-    assert result["weights_used"]["smart_money"] == 0.05
-    assert result["score"] == pytest.approx(round(result["score_before_smart_money"] * 0.95 + 5.0, 2))
+    assert result["smart_money"]["context_only"] is True
+    assert result["smart_money"]["score_influence"] is False
+    assert "smart_money" not in result["dimensions"]
+    assert "smart_money" not in result["weights"]
+    assert "smart_money" not in result["weights_used"]
+    assert "score_before_smart_money" not in result
+
+
+def test_portfolio_review_analyzes_saved_us_and_canadian_positions(client, monkeypatch):
+    from app import service as svc
+
+    headers = {"X-Device-Id": "review-device-1"}
+    assert client.post("/api/portfolio", json={
+        "symbol": "NVDA", "market": "US", "quantity": 2, "avg_cost": 100,
+    }, headers=headers).status_code == 200
+    assert client.post("/api/portfolio", json={
+        "symbol": "SHOP", "market": "CA", "quantity": 3, "avg_cost": 100,
+    }, headers=headers).status_code == 200
+
+    def fake_analysis(symbol, market, weights=None, persist=True, thresholds=None, use_cache=True, **kwargs):
+        price = 120.0 if symbol == "NVDA" else 90.0
+        verdict = "Buy" if symbol == "NVDA" else "Hold"
+        return {
+            "symbol": symbol, "market": market, "name": symbol + " Inc.",
+            "price": price, "currency": "USD" if market == "US" else "CAD",
+            "score": 78.0 if verdict == "Buy" else 58.0,
+            "verdict": verdict, "risk_level": "Medium", "horizon": "1–6 months",
+            "signal_valid": True, "data_coverage": 85.0,
+            "quote": {"delay_label": "Yahoo quote may be delayed", "as_of_utc": "2026-12-11T15:00:00Z"},
+            "sources": {"price_as_of": "2026-12-11", "quote_as_of": "2026-12-11T15:00:00Z"},
+            "bull_case": ["Revenue trend improved."],
+            "key_risks": ["Valuation risk."],
+        }
+
+    monkeypatch.setattr(svc, "analyze_stock", fake_analysis)
+    response = client.get("/api/portfolio/review", headers=headers)
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["count"] == 2
+    assert payload["summary"]["positive_signals"] == 1
+    assert payload["summary"]["neutral_signals"] == 1
+    by_symbol = {p["symbol"]: p for p in payload["positions"]}
+    assert by_symbol["NVDA"]["unrealized_pl"] == 40.0
+    assert by_symbol["NVDA"]["return_pct"] == 20.0
+    assert by_symbol["SHOP"]["unrealized_pl"] == -30.0
+    assert by_symbol["SHOP"]["currency"] == "CAD"
+    assert by_symbol["SHOP"]["quote_label"] == "Yahoo quote may be delayed"
 
 
 def test_unsupported_markets_and_exchange_suffixes_are_rejected(client, fake_hub):

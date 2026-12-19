@@ -25,6 +25,7 @@ import com.stockscope.app.vm.Load
 fun PortfolioScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
     val state by vm.portfolio.collectAsState()
     val market by vm.market.collectAsState()
+    val review by vm.portfolioReview.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadPortfolio() }
     if (showAdd) AddPositionDialog(initialMarket = market, onDismiss = { showAdd = false }) { s, m, q, c -> vm.addPosition(s, m, q, c); showAdd = false }
@@ -36,7 +37,15 @@ fun PortfolioScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
             val positions = o.objs("positions")
             if (positions.isEmpty()) EmptyNote("No positions yet. Tap Add to record a purchase: symbol, quantity and your average purchase price.")
             totals?.keySet()?.forEach { cur -> TotalsCard(cur, totals.obj(cur)!!) }
-            if (positions.isNotEmpty()) SectionTitle("Positions")
+            if (positions.isNotEmpty()) {
+                SectionTitle("Portfolio intelligence")
+                Text("Review every saved US and Canadian holding with StockScope's research score, risk level, data coverage and position performance.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                Button(onClick = { vm.loadPortfolioReview() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (review is Load.Loading) "Reviewing holdings..." else "Run portfolio research review")
+                }
+                PortfolioReviewResults(review, openStock)
+                SectionTitle("Positions")
+            }
             positions.forEach { p -> PositionCard(p, onOpen = { openStock(p.str("symbol") ?: "", p.str("market") ?: "US") }, onDelete = { p.num("id")?.let { vm.deletePosition(it.toInt()) } }) }
             o.strs("notes").forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
         }
@@ -44,6 +53,85 @@ fun PortfolioScreen(vm: AppViewModel, openStock: (String, String) -> Unit) {
         PositionSizer(vm)
     }
 }
+
+@Composable
+private fun PortfolioReviewResults(state: Load, openStock: (String, String) -> Unit) {
+    when (state) {
+        Load.Idle -> Text("Run a review to see which holdings have stronger or weaker research signals.", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+        Load.Loading -> LoadingBox("Reviewing saved holdings...")
+        is Load.Err -> Text(state.message, color = SC.Red, style = MaterialTheme.typography.bodySmall)
+        is Load.Ok -> {
+            val summary = state.obj.obj("summary")
+            ScCard {
+                Text("Portfolio research snapshot", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Positive", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                        Text((summary?.num("positive_signals")?.toInt() ?: 0).toString(), color = SC.Green, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Neutral", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                        Text((summary?.num("neutral_signals")?.toInt() ?: 0).toString(), color = SC.Amber, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Weak", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                        Text((summary?.num("weak_signals")?.toInt() ?: 0).toString(), color = SC.Red, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = SC.Muted)
+                        Text((summary?.num("unavailable")?.toInt() ?: 0).toString(), color = SC.Muted, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                state.obj.num("omitted_count")?.takeIf { it > 0 }?.let {
+                    val limit = state.obj.num("position_limit")?.toInt() ?: 20
+                    Text("${it.toInt()} additional holdings were not included in this review (up to $limit per run).", style = MaterialTheme.typography.bodySmall, color = SC.Amber)
+                }
+            }
+            state.obj.objs("positions").forEach { p ->
+                val verdict = p.str("verdict")
+                val status = when (p.str("review_status")) {
+                    "positive" -> "Positive signal"
+                    "weak" -> "Weak signal"
+                    "neutral" -> "Neutral signal"
+                    else -> "Research unavailable"
+                }
+                val statusColor = when (p.str("review_status")) {
+                    "positive" -> SC.Green
+                    "weak" -> SC.Red
+                    "neutral" -> SC.Amber
+                    else -> SC.Muted
+                }
+                ScCard(onClick = { openStock(p.str("symbol") ?: "", p.str("market") ?: "US") }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.str("name") ?: p.str("symbol") ?: "Holding", style = MaterialTheme.typography.titleSmall)
+                            Text("${p.str("symbol") ?: ""} · ${p.str("market") ?: ""}", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                        }
+                        Chip(status, statusColor)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(verdict ?: "Unavailable", color = SC.verdict(verdict), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("Score ${p.num("score")?.let { String.format("%.0f", it) } ?: UNAVAILABLE}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    KV("Risk / horizon", listOfNotNull(p.str("risk_level"), p.str("horizon")).joinToString(" · ").ifBlank { UNAVAILABLE })
+                    KV("Last price", fmtPrice(p.num("current_price"), p.str("currency")))
+                    val pl = p.num("unrealized_pl")
+                    KV("P/L vs saved average", if (pl == null) UNAVAILABLE else fmtPrice(pl, p.str("currency")) + " (" + fmtPct(p.num("return_pct")) + ")", SC.change(pl))
+                    KV("Data coverage", fmtPct(p.num("data_coverage"), 0, false), note = "Coverage is not a probability of profit.")
+                    Text(p.str("quote_label") ?: "Quote timing unavailable", style = MaterialTheme.typography.bodySmall, color = SC.Muted)
+                    val risks = p.strs("key_risks")
+                    if (risks.isNotEmpty()) {
+                        Text("Key risks", style = MaterialTheme.typography.labelMedium, color = SC.Amber)
+                        risks.take(2).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
+                    }
+                    Text("Tap to open the full research report", style = MaterialTheme.typography.labelSmall, color = SC.Blue)
+                }
+            }
+            state.obj.strs("notes").forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = SC.Muted) }
+        }
+    }
+}
+
 
 @Composable
 fun TotalsCard(currency: String, t: JsonObject) {
