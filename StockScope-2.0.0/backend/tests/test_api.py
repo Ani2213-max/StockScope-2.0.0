@@ -417,26 +417,36 @@ def test_command_center_returns_real_usd_cad_snapshot(client, monkeypatch):
     analysis = {
         "symbol": "RY", "currency": "CAD", "verdict": "Buy", "score": 78.0,
         "confidence": 81.0, "signal_valid": True, "horizon": "Swing",
-        "summary": "Provider-backed test summary.", "quote": {
-            "price": 110.0, "delay_label": "Delayed quote", "data_status": "last_close",
+        "summary": "Provider-backed test summary.", "risk_level": "Moderate",
+        "data_coverage": 92.0, "quote": {
+            "price": 110.0, "change_pct": 1.25, "delay_label": "Delayed quote", "data_status": "last_close",
             "provider": "Test", "as_of_utc": "2026-12-15T15:00:00+00:00",
         },
         "sources": {"prices": "Test provider", "stale": False},
         "indicators": {"rsi_14": 55.0}, "fundamentals": {
             "pe": 12.0, "revenue_growth": 0.12, "roe": 0.15,
+            "operating_margin": 0.30, "dividend_yield": 0.04, "beta": 0.8,
         },
         "trade_plan": {"entry_range": [108.0, 111.0], "stop_loss": 102.0,
-                       "target_1": 124.0, "risk_reward": {"t1": 2.0}},
+                       "target_1": 124.0, "target_2": 132.0, "target_3": 140.0,
+                       "risk_reward": {"t1": 2.0}},
         "news": [{"title": "Test catalyst", "url": "https://example.com/news",
                   "source": "Test", "published_at": "2026-12-15T12:00:00Z"}],
         "key_risks": ["Test risk"], "bull_case": [], "bear_case": [],
         "sentiment": {"score": 62, "label": "positive", "method": "test"},
-        "peer_comparison": [],
+        "peer_comparison": [
+            {"symbol": "TD", "sector": "Financials", "pe": 11.0, "revenue_growth": 0.06},
+            {"symbol": "BNS", "sector": "Financials", "pe": 10.0, "revenue_growth": 0.04},
+        ],
         "market_context": {"regime": "Bull", "vix": 16.0, "indices": {},
                            "macro": {}, "macro_risk_flags": []},
     }
     monkeypatch.setattr(svc, "analyze_stock", lambda *a, **k: analysis)
-    monkeypatch.setattr(svc, "latest_snapshots", lambda *a, **k: [])
+    monkeypatch.setattr(svc, "latest_snapshots", lambda *a, **k: [
+        {"symbol": "RY", "score": 78.0, "verdict": "Buy"},
+        {"symbol": "TD", "score": 70.0, "verdict": "Buy"},
+        {"symbol": "BNS", "score": 60.0, "verdict": "Hold"},
+    ])
     monkeypatch.setattr(svc, "portfolio_view", lambda device: {
         "positions": [{
             "symbol": "RY", "market": "CA", "currency": "CAD", "quantity": 2,
@@ -468,6 +478,25 @@ def test_command_center_returns_real_usd_cad_snapshot(client, monkeypatch):
     assert data["watchlist"]["tickers"] == ["SHOP"]
     assert data["watchlist"]["items"][0]["symbol"] == "SHOP"
     assert len(data["orchestrator"]["agents"]) == 6
+    # Command Center improvements (3.7)
+    assert data["signal"]["targets"] == [124.0, 132.0, 140.0]
+    assert data["signal"]["risk_level"] == "Moderate"
+    assert data["signal"]["data_coverage"] == 92.0
+    assert data["signal"]["day_change_pct"] == 1.25
+    assert data["research"]["fundamentals"]["margins"]["operating_pct"] == 30.0
+    assert data["research"]["fundamentals"]["valuation"]["pe"] == 12.0
+    assert data["research"]["fundamentals"]["dividend_yield_pct"] == 4.0
+    assert data["peer_lab"]["metrics"]["relative_growth"] == 7.0
+    assert data["peer_lab"]["metrics"]["peer_average_score"] == 65.0
+    assert data["peer_lab"]["metrics"]["signal_divergence_z"] == 2.6
+    assert data["portfolio"]["positions"][0]["verdict"] == "Buy"
+    assert data["portfolio"]["positions"][0]["review_status"] == "positive"
+    assert data["portfolio"]["health"]["positive_signals"] == 1
+    assert data["portfolio"]["health"]["weighted_score"] == 78.0
+    assert data["portfolio"]["health"]["largest_position"]["ticker"] == "RY"
+    assert data["watchlist"]["summary"]["neutral_signals"] == 1
+    assert data["orchestrator"]["health"]["total_agents"] == 6
+    assert any("100.0% of priced holdings" in warning for warning in data["orchestrator"]["warnings"])
 
 
 def test_command_center_does_not_invent_missing_signal_or_portfolio_data(client, monkeypatch):
@@ -498,3 +527,8 @@ def test_command_center_does_not_invent_missing_signal_or_portfolio_data(client,
     assert data["portfolio"]["total_usd"] is None
     assert data["portfolio"]["total_cad"] is None
     assert data["orchestrator"]["market_feed"] == "down"
+    assert data["signal"]["targets"] == [None, None, None]
+    assert data["portfolio"]["health"]["position_count"] == 0
+    assert data["portfolio"]["health"]["weighted_score"] is None
+    assert data["peer_lab"]["metrics"]["signal_divergence_z"] is None
+    assert any("not validated" in warning for warning in data["orchestrator"]["warnings"])
