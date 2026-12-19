@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hmac
 import importlib.util
 import json
@@ -23,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import service as svc
-from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS, classify
+from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS
 from .backtest import run_backtest
 from .config import (GEMINI_API_KEY, GEMINI_MODEL, NVIDIA_API_KEY, NVIDIA_MODEL, API_KEY, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
                      FMP_API_KEY, FRED_API_KEY, NEWSAPI_API_KEY, RATE_LIMIT_PER_MIN)
@@ -35,7 +36,7 @@ from .command_center import build_command_center
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "3.5.0"
+VERSION = "3.6.0"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
@@ -319,37 +320,23 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
         selected_market = market_param(market)
         result = svc.analyze_stock(symbol, selected_market, weights_q(technical, fundamental, sentiment, risk),
                                    thresholds=thresholds_q(strong_buy, buy, hold), use_cache=not fresh)
-        # A small 5% overlay uses delayed SEC 13F holdings only when a selected
-        # manager's reported issuer name matches the company. Missing data is neutral.
+
+        # SEC Form 13F is quarterly, delayed and incomplete. Keep it as separate
+        # ownership context; it must not change the core score, verdict or weights.
         smart_money = get_smart_money(symbol, selected_market, result.get("name"))
+        smart_money["context_only"] = True
+        smart_money["score_influence"] = False
         result["smart_money"] = smart_money
-        if smart_money.get("available") and smart_money.get("score") is not None and result.get("score") is not None:
-            base_score = float(result["score"])
-            institutional_score = float(smart_money["score"])
-            blended_score = round(base_score * 0.95 + institutional_score * 0.05, 2)
-            result["score_before_smart_money"] = base_score
-            result["score"] = blended_score
-            used_thresholds = result.get("thresholds") or DEFAULT_THRESHOLDS
-            previous_verdict = result.get("verdict")
-            result["verdict"] = classify(blended_score, used_thresholds)
-            if result["verdict"] != previous_verdict:
-                result["verdict_note"] = "The small institutional-holdings overlay changed the score category; inspect the delayed filings below."
-            dims = result.setdefault("dimensions", {})
-            dims["smart_money"] = round(institutional_score, 1)
-            used = result.setdefault("weights_used", {})
-            for key in list(used):
-                used[key] = round(float(used[key]) * 0.95, 4)
-            used["smart_money"] = 0.05
-            weights = result.setdefault("weights", {})
-            for key in list(weights):
-                weights[key] = round(float(weights[key]) * 0.95, 4)
-            weights["smart_money"] = 0.05
-            result["summary"] = (result.get("summary") or "") + " A 5% delayed institutional-holdings overlay is included where SEC 13F data matched."
+        if smart_money.get("available"):
             result.setdefault("evidence", []).append({
-                "category": "Institutional holdings",
-                "text": f"Selected managers: {smart_money.get('new_count', 0)} new, {smart_money.get('added_count', 0)} added, "
-                        f"{smart_money.get('reduced_count', 0)} reduced and {smart_money.get('exited_count', 0)} exited reported positions. "
-                        "13F data is delayed and incomplete; it is not a live trade signal."
+                "category": "Institutional holdings (context only)",
+                "text": (
+                    f"Selected managers: {smart_money.get('new_count', 0)} new, "
+                    f"{smart_money.get('added_count', 0)} added, "
+                    f"{smart_money.get('reduced_count', 0)} reduced and "
+                    f"{smart_money.get('exited_count', 0)} exited reported positions. "
+                    "These are delayed quarterly disclosures; they do not alter the StockScope score."
+                ),
             })
         return result
     except HTTPException:
@@ -699,6 +686,144 @@ def command_center(ticker: str = Query("AAPL", min_length=1, max_length=20),
 @app.get("/api/portfolio")
 def portfolio(device: str = Depends(auth)):
     return svc.portfolio_view(device)
+
+
+@app.get("/api/portfolio/review")
+def portfolio_review(technical: float | None = Query(None, ge=0, le=100),
+                     fundamental: float | None = Query(None, ge=0, le=100),
+                     sentiment: float | None = Query(None, ge=0, le=100),
+                     risk: float | None = Query(None, ge=0, le=100),
+                     strong_buy: float | None = Query(None, ge=1, le=100),
+                     buy: float | None = Query(None, ge=1, le=100),
+                     hold: float | None = Query(None, ge=1, le=100),
+                     fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
+                     device: str = Depends(auth)):
+    """Run the same evidence-based stock analysis and scoring settings across saved holdings."""
+    try:
+        selected_weights = weights_q(technical, fundamental, sentiment, risk)
+        selected_thresholds = thresholds_q(strong_buy, buy, hold)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    positions = svc.get_portfolio(device)
+    if not positions:
+        return {
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "count": 0,
+            "position_limit": 20,
+            "summary": {"positive_signals": 0, "neutral_signals": 0, "weak_signals": 0, "unavailable": 0},
+            "positions": [],
+            "note": "Add a holding to your portfolio to generate a research review.",
+        }
+
+    # Bound request size and provider concurrency so a large portfolio cannot
+    # create an uncontrolled burst of market-data requests.
+    selected = positions[:20]
+
+    def review_one(position: dict[str, Any]) -> dict[str, Any]:
+        symbol = str(position.get("symbol") or "")
+        market = str(position.get("market") or "US").upper()
+        currency = str(position.get("currency") or ("CAD" if market == "CA" else "USD"))
+        quantity = float(position.get("quantity") or 0.0)
+        average_cost = float(position.get("avg_cost") or 0.0)
+        base = {
+            "id": position.get("id"), "symbol": symbol, "market": market,
+            "currency": currency, "quantity": quantity, "average_cost": average_cost,
+        }
+        try:
+            analysis_result = svc.analyze_stock(symbol, market, selected_weights,
+                                           persist=False, thresholds=selected_thresholds,
+                                           use_cache=not fresh)
+            price_value = analysis_result.get("price")
+            price = float(price_value) if price_value is not None and float(price_value) > 0 else None
+            unrealized_pl = (price - average_cost) * quantity if price is not None and average_cost > 0 else None
+            return_pct = (price / average_cost - 1.0) * 100.0 if price is not None and average_cost > 0 else None
+            quote = analysis_result.get("quote") or {}
+            signal_valid = analysis_result.get("signal_valid") is True
+            verdict = analysis_result.get("verdict")
+            if not signal_valid:
+                review_status = "unavailable"
+            elif verdict in ("Strong Buy", "Buy"):
+                review_status = "positive"
+            elif verdict == "Avoid":
+                review_status = "weak"
+            else:
+                review_status = "neutral"
+            return {
+                **base,
+                "name": analysis_result.get("name") or symbol,
+                "current_price": price,
+                "unrealized_pl": round(unrealized_pl, 2) if unrealized_pl is not None else None,
+                "return_pct": round(return_pct, 2) if return_pct is not None else None,
+                "score": analysis_result.get("score"),
+                "verdict": verdict,
+                "risk_level": analysis_result.get("risk_level"),
+                "horizon": analysis_result.get("horizon"),
+                "signal_valid": signal_valid,
+                "review_status": review_status,
+                "data_coverage": analysis_result.get("data_coverage"),
+                "quote_label": quote.get("delay_label") or quote.get("provider") or "Quote timing unavailable",
+                "quote_as_of": quote.get("as_of_utc") or (analysis_result.get("sources") or {}).get("quote_as_of"),
+                "price_as_of": (analysis_result.get("sources") or {}).get("price_as_of"),
+                "bull_case": (analysis_result.get("bull_case") or [])[:3],
+                "key_risks": (analysis_result.get("key_risks") or [])[:3],
+                "entry_range": analysis_result.get("entry_range"),
+                "stop_loss": analysis_result.get("stop_loss"),
+                "target_1": analysis_result.get("target_1"),
+                "target_2": analysis_result.get("target_2"),
+                "target_3": analysis_result.get("target_3"),
+            }
+        except Exception as exc:
+            log.warning("Portfolio review unavailable for %s (%s): %s", symbol, market, exc)
+            return {
+                **base,
+                "name": symbol,
+                "current_price": None,
+                "unrealized_pl": None,
+                "return_pct": None,
+                "score": None,
+                "verdict": None,
+                "risk_level": None,
+                "horizon": None,
+                "signal_valid": False,
+                "review_status": "unavailable",
+                "data_coverage": None,
+                "quote_label": "Unavailable",
+                "quote_as_of": None,
+                "price_as_of": None,
+                "bull_case": [],
+                "key_risks": ["Research data could not be retrieved. Retry when providers are available."],
+                "error": str(exc)[:180],
+            }
+
+    results: list[dict[str, Any] | None] = [None] * len(selected)
+    with ThreadPoolExecutor(max_workers=min(4, len(selected))) as pool:
+        jobs = {pool.submit(review_one, position): index for index, position in enumerate(selected)}
+        for future in as_completed(jobs):
+            results[jobs[future]] = future.result()
+
+    reviewed = [item for item in results if item is not None]
+    summary = {
+        "positive_signals": sum(item["review_status"] == "positive" for item in reviewed),
+        "neutral_signals": sum(item["review_status"] == "neutral" for item in reviewed),
+        "weak_signals": sum(item["review_status"] == "weak" for item in reviewed),
+        "unavailable": sum(item["review_status"] == "unavailable" for item in reviewed),
+    }
+    notes = [
+        "Each holding is reviewed using the same stock-research engine as its detail page.",
+        "Unrealized P/L is calculated against the saved average cost using the latest available analysis price; quote timing is shown per holding.",
+        "USD and CAD figures are kept separate. The review does not convert currencies or place trades.",
+        "This is educational research, not personalized financial advice or a guaranteed forecast.",
+    ]
+    return {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "count": len(reviewed),
+        "position_limit": 20,
+        "omitted_count": max(0, len(positions) - len(selected)),
+        "summary": summary,
+        "positions": reviewed,
+        "notes": notes,
+    }
 
 
 @app.post("/api/portfolio")

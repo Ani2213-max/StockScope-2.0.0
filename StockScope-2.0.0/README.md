@@ -1,6 +1,6 @@
-# StockScope 3.5.0 — Android + Safari PWA
+# StockScope 3.6.0 — Android + Safari PWA
 
-StockScope is a dark-first stock research app for Android and iPhone Safari, backed by a FastAPI/Python research service. Version 3.5 adds an installable Safari PWA alongside the Kotlin/Jetpack Compose Android app. It focuses on US and Canadian listings and combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
+StockScope is a dark-first stock research app for Android and iPhone Safari, backed by a FastAPI/Python research service. Version 3.6 adds a portfolio-wide research review for saved US and Canadian holdings, alongside the installable Safari PWA and Kotlin/Jetpack Compose Android app. It focuses on US and Canadian listings and combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
 ## Core research experience
 
@@ -13,7 +13,7 @@ StockScope is a dark-first stock research app for Android and iPhone Safari, bac
 - Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.
 - Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
 - Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
-- Android version metadata is now 3.4.0 (versionCode 9).
+- Android version metadata is now 3.6.0 (versionCode 13).
 
 ## Quote freshness and market sessions
 
@@ -28,10 +28,18 @@ StockScope is a dark-first stock research app for Android and iPhone Safari, bac
 
 - Stock detail includes a Smart Money / institutional-holdings panel sourced from official SEC EDGAR Form 13F filings.
 - Compares the latest two reported quarters for selected institutional managers (Berkshire Hathaway, Citadel Advisors, Bridgewater Associates and Pershing Square Capital Management) and labels positions as new, added, reduced, held or exited when the issuer name can be matched.
-- When a match is available, the institutional score contributes only 5% of the composite signal. It is never treated as a probability of profit.
+- Institutional holdings are shown as separate context and never change the technical/fundamental score or verdict.
 - Data is cached server-side for four hours and requires no paid market-data API key.
 - Important limitations: 13F reports are delayed (filed up to 45 days after quarter-end), show only specified reportable securities, omit short positions and do not reveal current trades. This initial feed covers selected US institutional filers; Canadian listings are not reliably covered.
 - Official source: https://www.sec.gov/edgar/search/ and SEC Form 13F FAQ: https://www.sec.gov/rules-regulations/staff-guidance/frequently-asked-questions-about-form-13f.
+
+## Portfolio intelligence review
+
+- The Portfolio screen can run a research review across saved US and Canadian holdings.
+- Each holding displays the current StockScope verdict, score, risk level, data-coverage score, recent price context, and estimated unrealized P/L against the saved average cost where prices are available.
+- Holdings with missing or stale data are labelled unavailable rather than being assigned a positive or negative signal.
+- CAD and USD are kept separate; the review does not silently convert currencies or place trades.
+- Review uses a bounded set of concurrent requests and reviews up to 20 holdings per run.
 
 ## Markets and data
 
@@ -72,7 +80,7 @@ gradle --no-daemon assembleDebug
 APK output:
 `StockScope-2.0.0/android/app/build/outputs/apk/debug/app-debug.apk`
 
-The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.4.0-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
+The repository's GitHub Actions workflow also builds this APK on pushes to the Android/backend source paths. Open **Actions → Build StockScope Android APK** and download the `StockScope-3.6.0-debug-apk` artifact when the run succeeds. The debug APK has the `.debug` application ID suffix and can be installed alongside a release build. It is debug-signed, not a Play Store release. Installing a release over an existing release requires the same signing key.
 
 ## Backend
 
