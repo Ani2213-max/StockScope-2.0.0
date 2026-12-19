@@ -45,6 +45,18 @@ def _safe_list(value: Any, limit: int = 8) -> list:
     return list(value)[:limit] if isinstance(value, (list, tuple)) else []
 
 
+def _num(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and value == value else None
+
+
+def _pct(value: Any) -> float | None:
+    """Provider ratios arrive as fractions (0.12) or percents (12); normalize to percent."""
+    number = _num(value)
+    if number is None:
+        return None
+    return round(number * 100, 2) if abs(number) <= 1.5 else round(number, 2)
+
+
 def build_command_center(ticker: str, market: str, device: str, refresh: bool = False) -> dict[str, Any]:
     """Build one real-data snapshot for the authenticated device and selected market."""
     started = time.perf_counter()
@@ -83,7 +95,14 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "entry": (sum(plan["entry_range"]) / 2 if len(plan.get("entry_range") or []) == 2 else None),
         "stop": plan.get("stop_loss"),
         "target": plan.get("target_1"),
+        "targets": [plan.get("target_1"), plan.get("target_2"), plan.get("target_3")],
         "rr_ratio": (plan.get("risk_reward") or {}).get("t1"),
+        "risk_level": analysis.get("risk_level"),
+        "data_coverage": analysis.get("data_coverage"),
+        "dimensions": analysis.get("dimensions") or {},
+        "weights_used": analysis.get("weights_used") or analysis.get("weights") or {},
+        "quote_as_of": quote.get("as_of_utc"),
+        "day_change_pct": _num(quote.get("change_pct")),
         "timeframe": "position" if "month" in str(analysis.get("horizon") or "").lower() else "swing",
         "signal_state": "active" if valid else None,
         "reasoning": analysis.get("summary"),
@@ -113,9 +132,25 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "name": analysis.get("name"),
         "summary": analysis.get("summary"),
         "fundamentals": {
-            "revenue_growth_pct": (float(fundamentals["revenue_growth"]) * 100 if isinstance(fundamentals.get("revenue_growth"), (int, float)) and abs(float(fundamentals["revenue_growth"])) <= 1.5 else fundamentals.get("revenue_growth")),
-            "margins": None,
-            "valuation": None,
+            "revenue_growth_pct": _pct(fundamentals.get("revenue_growth")),
+            "earnings_growth_pct": _pct(fundamentals.get("earnings_growth")),
+            "margins": {
+                "gross_pct": _pct(fundamentals.get("gross_margin")),
+                "operating_pct": _pct(fundamentals.get("operating_margin")),
+                "net_pct": _pct(fundamentals.get("net_margin")),
+            },
+            "valuation": {
+                "pe": _num(fundamentals.get("pe")),
+                "forward_pe": _num(fundamentals.get("forward_pe")),
+                "peg": _num(fundamentals.get("peg")),
+                "pb": _num(fundamentals.get("pb")),
+                "ev_ebitda": _num(fundamentals.get("ev_ebitda")),
+                "market_cap": _num(fundamentals.get("market_cap")),
+            },
+            "roe_pct": _pct(fundamentals.get("roe")),
+            "beta": _num(fundamentals.get("beta")),
+            "dividend_yield_pct": _pct(fundamentals.get("dividend_yield")),
+            "sector": fundamentals.get("sector"),
         },
         "fundamentals_raw": fundamentals,
         "fundamentals_available": bool(analysis.get("fundamentals_available")),
@@ -158,21 +193,42 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     target_pe = fundamentals.get("pe")
     peer_pes = [float(p["pe"]) for p in peer_rows if isinstance(p.get("pe"), (int, float)) and float(p["pe"]) > 0]
     relative_pe = (float(target_pe) / (sum(peer_pes) / len(peer_pes))) if isinstance(target_pe, (int, float)) and peer_pes else None
+    target_growth = _pct(fundamentals.get("revenue_growth"))
+    peer_growths = [float(p["growth_pct"]) for p in peer_rows if isinstance(p.get("growth_pct"), (int, float))]
+    relative_growth = (round(target_growth - sum(peer_growths) / len(peer_growths), 2)
+                       if target_growth is not None and peer_growths else None)
+    peer_scores = [float(p["signal_score"]) for p in peer_rows if isinstance(p.get("signal_score"), (int, float))]
+    divergence_z = None
+    if isinstance(score, (int, float)) and len(peer_scores) >= 2:
+        mean = sum(peer_scores) / len(peer_scores)
+        variance = sum((value - mean) ** 2 for value in peer_scores) / len(peer_scores)
+        if variance > 0:
+            divergence_z = round((float(score) - mean) / variance ** 0.5, 2)
+    if divergence_z is None:
+        divergence_label = "unavailable until peer analysis scores exist"
+    elif divergence_z >= 1:
+        divergence_label = "scoring well above available peers"
+    elif divergence_z <= -1:
+        divergence_label = "scoring well below available peers"
+    else:
+        divergence_label = "scoring in line with available peers"
     peer_lab = {
         **_envelope("peer_lab", "complete" if peer_rows else "idle", confidence if peer_rows else 0, generated, 3600,
                     None if peer_rows else "No provider-backed peer rows were available."),
         "target": {
             "ticker": analysis.get("symbol") or ticker.upper(),
             "pe": target_pe,
-            "growth_pct": (float(fundamentals["revenue_growth"]) * 100 if isinstance(fundamentals.get("revenue_growth"), (int, float)) and abs(float(fundamentals["revenue_growth"])) <= 1.5 else fundamentals.get("revenue_growth")),
+            "growth_pct": target_growth,
             "signal_score": score,
         },
         "peers": peer_rows,
         "metrics": {
             "relative_pe": round(relative_pe, 3) if relative_pe is not None else None,
-            "relative_growth": None,
-            "signal_divergence_z": None,
-            "signal_divergence_label": "unavailable until peer analysis scores exist",
+            "relative_growth": relative_growth,
+            "peer_average_growth_pct": round(sum(peer_growths) / len(peer_growths), 2) if peer_growths else None,
+            "peer_average_score": round(sum(peer_scores) / len(peer_scores), 1) if peer_scores else None,
+            "signal_divergence_z": divergence_z,
+            "signal_divergence_label": divergence_label,
         },
         "insight": (f"Target P/E is {relative_pe:.2f}x the available peer average." if relative_pe is not None else "Relative valuation is unavailable because comparable P/E data is incomplete."),
     }
@@ -245,6 +301,54 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     for position in positions_out:
         position.pop("_value_usd", None)
 
+    # Attach the most recent saved analysis verdict per holding (no new provider
+    # calls) so Command Center shows portfolio health, not just balances.
+    snapshots_by_market: dict[str, dict[str, dict[str, Any]]] = {market: snap_by_symbol}
+    for position in positions_out:
+        pos_market = str(position.get("market") or "US").upper()
+        if pos_market not in snapshots_by_market:
+            try:
+                rows = svc.latest_snapshots(pos_market, max_age_days=14)
+            except Exception:
+                rows = []
+            snapshots_by_market[pos_market] = {
+                str(row.get("symbol", "")).upper(): row for row in rows if isinstance(row, dict)
+            }
+        snap = snapshots_by_market[pos_market].get(str(position.get("ticker") or "").upper()) or {}
+        snap_verdict = snap.get("verdict")
+        position["verdict"] = snap_verdict
+        position["score"] = _num(snap.get("score"))
+        position["review_status"] = (
+            "positive" if snap_verdict in ("Buy", "Strong Buy")
+            else "weak" if snap_verdict == "Avoid"
+            else "neutral" if snap_verdict
+            else "unavailable"
+        )
+    priced = [position for position in positions_out if position.get("weight") is not None]
+    weighted_scores = [
+        (position["score"], position["weight"]) for position in priced
+        if position.get("score") is not None and position.get("weight")
+    ]
+    portfolio_health = {
+        "positive_signals": sum(1 for position in positions_out if position["review_status"] == "positive"),
+        "neutral_signals": sum(1 for position in positions_out if position["review_status"] == "neutral"),
+        "weak_signals": sum(1 for position in positions_out if position["review_status"] == "weak"),
+        "unavailable": sum(1 for position in positions_out if position["review_status"] == "unavailable"),
+        "priced_count": len(priced),
+        "position_count": len(positions_out),
+        "largest_position": (
+            {"ticker": max(priced, key=lambda row: row["weight"])["ticker"],
+             "weight": max(priced, key=lambda row: row["weight"])["weight"]}
+            if priced else None
+        ),
+        "weighted_score": (
+            round(sum(score_value * weight for score_value, weight in weighted_scores)
+                  / sum(weight for _, weight in weighted_scores), 1)
+            if weighted_scores else None
+        ),
+        "note": "Verdicts come from each holding's most recent saved StockScope analysis (up to 14 days old); run Portfolio review for a fresh analysis of every holding.",
+    }
+
     portfolio_alerts = []
     for position in positions_out:
         allocation = position.get("weight")
@@ -265,18 +369,26 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "day_change_pct": None,
         "day_change_usd": None,
         "positions": positions_out,
+        "health": portfolio_health,
         "alerts": portfolio_alerts,
         "totals_by_currency": portfolio_raw.get("totals") or {},
         "notes": _safe_list(portfolio_raw.get("notes"), 6) + ["Cash balances and day P/L are not tracked; totals represent priced saved holdings only."],
         "cash_tracking": False,
         "portfolio_scope": "saved StockScope positions only; brokerage accounts are not connected",
     }
+    watch_verdicts = [str(row.get("verdict") or "") for row in watch_rows if isinstance(row, dict)]
     watchlist = {
         **_envelope("watchlist", "complete", 1.0, generated, 180),
         "tickers": [str(row.get("symbol") or "").upper() for row in watch_rows if row.get("symbol")],
         "items": watch_rows,
         "alerts": _safe_list(alert_rows, 30),
         "count": len(watch_rows),
+        "summary": {
+            "positive_signals": sum(1 for verdict in watch_verdicts if verdict in ("Buy", "Strong Buy")),
+            "neutral_signals": sum(1 for verdict in watch_verdicts if verdict and verdict not in ("Buy", "Strong Buy", "Avoid")),
+            "weak_signals": sum(1 for verdict in watch_verdicts if verdict == "Avoid"),
+            "alert_count": len(alert_rows) if isinstance(alert_rows, (list, tuple)) else 0,
+        },
     }
 
     quote_available = isinstance(quote.get("price"), (int, float)) and float(quote.get("price")) > 0
@@ -292,8 +404,28 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
             "confidence": output["confidence"],
             "error": output.get("error"),
         })
+    warnings: list[str] = []
+    if stale:
+        warnings.append("Some market inputs are stale or from the last close; check quote timestamps.")
+    if not valid:
+        warnings.append("Signal is not validated yet; treat levels as unavailable.")
+    warnings.extend(alert["message"] for alert in portfolio_alerts)
+    warnings.extend(str(flag) for flag in _safe_list(context.get("macro_risk_flags"), 4))
+    if portfolio_health["weak_signals"]:
+        warnings.append(
+            f"{portfolio_health['weak_signals']} saved holding(s) currently score Avoid in their latest analysis."
+        )
+    if not peer_rows:
+        warnings.append("Peer comparison is unavailable for this ticker.")
+    complete_agents = sum(1 for output in worker_outputs if output["status"] == "complete")
     orchestrator = {
         **_envelope("orchestrator", "complete", confidence, generated, 60),
+        "health": {
+            "complete_agents": complete_agents,
+            "total_agents": len(worker_outputs),
+            "status": "healthy" if complete_agents == len(worker_outputs) and not stale else "degraded",
+        },
+        "warnings": warnings[:8],
         "agents": agents,
         "links": [
             {"from": "orchestrator", "to": item["agent"], "kind": "hub"} for item in agents

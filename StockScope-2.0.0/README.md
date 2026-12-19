@@ -1,6 +1,6 @@
-# StockScope 3.6.0 — Android + Safari PWA
+# StockScope 3.7.0 — Android + Safari PWA
 
-StockScope is a dark-first stock research app for Android and iPhone Safari, backed by a FastAPI/Python research service. Version 3.6 adds a portfolio-wide research review for saved US and Canadian holdings, alongside the installable Safari PWA and Kotlin/Jetpack Compose Android app. It focuses on US and Canadian listings and combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
+StockScope is a dark-first stock research app for Android and iPhone Safari, backed by a FastAPI/Python research service. Version 3.7 improves the Command Center (portfolio health, warnings, clickable holdings/watchlist, market toggle and optional auto-refresh) on top of the 3.6 portfolio-wide research review for saved US and Canadian holdings, alongside the installable Safari PWA and Kotlin/Jetpack Compose Android app. It focuses on US and Canadian listings and combines evidence-backed stock research, ranked discovery, backtesting, alerts, portfolio tracking and institutional-holdings context. Signals are not guaranteed predictions or personalized financial advice. Market data can be delayed, incomplete or unavailable. Investing involves risk, including loss of principal.
 
 ## Core research experience
 
@@ -13,7 +13,15 @@ StockScope is a dark-first stock research app for Android and iPhone Safari, bac
 - Improved dark-theme contrast with a brighter cyan-blue accent and clearer inactive navigation text.
 - Added stock ticker search directly to the Charts tab; removed the Portfolio shortcut from Charts and placed it in Settings.
 - Optimized the TradingView WebView with resource caching, hardware rendering, a loading state and no reload on ordinary UI recomposition.
-- Android version metadata is now 3.6.0 (versionCode 13).
+- Android version metadata is now 3.7.0 (versionCode 14).
+
+## Command Center
+
+- One live snapshot combining signal, research, peers, market regime, saved portfolio, watchlist and data-worker health, with explicit staleness and warning labels.
+- Portfolio health summarizes the latest saved verdict per holding (positive/neutral/weak), a value-weighted score, the largest position and concentration alerts. Run Portfolio review for a fresh analysis of every holding.
+- Holdings, watchlist and peer rows are tappable to analyze that ticker; the market (US/Canada), last ticker and optional 5-minute auto-refresh are remembered on the device.
+- Signal card shows all three targets, risk level, data coverage, day change and key indicators; peer lab reports relative growth and score divergence when peer analyses exist.
+- AI quick prompts cover bull vs bear, risks, peer comparison and portfolio health, grounded in the current snapshot.
 
 ## Quote freshness and market sessions
 

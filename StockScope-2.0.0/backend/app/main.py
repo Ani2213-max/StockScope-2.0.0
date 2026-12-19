@@ -36,7 +36,7 @@ from .command_center import build_command_center
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "3.6.0"
+VERSION = "3.7.0"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
