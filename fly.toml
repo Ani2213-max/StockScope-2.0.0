@@ -1,56 +1,41 @@
-# StockScope Galaxy Infinity — Fly.io deployment (iPhone-only, single user)
-# REPO-ROOT copy for Fly "Launch from GitHub" (build context = repo root,
-# Dockerfile at root copies StockScope-2.0.0/backend). Keep in sync with
-# StockScope-2.0.0/backend/fly.toml — tests pin the shared invariants.
-# Launch UI: choose 1 machine only (SQLite), 512MB, region iad, 1GB volume.
-# App name must be globally unique on Fly; rename at `fly apps create` time
-# if "stockscope-ani" is taken, and update the line below to match.
-app = "stockscope-ani"
-primary_region = "iad" # Ashburn: nearest permanent region; yyz/ord/ewr close in 2027 (checked 2026-12-25)
+# fly.toml app configuration file generated for stockscope-ani on 2026-12-26T02:45:04Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'stockscope-ani'
+primary_region = 'iad'
 
 [build]
-  dockerfile = "Dockerfile"
+  dockerfile = 'Dockerfile'
 
 [env]
-  PORT = "8080"
-  STOCKSCOPE_DB = "/data/stockscope.db"
-  # Operator assertion that /data is a persistent Fly volume (set below).
-  # Without this, private storage + monitor job stay disabled by design.
-  STOCKSCOPE_DURABLE = "true"
-  # External 5-minute scheduler drives monitoring; no in-process daily loop.
-  ENABLE_DAILY_SCAN = "false"
-  DEFAULT_MARKET = "CA"
-  # Secrets are set with `fly secrets set` (names only, never in this file):
-  #   STOCKSCOPE_JOB_SECRET  (>=32 chars, scheduler bearer)
-  #   STOCKSCOPE_PUSH_KEY    (Fernet key encrypting push subscriptions)
-  #   VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT (Web Push)
-  # Optional provider keys: FINNHUB_API_KEY, FMP_API_KEY, FRED_API_KEY,
-  #   NEWSAPI_API_KEY, NVIDIA_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY
+  DEFAULT_MARKET = 'CA'
+  ENABLE_DAILY_SCAN = 'false'
+  PORT = '8080'
+  STOCKSCOPE_DB = '/data/stockscope.db'
+  STOCKSCOPE_DURABLE = 'true'
+
+[[mounts]]
+  source = 'stockscope_data'
+  destination = '/data'
+  initial_size = '1gb'
 
 [http_service]
   internal_port = 8080
   force_https = true
-  # Always-on: monitoring/inbox must work while the iPhone app is closed.
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
   [[http_service.checks]]
-    type = "http"
-    method = "GET"
-    path = "/api/health"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "20s"
-
-# SQLite lives on one persistent volume attached to the single machine.
-# Do NOT scale beyond 1 machine: SQLite + volume are single-writer by design.
-[[mounts]]
-  source = "stockscope_data"
-  destination = "/data"
-  initial_size = "1gb"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+    method = 'GET'
+    path = '/api/health'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
   cpus = 1
