@@ -556,16 +556,36 @@ function writtenDate(d){return d.toLocaleDateString("en-CA",{weekday:"long",mont
 function shortDate(iso){if(!iso)return"—";const d=new Date(iso+"T12:00:00");return isNaN(d)?iso:d.toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"});}
 function timeOf(ts){return new Date(ts).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/Toronto"});}
 function setStatus(msg,err,spin){const el=$("status");el.className=err?"err":"";el.innerHTML=msg?(spin?'<span class="spin" aria-hidden="true"></span>':"")+esc(msg):"";}
-/* --- Market session (Toronto time, holiday list is approximate) --- */
-const HOLIDAYS={"2026-01-01":1,"2026-02-16":1,"2026-04-03":1,"2026-05-18":1,"2026-05-25":1,"2026-07-01":1,"2026-07-03":1,"2026-08-03":1,"2026-09-07":1,"2026-10-12":1,"2026-11-26":1,"2026-12-25":1,"2026-12-28":1,
-"2027-01-01":1,"2027-02-15":1,"2027-03-26":1,"2027-05-24":1,"2027-05-31":1,"2027-07-01":1,"2027-07-05":1,"2027-08-02":1,"2027-09-06":1,"2027-10-11":1,"2027-11-25":1,"2027-12-24":1,"2027-12-27":1};
+/* --- Market session (Toronto time; CA and US holidays differ) ---
+   TSX and NYSE 2026-2027 closures, checked 2026-12-26. Early closes 1 p.m. ET. */
+const CA_HOLIDAYS={"2026-01-01":1,"2026-02-16":1,"2026-04-03":1,"2026-05-18":1,"2026-07-01":1,"2026-08-03":1,"2026-09-07":1,"2026-10-12":1,"2026-12-25":1,"2026-12-28":1,
+"2027-01-01":1,"2027-02-15":1,"2027-03-26":1,"2027-05-24":1,"2027-07-01":1,"2027-08-02":1,"2027-09-06":1,"2027-10-11":1,"2027-12-27":1,"2027-12-28":1};
+const US_HOLIDAYS={"2026-01-01":1,"2026-01-19":1,"2026-02-16":1,"2026-04-03":1,"2026-05-25":1,"2026-06-19":1,"2026-07-03":1,"2026-09-07":1,"2026-11-26":1,"2026-12-25":1,
+"2027-01-01":1,"2027-01-18":1,"2027-02-15":1,"2027-03-26":1,"2027-05-31":1,"2027-06-18":1,"2027-07-05":1,"2027-09-06":1,"2027-11-25":1,"2027-12-24":1};
+const CA_EARLY={"2026-12-24":780,"2027-12-24":780};
+const US_EARLY={"2026-11-27":780,"2026-12-24":780,"2027-11-26":780};
 function torontoNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"America/Toronto"}));}
-function marketSession(){
-  const t=torontoNow(),day=t.getDay(),mins=t.getHours()*60+t.getMinutes();
+function marketSession(now){
+  const t=now||torontoNow(),day=t.getDay(),mins=t.getHours()*60+t.getMinutes();
   const iso=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
-  const open=day>=1&&day<=5&&mins>=570&&mins<960&&!HOLIDAYS[iso];
-  return{open:open,label:open?"CA + US markets open":"CA + US markets closed",
-    note:HOLIDAYS[iso]?"Holiday (approx.).":open?"Trading until 4:00 p.m. Toronto time.":(day>=1&&day<=5&&mins<570?"Opens 9:30 a.m. Toronto time.":"Next session 9:30 a.m. Toronto time, Mon–Fri.")};
+  const weekday=day>=1&&day<=5;
+  const caOpen=weekday&&mins>=570&&mins<(CA_EARLY[iso]||960)&&!CA_HOLIDAYS[iso];
+  const usOpen=weekday&&mins>=570&&mins<(US_EARLY[iso]||960)&&!US_HOLIDAYS[iso];
+  const label=caOpen&&usOpen?"CA + US markets open":caOpen?"CA market open · US closed":usOpen?"US market open · CA closed":"CA + US markets closed";
+  let note;
+  if(caOpen||usOpen){
+    const early=(caOpen&&CA_EARLY[iso])||(usOpen&&US_EARLY[iso]);
+    note=early?"Early close 1:00 p.m. Toronto time today.":"Trading until 4:00 p.m. Toronto time.";
+    if(!caOpen&&CA_HOLIDAYS[iso])note="Canada is on holiday today; US names still trade. "+note;
+    if(!usOpen&&US_HOLIDAYS[iso])note="US is on holiday today; Canadian names still trade. "+note;
+  }else if(weekday&&mins<570&&!(CA_HOLIDAYS[iso]&&US_HOLIDAYS[iso])){
+    note="Opens 9:30 a.m. Toronto time.";
+  }else if(CA_HOLIDAYS[iso]&&US_HOLIDAYS[iso]){
+    note="Holiday in Canada and the US.";
+  }else{
+    note="Next session 9:30 a.m. Toronto time, Mon–Fri.";
+  }
+  return{open:caOpen||usOpen,caOpen:caOpen,usOpen:usOpen,label:label,note:note};
 }
 /* --- Plain-English verdict language --- */
 const SENTENCE={BUY_NOW:"Buy now — the trend is with you.",BUY_THE_DIP:"Wait for the pullback.",HOLD:"Hold. No clear edge yet.",WAIT:"Wait. Too stretched to chase.",TRIM:"Trim into strength.",SELL:"Don't buy this one."};
