@@ -198,6 +198,29 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             signal TEXT NOT NULL, outcome TEXT, PRIMARY KEY(owner,setup_id));
         CREATE INDEX IF NOT EXISTS pending_paper ON paper_results(listing_id) WHERE outcome IS NULL;
     """),
+    (9, "daily intelligence events, follows, dedupe and run records", """
+        CREATE TABLE IF NOT EXISTS daily_events (
+            event_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            listing_id TEXT, symbol TEXT, market TEXT, event_type TEXT,
+            stage TEXT, payload TEXT NOT NULL, public_at REAL,
+            first_observed REAL, parser_version TEXT,
+            PRIMARY KEY(event_id, revision));
+        CREATE INDEX IF NOT EXISTS daily_events_listing
+            ON daily_events(listing_id, public_at DESC);
+        CREATE TABLE IF NOT EXISTS daily_follows (
+            owner TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL,
+            verified INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL DEFAULT '{}',
+            created REAL, PRIMARY KEY(owner, kind, target));
+        CREATE TABLE IF NOT EXISTS daily_alert_dedupe (
+            dedupe_key TEXT PRIMARY KEY, owner TEXT NOT NULL,
+            event_id TEXT, transition TEXT, plan_revision INTEGER,
+            sent_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS daily_run_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL,
+            started REAL NOT NULL, finished REAL, status TEXT,
+            coverage TEXT NOT NULL DEFAULT '{}');
+        CREATE INDEX IF NOT EXISTS daily_runs_job ON daily_run_records(job, started DESC);
+    """),
 ]
 
 LATEST_VERSION = MIGRATIONS[-1][0]
@@ -263,6 +286,17 @@ def _peek_version(path: Path) -> int:
         conn.close()
 
 
+def _peek_has_tables(path: Path) -> bool:
+    try:
+        conn = connect(path)
+        try:
+            return bool(_tables(conn) - {"schema_migrations"})
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
 def init_db(path: str | Path | None = None) -> int:
     """Apply pending migrations atomically; returns the schema version.
 
@@ -280,7 +314,7 @@ def init_db(path: str | Path | None = None) -> int:
                 f"Database schema v{version} is newer than this code supports "
                 f"(v{LATEST_VERSION}); refusing to open it. Roll back by "
                 "restoring the pre-migration backup, not by downgrading in place.")
-        if version < LATEST_VERSION:
+        if version < LATEST_VERSION and (version > 0 or _peek_has_tables(target)):
             backup = target.with_name(f"{target.name}.pre-v{LATEST_VERSION}.bak")
             if backup.exists():
                 if verify_db(backup)["integrity"] != "ok":

@@ -1,0 +1,53 @@
+# StockScope monitor — GitHub Actions schedule example (TEMPLATE ONLY)
+#
+# Plain truth: no hosted URL exists yet and closed-app alerts are NOT
+# working. GitHub Actions can run the monitor job on a schedule for free
+# (within included minutes), but it cannot by itself serve the web app or
+# hold a push subscription store — that still needs a host + database, or
+# a design where Actions writes results somewhere the app can read.
+# Ani must approve before this file is added to any repository.
+#
+# GitHub cron is UTC and can be delayed under load; the job must guard on
+# Toronto time (zoneinfo America/Toronto) and dedupe idempotently
+# (app.monitor_policy.AlertIntent.dedupe_key), so a delayed or duplicated run is
+# harmless. Scheduled workflows also pause after 60 days without repo
+# activity on public repos — scheduler health (app.monitor_policy.scheduler_health)
+# must surface that as "down", never as silence.
+name: stockscope-monitor-example
+on:
+  schedule:
+    # Every 15 min, 13:00-21:45 UTC weekdays; job exits outside
+    # 09:30-16:00 Toronto. Covers both EST and EDT market hours.
+    - cron: "*/15 13-21 * * 1-5"
+    # Morning / after-close / weekly checks (job guards exact Toronto time)
+    - cron: "0 12,13 * * 1-5"    # 08:00 Toronto briefing window
+    - cron: "15 20,21 * * 1-5"   # 16:15 Toronto after-close window
+    - cron: "0 22,23 * * 0"      # Sunday 18:00 Toronto weekly window
+  workflow_dispatch: {}          # manual run for testing, still guarded
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stockscope-monitor
+  cancel-in-progress: false      # never kill a run mid-send; dedupe instead
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # - name: Install dependencies (after Ani approves the hosted stack)
+      #   run: pip install -r requirements.txt
+      # - name: Run monitor (price scan + event discovery, separately)
+      #   env:
+      #     # Secrets live in GitHub Actions secrets, never in this file.
+      #     VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      #     DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      #   run: python -m app.monitor_job --job all_due  # proposed CLI, not yet present
+      - name: Template only — nothing runs yet
+        run: echo "No hosted app exists yet. See config/HOSTING.md."

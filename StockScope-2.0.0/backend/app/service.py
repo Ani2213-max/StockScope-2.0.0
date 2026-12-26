@@ -88,11 +88,17 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     normalize_weights(weights)           # validates numeric input
     normalize_thresholds(thresholds)     # raises ValueError on bad config
     peer_mode = "universe" if peer_universe_fallback else "provider"
-    ckey = f"analysis:v4:{market}:{normalized}:{_weights_key(weights, thresholds)}:{peer_mode}"
+    # Daily Intelligence: scheduled (reduced) payloads get their own cache
+    # slot so they can never replace richer interactive research, and a
+    # cache hit returns the stored evidence verbatim (no re-decision), so
+    # first response, cache hit and scheduled refresh agree for the same
+    # evidence version.
+    mode = "scheduled" if scheduled else "interactive"
+    ckey = f"analysis:v5:{mode}:{market}:{normalized}:{_weights_key(weights, thresholds)}:{peer_mode}"
     if use_cache:
         cached = cache_get(ckey)
         if cached:
-            return _decision(cached)
+            return cached
     history, price_source, stale = HUB.get_history(normalized, "2y")
     if history is None or history.empty:
         raise DataUnavailable(f"Price history not available for {normalized}")
@@ -128,8 +134,18 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     result["listing_id"] = listing_id(normalized, market)
     result["quote"] = quote
     result["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
-    _decision(result)
+    # Peer comparison is populated BEFORE the decision attaches, and the
+    # merged/ranked news stories (rank-before-truncate, deduped origins)
+    # travel with the payload so Today/detail/chat share one evidence set.
     result["peer_comparison"] = [] if scheduled else peer_comparison(result, normalized, allow_universe_fallback=peer_universe_fallback)
+    try:
+        from .leads import merge_provider_news
+        result["news_stories"] = merge_provider_news(news, symbol=normalized)
+    except Exception as exc:  # leads are enrichment, never a hard failure
+        log.info("news story merge skipped: %s", exc)
+        result["news_stories"] = {"items": [], "rejected": [], "input_items": len(news or [])}
+    result["evidence_version"] = "daily-intelligence/1"
+    _decision(result)
     summary = None if scheduled else HUB.write_research_summary(result)
     if summary:
         result["summary"], result["summary_method"] = summary, "Claude-generated from supplied research data"
@@ -762,8 +778,21 @@ def evaluate_alert(alert: dict[str, Any], a: dict[str, Any]) -> str | None:
         if eligibility.finite(vr) and vr >= threshold:
             return f"{sym} volume is {vr:.1f}x its 20-day average."
     if kind == "news":
-        drivers = (a.get("sentiment") or {}).get("drivers", [])
+        # Daily Intelligence: only fresh, breaking-classified headlines may
+        # alert. Old/future/unknown-timestamp items are quarantined by
+        # sentiment scoring and must never surface as current news; a fresh
+        # denial is a correction alert, labelled as such.
+        sent = a.get("sentiment") or {}
+        breaking = [d for d in sent.get("breaking", []) if isinstance(d, dict) and d.get("title")]
+        if breaking:
+            d = breaking[0]
+            if d.get("correction_alert_candidate"):
+                return f"{sym} correction: {str(d['title'])[:130]}"
+            return f"{sym}: {str(d['title'])[:140]}"
+        drivers = sent.get("drivers", [])
         big = [d for d in drivers if isinstance(d, dict) and d.get("title")
+               and (d.get("freshness") == "fresh" and d.get("breaking") is True
+                    or "freshness" not in d)  # legacy payloads: snapshot gate above applies
                and eligibility.finite(d.get("impact")) and abs(d["impact"]) >= 1.5]
         if big:
             return f"{sym}: {str(big[0]['title'])[:140]}"
@@ -920,3 +949,86 @@ def market_news(market: str) -> dict[str, Any]:
     out = {"items": sent.get("items", [])[:10], "sentiment": {k: sent.get(k) for k in ("score", "label", "method")}}
     cache_set(key, out, 900)
     return out
+
+
+# ---------------------------------------------------------------- Daily Intelligence
+def today_view(device_id: str, market: str = "US") -> dict[str, Any]:
+    """20-second Today: one decision, one explaining number, next trigger.
+
+    Candidates come from latest snapshots (threatened holdings first, then
+    eligible setups, then high-impact changes). Zero candidates is an
+    honest quiet day. Free CAD is read from the money overview when the
+    owner has configured it; otherwise 0 with the gap named in missing.
+    """
+    from .daily_today import CandidateKind, ExplainingNumber, TodayCandidate, build_today
+    now = datetime.now(timezone.utc)
+    held = {p["symbol"] for p in get_portfolio(device_id)}
+    snaps = latest_snapshots(market, 7)
+    candidates: list[TodayCandidate] = []
+    checked: list[str] = []
+    for s in snaps:
+        summ = summarize(s)
+        checked.append(summ["symbol"])
+        verdict = summ.get("headline_verdict") or summ.get("decision") or summ.get("verdict") or "Watch"
+        score = summ.get("score")
+        if summ["symbol"] in held and verdict in ("SELL", "TRIM", "DON'T BUY", "Sell"):
+            kind = CandidateKind.THREATENED_HOLDING
+        elif summ.get("eligibility", {}).get("eligible") and verdict in ("BUY NOW", "BUY THE DIP", "Buy", "Strong Buy"):
+            kind = CandidateKind.ELIGIBLE
+        elif score is not None and abs(float(score) - 50) >= 25:
+            kind = CandidateKind.HIGH_IMPACT
+        else:
+            continue
+        candidates.append(TodayCandidate(
+            listing_id=summ.get("listing_id") or listing_id(summ["symbol"], market),
+            symbol=summ["symbol"], kind=kind,
+            decision=f"{verdict}: {summ['symbol']}",
+            explaining_number=ExplainingNumber(
+                label="composite score", value=float(score) if score is not None else 0.0,
+                unit="/100"),
+            action="Open research and verify price before acting",
+            next_trigger=(summ.get("decision_engine") or {}).get("next_trigger") or "A fresh eligible quote and completed-bar confirmation",
+            blocker=None if summ.get("eligibility", {}).get("eligible") else "Not currently eligible (see failed checks in research)",
+            urgency=float(score or 0)))
+    free_cad, missing = 0.0, []
+    try:
+        from . import money
+        overview = money.overview(device_id) if hasattr(money, "overview") else {}
+        if overview.get("free_cad") is not None:
+            free_cad = max(0.0, float(overview["free_cad"]))
+        else:
+            missing.append("free CAD not configured in cash plan")
+    except Exception:
+        missing.append("free CAD unavailable (cash plan not configured)")
+    last_check = None
+    if snaps:
+        try:
+            last_check = datetime.fromtimestamp(max(float(s.get("created_at") or 0) for s in snaps), tz=timezone.utc)
+        except Exception:
+            last_check = None
+    model = build_today(now, candidates=candidates, last_successful_check=last_check,
+                        free_cad=free_cad, checked=tuple(sorted(set(checked))),
+                        missing=tuple(missing))
+    out = model.to_dict()
+    out["summary_lines"] = model.summary_lines()
+    out["candidates"] = [{"symbol": c.symbol, "kind": c.kind.value, "decision": c.decision,
+                          "listing_id": c.listing_id} for c in sorted(candidates, key=lambda c: c.sort_key())]
+    out["evidence_version"] = "daily-intelligence/1"
+    return out
+
+
+def feed_view(device_id: str, market: str = "US", limit: int = 30) -> dict[str, Any]:
+    """News & filings feed from merged snapshot stories, ranked, deduped."""
+    from .leads import merge_provider_news, social_status_board
+    items: list[dict[str, Any]] = []
+    for s in latest_snapshots(market, 7):
+        for n in (s.get("news") or []):
+            if isinstance(n, dict):
+                items.append({**n, "symbol": s.get("symbol")})
+    merged = merge_provider_news(items, limit=limit)
+    return {"market": market, "stories": merged["items"],
+            "stories_before_truncate": merged["stories_before_truncate"],
+            "input_items": merged["input_items"],
+            "social_sources": social_status_board(),
+            "coverage_note": "Feed covers tracked snapshot names only; not whole-market coverage.",
+            "generated_at_utc": datetime.now(timezone.utc).isoformat()}

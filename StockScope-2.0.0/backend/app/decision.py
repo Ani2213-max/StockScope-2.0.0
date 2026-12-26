@@ -28,8 +28,11 @@ a mid-range score; it should be rare, not the default.
 """
 from __future__ import annotations
 
+import copy
 import math
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
+from types import MappingProxyType
 
 VERDICTS = ("BUY NOW", "BUY THE DIP", "HOLD", "TRIM", "SELL", "DON'T BUY", "WAIT")
 WEIGHTS = {"trend": 25, "momentum": 20, "volume": 10, "relative_strength": 15,
@@ -40,6 +43,170 @@ LABELS = {"trend": "Trend", "momentum": "Momentum", "volume": "Volume",
 DISCLAIMER = ("Paper/educational research only — not an order, broker instruction "
               "or personalised financial advice. Levels are references; stops "
               "can fill worse than shown.")
+
+# Exact verdict state map (slice A). Lookup is by whole string — a /BUY/
+# regex paints DON'T BUY positive. Every state carries a non-colour cue:
+# icon glyph + accessible label, so meaning never rides on colour alone.
+# Tones mirror web/research.js VERDICT_STATES exactly.
+VERDICT_STATES = {
+    "BUY NOW":     {"tone": "mint",   "icon": "▲", "label": "Buy now",
+                    "aria": "Verdict: buy now (paper research)"},
+    "BUY THE DIP": {"tone": "mint",   "icon": "◆", "label": "Buy the dip",
+                    "aria": "Verdict: buy the dip, wait for the entry zone (paper research)"},
+    "HOLD":        {"tone": "amber",  "icon": "■", "label": "Hold",
+                    "aria": "Verdict: hold, no edge to add here"},
+    "TRIM":        {"tone": "amber",  "icon": "▼", "label": "Trim",
+                    "aria": "Verdict: trim, take some off"},
+    "SELL":        {"tone": "danger", "icon": "✕", "label": "Sell",
+                    "aria": "Verdict: sell (holder)"},
+    "DON'T BUY":   {"tone": "danger", "icon": "⊘", "label": "Don't buy",
+                    "aria": "Verdict: do not buy (non-holder)"},
+    "WAIT":        {"tone": "muted",  "icon": "●", "label": "Wait",
+                    "aria": "Verdict: wait, no edge at this price"},
+}
+
+
+def verdict_state(verdict):
+    """Exact state lookup for a verdict string; unknown states stay neutral."""
+    key = str(verdict).strip().upper().replace("’", "'")
+    if key not in VERDICT_STATES:
+        return {"verdict": key, "tone": "muted", "icon": "?",
+                "label": str(verdict),
+                "aria": f"Verdict: {verdict} (unrecognised state)"}
+    return {"verdict": key, **VERDICT_STATES[key]}
+
+
+def tick_round(value, tick="0.01", direction="nearest"):
+    """Round a price to an exact tick multiple (Decimal, no float drift)."""
+    v, t = Decimal(str(value)), Decimal(str(tick))
+    if t <= 0:
+        raise ValueError("tick must be positive")
+    mode = {"floor": ROUND_FLOOR, "ceil": ROUND_CEILING,
+            "nearest": ROUND_HALF_UP}[direction]
+    return (v / t).quantize(Decimal(1), rounding=mode) * t
+
+
+def rounded_zone(low, high, tick="0.01"):
+    """Zone bounds rounded inward-safe: low up, high down to the tick, so the
+    stated zone never includes a price outside the intended bounds."""
+    lo = tick_round(low, tick, "ceil")
+    hi = tick_round(high, tick, "floor")
+    if lo > hi:
+        raise ValueError(f"zone {low}-{high} collapses under tick {tick}")
+    return lo, hi
+
+
+def zone_state(price, zone_low, zone_high, tick="0.01", approaching_pct="2"):
+    """Exact both-sided zone bounds.
+
+    US$100 vs a 98–99.50 zone is "Approaching", never "In zone"; a crash
+    price below the low bound is "Below zone", not in zone. (The old
+    one-sided ``price <= zone_high * 1.01`` got both cases wrong.)
+    """
+    p = Decimal(str(price))
+    lo, hi = rounded_zone(zone_low, zone_high, tick)
+    if lo <= p <= hi:
+        state = "In zone"
+    elif p > hi:
+        band = hi * (Decimal(1) + Decimal(str(approaching_pct)) / Decimal(100))
+        state = "Approaching" if p <= band else "Above zone"
+    else:
+        state = "Below zone"
+    return {"state": state, "in_zone": state == "In zone",
+            "price": float(p), "zone_low": float(lo), "zone_high": float(hi),
+            "distance_pct": round(float((p / hi - 1) * 100), 4) if p > hi else
+                            round(float((p / lo - 1) * 100), 4) if p < lo else 0.0}
+
+
+def _as_dt(v):
+    if v is None:
+        return None
+    if isinstance(v, datetime):
+        dt = v
+    elif isinstance(v, date):
+        dt = datetime(v.year, v.month, v.day)
+    else:
+        text = str(v).strip()
+        try:
+            dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                d = date.fromisoformat(text[:10])
+            except ValueError:
+                return None
+            dt = datetime(d.year, d.month, d.day)
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def snapshot_freshness(as_of, now=None, max_age=timedelta(days=6),
+                       future_skew=timedelta(minutes=5)):
+    """Classify a snapshot timestamp: fresh / stale / future / unknown."""
+    now = now or datetime.now(timezone.utc)
+    dt = _as_dt(as_of)
+    if dt is None:
+        return {"fresh": False, "status": "unknown_timestamp",
+                "reason": "snapshot timestamp unknown; cannot be actionable"}
+    age = now - dt
+    if age < -future_skew:
+        return {"fresh": False, "status": "future_timestamp",
+                "reason": "snapshot timestamp is in the future; cannot be actionable"}
+    if age > max_age:
+        return {"fresh": False, "status": "stale",
+                "reason": f"snapshot age {age} exceeds {max_age}"}
+    return {"fresh": True, "status": "fresh", "reason": f"snapshot age {age}"}
+
+
+def actionable_gate(verdict, as_of=None, now=None, stale_flag=False,
+                    max_age=timedelta(days=6)):
+    """A stale/flagged/future snapshot can never present BUY NOW as actionable.
+
+    Known-bad freshness (stale flag, old or future timestamp) downgrades the
+    effective verdict to WAIT. An *unknown* timestamp also blocks
+    actionability; ``decide`` keeps the research verdict in that case (with a
+    limitation) because synthetic/legacy payloads carry no timestamp at all,
+    while real payloads always carry sources.price_as_of / quote timestamps.
+    Non-BUY verdicts are never rewritten by staleness.
+    """
+    fresh = snapshot_freshness(as_of, now=now, max_age=max_age)
+    if stale_flag:
+        fresh = {"fresh": False, "status": "stale", "reason": "source flagged stale"}
+    v = str(verdict).strip().upper().replace("’", "'")
+    known_bad = fresh["status"] in ("stale", "future_timestamp")
+    if v == "BUY NOW" and known_bad:
+        return {"base_verdict": v, "effective_verdict": "WAIT",
+                "actionable": False, "freshness": fresh,
+                "reason": f"BUY NOW suppressed: {fresh['reason']}"}
+    return {"base_verdict": v, "effective_verdict": v,
+            "actionable": bool(v == "BUY NOW" and fresh["fresh"]),
+            "freshness": fresh, "reason": fresh["reason"]}
+
+
+SETUP_IMMUTABLE_FIELDS = ("stop", "target", "entry_zone_low", "entry_zone_high",
+                          "zone_low", "zone_high", "invalidation")
+
+
+def freeze_setup_revision(saved):
+    """Deep-copied read-only view of a saved setup revision."""
+    return MappingProxyType(copy.deepcopy(dict(saved)))
+
+
+def compare_setup_revision(saved, fresh):
+    """Fresh levels are a *proposal*; saved stop/target/zone never silently move.
+
+    Returns the saved revision untouched plus the diff and whether accepting
+    the fresh levels requires an explicit new revision.
+    """
+    moved = {}
+    for f in SETUP_IMMUTABLE_FIELDS:
+        if f in saved and f in fresh and str(saved[f]) != str(fresh[f]):
+            moved[f] = {"saved": saved[f], "fresh": fresh[f]}
+    return {"saved_revision": saved.get("revision"),
+            "saved": copy.deepcopy(dict(saved)),
+            "moved_fields": moved,
+            "requires_new_revision": bool(moved),
+            "note": ("Fresh levels differ; saved stop/target/zone unchanged until "
+                     "a new revision is explicitly saved." if moved else
+                     "Fresh levels match the saved revision.")}
 
 
 def _num(value):
@@ -282,17 +449,30 @@ def _levels(price, ind):
     """Entry zone / stop / targets from support, 50DMA and ATR geometry."""
     atr = _num(ind.get("atr_14")) or (price * 0.02 if price else None)
     sma50 = _num(ind.get("sma_50"))
+    # Anchor the zone to structure (support / 50DMA) near the price, NOT
+    # forced below it: a zone capped under the price can never be "in zone"
+    # under exact bounds, which is how the old 1% fudge hid the flaw. A
+    # far-above anchor (price crashed through the 50DMA) is excluded.
     supports = [s for s in (_num(ind.get("support_20")), _num(ind.get("support_60")), sma50)
-                if s and 0 < s < price]
+                if s and 0 < s <= price + 0.5 * atr]
     anchor = max(supports) if supports else price - atr
-    zone_high = min(anchor + 0.25 * atr, price - 0.1 * atr)
-    if zone_high <= 0 or zone_high >= price:
+    zone_high = anchor + 0.25 * atr
+    if zone_high <= 0:
         zone_high = price - 0.5 * atr
     zone_low = max(0.01, zone_high - 0.75 * atr)
+    try:  # exact tick-rounded bounds: low up, high down
+        lo, hi = rounded_zone(zone_low, zone_high)
+        zone_low, zone_high = float(lo), float(hi)
+        if zone_low >= zone_high:
+            zone_high = float(tick_round(zone_low, direction="ceil") + Decimal("0.01"))
+    except ValueError:
+        zone_low, zone_high = round(zone_low, 2), round(zone_high, 2)
     entry = (zone_low + zone_high) / 2
     stop = max(0.01, min(zone_low - 0.75 * atr, entry - 1.25 * atr))
     if entry - stop > 0.12 * entry:  # cap reference risk at ~12% of entry
         stop = entry * 0.88
+    if stop >= price:  # price below the zone: stop must still sit under price
+        stop = max(0.01, price - 0.5 * atr)
     resistances = sorted({r for r in (_num(ind.get("resistance_20")),
                                        _num(ind.get("resistance_60")),
                                        _num(ind.get("high_52w"))) if r and price < r <= price * 1.35})
@@ -308,7 +488,7 @@ def _levels(price, ind):
             "atr": round(atr, 4)}
 
 
-def decide(a, position=None, cash=None, risk_pct=None, max_position_pct=25.0):
+def decide(a, position=None, cash=None, risk_pct=None, max_position_pct=25.0, now=None):
     """Return the Decision Engine v2 research card for an analysis dict.
 
     ``position``: {"quantity": n, "avg_cost": x} when the user holds it.
@@ -339,7 +519,9 @@ def decide(a, position=None, cash=None, risk_pct=None, max_position_pct=25.0):
     overbought = bool(rsi is not None and extension is not None
                       and rsi > 72 and extension > 1.5)
     levels = _levels(price, ind) if price else None
-    in_zone = bool(price and levels and price <= levels["entry_zone"][1] * 1.01)
+    zone = (zone_state(price, levels["entry_zone"][0], levels["entry_zone"][1])
+            if price and levels else None)
+    in_zone = bool(zone and zone["in_zone"])
 
     qty = _num((position or {}).get("quantity")) or 0
     avg_cost = _num((position or {}).get("avg_cost"))
@@ -375,8 +557,26 @@ def decide(a, position=None, cash=None, risk_pct=None, max_position_pct=25.0):
         verdict = "SELL" if holder else "DON'T BUY"
         why = "Score below 45 — trend/momentum/quality do not support owning this here."
 
+    # --- freshness gate: stale snapshot cannot present BUY NOW ------------
+    sources = a.get("sources") if isinstance(a.get("sources"), dict) else {}
+    as_of = (quote.get("as_of_utc") or quote.get("as_of") or quote.get("timestamp")
+             or sources.get("price_as_of") or sources.get("quote_as_of")
+             or a.get("as_of_utc") or a.get("as_of"))
+    gate = actionable_gate(verdict, as_of=as_of, now=now,
+                           stale_flag=sources.get("stale") is True)
+    base_verdict = verdict
+    if gate["effective_verdict"] != verdict:
+        verdict = gate["effective_verdict"]
+        why = (f"{why} Suppressed to WAIT: {gate['freshness']['reason']} — "
+               "a stale snapshot cannot present BUY NOW as actionable.")
+
     # --- confidence: degrade, never block ----------------------------------
     limitations = []
+    if gate["freshness"]["status"] == "unknown_timestamp":
+        limitations.append("Snapshot timestamp unknown — verdict is research-only, not actionable.")
+    elif not gate["freshness"]["fresh"]:
+        limitations.append(f"Snapshot not fresh ({gate['freshness']['status']}) — "
+                           "BUY NOW cannot be actionable on this data.")
     confidence = _num(a.get("confidence"))
     if confidence is None:
         confidence = _num(a.get("data_coverage"))
@@ -467,6 +667,11 @@ def decide(a, position=None, cash=None, risk_pct=None, max_position_pct=25.0):
         "price": price, "currency": currency,
         "entry_zone": levels["entry_zone"] if levels else None,
         "in_entry_zone": in_zone,
+        "zone_state": zone["state"] if zone else None,
+        "zone": zone,
+        "base_verdict": base_verdict,
+        "verdict_state": verdict_state(verdict),
+        "freshness": gate["freshness"],
         "stop": levels["stop"] if levels else None,
         "invalidation": levels["invalidation"] if levels else None,
         "targets": levels["targets"] if levels else [],
@@ -488,13 +693,13 @@ def decide(a, position=None, cash=None, risk_pct=None, max_position_pct=25.0):
     }
 
 
-def attach(a, position=None, cash=None, risk_pct=None):
+def attach(a, position=None, cash=None, risk_pct=None, now=None):
     """Attach the v2 card to an analysis dict; headline becomes ``decision``.
 
     ``actionable`` stays False: only a saved paper setup confirmed through
     setups/swing (eligibility + disqualifier) may become actionable.
     """
-    card = decide(a, position=position, cash=cash, risk_pct=risk_pct)
+    card = decide(a, position=position, cash=cash, risk_pct=risk_pct, now=now)
     a["decision_engine"] = card
     a["headline_verdict"] = card["verdict"]
     a["decision"] = card["verdict"]

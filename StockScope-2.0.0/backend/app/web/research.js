@@ -20,19 +20,40 @@ export function renderNews(items,e,stamp){
  }).join("")+"<p><small>Headlines are potential catalysts from the named sources, not confirmed events. Open the source before treating one as a reason to act.</small></p>"
 }
 
+// Exact verdict state map (slice A). Lookup is by whole string — the old
+// /BUY/ regex painted DON'T BUY mint/positive. Every state carries a
+// non-colour cue (icon glyph + text label + aria), so meaning never rides
+// on colour alone. Mirrors app/decision.py VERDICT_STATES exactly.
+export const VERDICT_STATES={
+ "BUY NOW":{tone:"mint",icon:"▲",label:"Buy now",aria:"Verdict: buy now (paper research)"},
+ "BUY THE DIP":{tone:"mint",icon:"◆",label:"Buy the dip",aria:"Verdict: buy the dip, wait for the entry zone (paper research)"},
+ "HOLD":{tone:"amber",icon:"■",label:"Hold",aria:"Verdict: hold, no edge to add here"},
+ "TRIM":{tone:"amber",icon:"▼",label:"Trim",aria:"Verdict: trim, take some off"},
+ "SELL":{tone:"danger",icon:"✕",label:"Sell",aria:"Verdict: sell (holder)"},
+ "DON'T BUY":{tone:"danger",icon:"⊘",label:"Don't buy",aria:"Verdict: do not buy (non-holder)"},
+ "WAIT":{tone:"muted",icon:"●",label:"Wait",aria:"Verdict: wait, no edge at this price"}
+}
+export function verdictState(verdict){
+ const key=String(verdict??"").trim().toUpperCase().replace(/’/g,"'")
+ const state=VERDICT_STATES[key]
+ if(!state)return{verdict:key,tone:"muted",icon:"?",label:String(verdict??""),aria:`Verdict: ${verdict} (unrecognised state)`}
+ return{verdict:key,...state}
+}
+
 // Decision Engine v2 card: ONE headline verdict first, then the documented
 // 0-100 composite breakdown, levels and sell rules. Paper/educational only.
 export function renderDecision(card,e,cash){
  if(!card||!card.verdict)return ""
  const cur=card.currency||""
- const tone=/BUY/.test(card.verdict)?"mint":/SELL|DON'T|TRIM/.test(card.verdict)?"danger":"amber"
+ const state=verdictState(card.verdict)
+ const tone=state.tone
  const bar=(pct,label)=>`<div class="scorebar" role="img" aria-label="${e(label)} ${Math.round(pct)} of 100"><span style="width:${Math.max(0,Math.min(100,pct))}%"></span></div>`
  const comps=(card.components||[]).map(x=>`<div class="comp"><span>${e(x.label)}${x.missing?" · missing, scored neutral":""}<small>${e((x.notes||[])[0]||"")}</small></span><b>${e(x.points)}/${e(x.max_points)}</b>${bar(x.pct,x.label)}</div>`).join("")
  const list=(title,items)=>items?.length?`<h3>${title}</h3><ul>${items.map(x=>`<li>${e(x)}</li>`).join("")}</ul>`:""
  const zone=card.entry_zone?`${cash(card.entry_zone[0],cur)}–${cash(card.entry_zone[1],cur)}`:"Unavailable"
  return `<section class="decision-card" aria-label="Decision">
  <p class="eyebrow">Decision · paper research</p>
- <h1 class="${tone}">${e(card.sublabel||card.verdict)}</h1>
+ <h1 class="${tone}" aria-label="${e(state.aria)}"><span aria-hidden="true">${e(state.icon)}</span> ${e(card.sublabel||card.verdict)}</h1>
  <p>${e(card.why||"")}</p>
  <div class="row"><strong>Score ${e(card.score)}/100</strong><span>Confidence ${e(card.confidence)}% · not odds of profit</span></div>
  ${bar(card.score,"Decision score")}

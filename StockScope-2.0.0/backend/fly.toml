@@ -1,4 +1,7 @@
 # StockScope Galaxy Infinity — Fly.io deployment (iPhone-only, single user)
+# The repo-root fly.toml must mirror this file (tests pin the alignment,
+# including type = "http" on the health check). A Fly-generated root copy
+# that dropped that field broke CI on 2026-12-26; do not regenerate it.
 # App name must be globally unique on Fly; rename at `fly apps create` time
 # if "stockscope-ani" is taken, and update the line below to match.
 app = "stockscope-ani"
