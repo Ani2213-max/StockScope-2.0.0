@@ -6,6 +6,7 @@ import secrets
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 
 from .db import db_session, init_db
@@ -110,6 +111,16 @@ def router_for(limiter):
                     db.execute("DELETE FROM invitations WHERE legacy=?",(old,))
             elif account and hmac.compare_digest(account["verifier"],check):
                 uid = account["id"]
+            elif not account and not db.execute("SELECT 1 FROM owners LIMIT 1").fetchone():
+                # First-owner bootstrap: a fresh deployment has no operator
+                # terminal to mint an invite (e.g. iPhone-only on Fly), so
+                # the very first account may be created without one. The
+                # zero-owners check runs inside BEGIN IMMEDIATE, which
+                # serializes writers, so concurrent first creations cannot
+                # both succeed; once any owner exists this path is closed
+                # permanently and creation is invite-only again.
+                uid = "o_"+secrets.token_hex(16)
+                db.execute("INSERT INTO owners VALUES(?,?,?,?,0)",(uid,username,salt,check))
             else:
                 raise HTTPException(401,"Check your name and passphrase")
             token, csrf = secrets.token_urlsafe(32),secrets.token_urlsafe(32)
@@ -119,7 +130,17 @@ def router_for(limiter):
 
     @router.get("/session")
     def session(request: Request):
-        return {"csrf":current(request)["csrf"]}
+        try:
+            return {"csrf":current(request)["csrf"],"bootstrap_available":False}
+        except HTTPException as error:
+            if error.status_code != 401:
+                raise
+            # Boolean only: lets the PWA show first-account creation on a
+            # fresh deployment without leaking anything about accounts.
+            with db_session() as db:
+                available = not db.execute("SELECT 1 FROM owners LIMIT 1").fetchone()
+            return JSONResponse(status_code=401,content={
+                "detail":"Sign in again","bootstrap_available":bool(available)})
 
     @router.delete("/session")
     def logout(request: Request,response: Response,all_sessions: bool=False,uid: str=Depends(owner)):

@@ -27,7 +27,7 @@ class Shell(SimpleHTTPRequestHandler):
             self.end_headers()
             if script:
                 src = (WEB / "sw.js").read_text()
-                self.wfile.write(src.replace("stockscope-shell-v10", self.server.release).encode())
+                self.wfile.write(src.replace("stockscope-shell-v11", self.server.release).encode())
             else:
                 self.wfile.write(b'{"synthetic":true}')
             return
@@ -85,7 +85,7 @@ async () => {
 
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Shell, directory=str(WEB)))
-    server.release = "stockscope-shell-v10"
+    server.release = "stockscope-shell-v11"
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as engine:
@@ -124,7 +124,7 @@ def main():
             recovered.set_default_timeout(9000)
             page.close()
             recovered.goto(origin+"/harness")
-            recovered.wait_for_function("async () => !(await caches.keys()).includes('stockscope-shell-v10')")
+            recovered.wait_for_function("async () => !(await caches.keys()).includes('stockscope-shell-v11')")
             assert "stockscope-shell-next" in recovered.evaluate("caches.keys()")
             assert recovered.evaluate("async () => (await (await fetch('/api/mock')).json()).synthetic")
             assert not recovered.evaluate("async () => !!(await caches.match('/api/mock'))")

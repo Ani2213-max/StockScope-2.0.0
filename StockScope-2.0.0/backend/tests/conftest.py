@@ -28,6 +28,8 @@ def isolated_db(tmp_path, monkeypatch):
     db.init_db()
     from app import yahoo
     yahoo._breaker.clear()
+    from app import main as _main
+    _main.login_limiter.hits.clear()  # per-process limiter must not leak across tests
     yield
 
 

@@ -106,3 +106,46 @@ def test_cross_owner_money_isolation_and_session_rules(client):
     enter(client, "second")
     assert client.get("/api/money").json()["summary"]["settled_cad"] == 0
     assert not client.get("/api/account").json()["money_profile"]
+
+
+def test_first_owner_bootstrap_closes_after_one_account(client):
+    c = client
+    status = c.get("/api/session")
+    assert status.status_code == 401 and status.json()["bootstrap_available"] is True
+    # Weak passphrase rules are unchanged for the bootstrap account.
+    assert c.post("/api/session", headers={"X-StockScope": "1"}, json=dict(
+        username="ani", passphrase="short")).status_code == 422
+    created = c.post("/api/session", headers={"X-StockScope": "1"}, json=dict(
+        username="ani", passphrase="temporary passphrase"))
+    assert created.is_success
+    assert all(x in created.headers["set-cookie"] for x in ["Secure", "HttpOnly", "SameSite=strict"])
+    # Bootstrap is now permanently closed: no second account without invite.
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app, base_url="https://testserver") as other:
+        assert other.get("/api/session").json()["bootstrap_available"] is False
+        assert other.post("/api/session", headers={"X-StockScope": "1"}, json=dict(
+            username="second", passphrase="temporary passphrase")).status_code == 401
+        # Invite flow is unchanged after bootstrap.
+        from app.owners import invite
+        assert other.post("/api/session", headers={"X-StockScope": "1"}, json=dict(
+            username="second", passphrase="temporary passphrase",
+            invite=invite())).is_success
+
+
+def test_concurrent_bootstrap_creates_exactly_one_owner(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    def attempt(name):
+        with TestClient(app, base_url="https://testserver") as c:
+            return c.post("/api/session", headers={"X-StockScope": "1"}, json=dict(
+                username=name, passphrase="temporary passphrase")).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        codes = sorted(pool.map(attempt, ["first", "second"]))
+    assert codes == [200, 401]
+    from app.db import db_session
+    with db_session() as db:
+        assert db.execute("SELECT COUNT(*) FROM owners").fetchone()[0] == 1

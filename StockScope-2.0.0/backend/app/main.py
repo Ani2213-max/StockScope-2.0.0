@@ -172,7 +172,8 @@ class SafeJSONResponse(JSONResponse):
 app = FastAPI(title="StockScope API", version=VERSION, lifespan=lifespan,
               default_response_class=SafeJSONResponse,
               description="Evidence-backed stock research signals. Educational only; not financial advice.")
-app.include_router(owners.router_for(RateLimiter(10)), prefix="/api")
+login_limiter = RateLimiter(10)
+app.include_router(owners.router_for(login_limiter), prefix="/api")
 for module in (coach,money,monitor,setups):
     app.include_router(module.router_for(auth),prefix="/api")
 logging.getLogger("httpx").setLevel(logging.WARNING)

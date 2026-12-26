@@ -1,5 +1,5 @@
 // Keep the running shell intact until all tabs have closed, including unsaved forms.
-const CACHE = "stockscope-shell-v10";
+const CACHE = "stockscope-shell-v11";
 const FILES = ["index.html", "styles.css", "app.js", "command-center.js", "chart.js",
   "research.js", "money.js", "money.css", "alerts.js", "manifest.webmanifest",
   "icon.svg", "touch.png", "icon-192.png", "icon-512.png"];

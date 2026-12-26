@@ -61,7 +61,7 @@ async function request(path,{method="GET",body,signal}={}){
    body:body==null?undefined:JSON.stringify(body)})
   const data=await response.json().catch(()=>null)
   if(response.status===401&&csrf){login("Session expired. Sign in again.");throw Error("Sign in again")}
-  if(!response.ok||!data)throw Error(typeof data?.detail==="string"?data.detail:data?.detail?.[0]?.msg||"Server unavailable. Retry shortly.")
+  if(!response.ok||!data){const e=Error(typeof data?.detail==="string"?data.detail:data?.detail?.[0]?.msg||"Server unavailable. Retry shortly.");e.data=data;throw e}
   return data
  }catch(err){
   if(signal?.aborted)throw err
@@ -85,15 +85,15 @@ function editing(){
   .some(f=>f.type==="checkbox"||f.type==="radio"?f.checked!==f.defaultChecked:f.value!==f.defaultValue)
 }
 function chrome(on){$("nav").hidden=$(".actions").hidden=!on}
-function login(message=""){
+function login(message="",bootstrap=false){
  csrf="";controller?.abort();chrome(false);scrolls.clear();lastSearch="";lastFocus=""
- $("#view").innerHTML=`<section class="panel"><p class="eyebrow">Private workspace</p><h1>Sign in to StockScope</h1>
- <p>Research US and Canadian stocks. Add cash and holdings when you’re ready.</p>
+ $("#view").innerHTML=`<section class="panel"><p class="eyebrow">Private workspace</p><h1>${bootstrap?"Create your account":"Sign in to StockScope"}</h1>
+ <p>${bootstrap?"This is the first account on your StockScope server. Choose a username and a passphrase of at least 14 characters.":"Research US and Canadian stocks. Add cash and holdings when you’re ready."}</p>
  <form id="login"><label>Username<input name="username" required minlength="3" autocapitalize="none" autocomplete="username"></label>
- <label>Passphrase<input type="password" name="passphrase" required minlength="14" autocomplete="current-password"></label>
- <details><summary>Create an account</summary><p>Use the single-use invitation from your server and choose a passphrase of at least 14 characters.</p>
- <label>Invitation<input name="invite" type="password" autocomplete="off"></label></details>
- <p role="alert" class="amber">${esc(message)}</p><button class="primary wide">Continue</button></form></section>
+ <label>Passphrase<input type="password" name="passphrase" required minlength="14" autocomplete="${bootstrap?"new-password":"current-password"}"></label>
+ ${bootstrap?"":`<details><summary>Create an account</summary><p>Use the single-use invitation from your server and choose a passphrase of at least 14 characters.</p>
+ <label>Invitation<input name="invite" type="password" autocomplete="off"></label></details>`}
+ <p role="alert" class="amber">${esc(message)}</p><button class="primary wide">${bootstrap?"Create account":"Continue"}</button></form></section>
  <p class="muted">Use the same account in Safari and the installed Home Screen app. Each has its own session.</p>`
  $("#login").onsubmit=async e=>{
   e.preventDefault()
@@ -105,7 +105,7 @@ function login(message=""){
 }
 async function boot(){
  try{csrf=(await request("/session")).csrf;render()}
- catch(err){login(err.message==="Sign in again"?"":err.message)}
+ catch(err){login(err.message==="Sign in again"?"":err.message,err.data?.bootstrap_available===true)}
 }
 async function account(root,ctx){
  root.innerHTML=`<h1>Account</h1><p>Personal records stay on your StockScope server. Export files contain sensitive data. Store them securely.</p>
