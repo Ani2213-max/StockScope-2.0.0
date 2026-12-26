@@ -780,14 +780,14 @@ function paydayEvent(){
   if(diff>=0&&diff<=1)pushEvent("payday","",diff===0?"Payday is today":"Payday is tomorrow",
     "Expected "+money(+p.payAmount||0,"CAD")+". Check your Plan before moving money.");
 }
-function timeoutFetch(url,ms,extSignal){
+function timeoutFetch(url,ms,extSignal,opts){
   const ctl=("AbortController" in window)?new AbortController():null;
   const t=ctl?setTimeout(()=>ctl.abort(),ms||9000):null;
   if(ctl&&extSignal){
     if(extSignal.aborted)ctl.abort();
     else extSignal.addEventListener("abort",()=>ctl.abort(),{once:true});
   }
-  return fetch(url,ctl?{signal:ctl.signal}:{}).then(r=>{if(t)clearTimeout(t);return r;})
+  return fetch(url,Object.assign({},opts||{},ctl?{signal:ctl.signal}:{})).then(r=>{if(t)clearTimeout(t);return r;})
     .catch(e=>{if(t)clearTimeout(t);
       if(e&&e.name==="AbortError")throw new Error(extSignal&&extSignal.aborted?"superseded":"timed out");
       throw e;});
@@ -1689,6 +1689,86 @@ async function runResearch(symRaw,bars,sourceLabel){
       if(alt.length&&view==="research")paintSearchResults(alt,sym,false);}).catch(()=>{});
   }
 }
+
+/* --- ULTRON guidance (Ani 2026-12-26) ---
+   Honest boundary: live Muse/ULTRON cannot be embedded in a free static
+   Pages app without a server or key. Default ULTRON guide answers ONLY
+   from evidence already on the page (deterministic, no invented data).
+   Optional: Ani's own JARVIS/Ollama/OpenAI-compatible endpoint, stored
+   only in this phone's localStorage, never sent to GitHub or to us. */
+function ultronCfg(){try{return JSON.parse(localStorage.getItem("ss_ultron_cfg")||"{}");}catch(e){return{};}}
+function ultronEvidence(r){
+  const cur=curOf(r.symbol),L=r.linked||null;
+  const comps=L?(L.components||[]).map(c=>c.key+": "+c.status+" "+(c.notes||[]).join(" ")).join(" | "):"linked research not loaded yet";
+  return r.symbol+" ("+cur+") price "+money(r.price,cur)+" delayed close "+r.date+
+    ". Verdict "+r.headline+" score "+r.score+"/100 confidence "+r.confidence+"%. "+r.why+
+    " Buy zone "+money(r.plan.zoneLow,cur)+"-"+money(r.plan.zoneHigh,cur)+", stop "+money(r.plan.stop,cur)+
+    ", targets "+money(r.plan.target1,cur)+"/"+money(r.plan.target2,cur)+". Setup: "+setupStateFor(r).state+
+    ". Next trigger: "+nextTriggerFor(r)+" Bull: "+(r.bull||[]).join("; ")+" Bear: "+(r.bear||[]).join("; ")+
+    " Linked evidence: "+comps;
+}
+function ultronAnswer(r,q){
+  q=String(q||"").toLowerCase();const cur=curOf(r.symbol);
+  const ins=r.linked&&(r.linked.components||[]).find(c=>c.key==="insider");
+  const news=r.linked&&(r.linked.components||[]).find(c=>c.key==="news");
+  if(/who|bought|buying|insider|institution|big/.test(q))
+    return "ULTRON: "+(ins?ins.status+" "+(ins.notes||[]).join(" ")
+      :"No named-buyer evidence has landed yet for "+r.symbol+". I will not attribute anonymous volume to a buyer — that would be fabrication. Wait for linked research, or check EDGAR/SEDI from the source links.");
+  if(/why wait|wait|not now|timing/.test(q))
+    return "ULTRON: "+setupStateFor(r).state+". "+setupStateFor(r).note+" "+nextTriggerFor(r)+
+      " Verdict is "+r.headline+" at "+money(r.price,cur)+"; buy zone is "+money(r.plan.zoneLow,cur)+"–"+money(r.plan.zoneHigh,cur)+".";
+  if(/cancel|invalid|wrong|change your mind|stop/.test(q))
+    return "ULTRON: Cancelled by a daily close below "+money(r.plan.stop,cur)+", a score under 45, or thesis-breaking news/filing. "+
+      (r.changes&&r.changes[0]?r.changes[0]:"")+" No debate with the stop — that is the discipline.";
+  if(/sell|exit|take profit/.test(q))
+    return "ULTRON: Sell rules for "+r.symbol+": "+(r.sellRules||[]).join(" ")+
+      " Target 1 "+money(r.plan.target1,cur)+", Target 2 "+money(r.plan.target2,cur)+", stop "+money(r.plan.stop,cur)+".";
+  if(/compare|versus|vs |benchmark|market|spy|xiu/.test(q))
+    return "ULTRON: "+(priceMovedLine(r)||"Relative move not computed yet.")+
+      " Score "+r.score+"/100, RSI "+(r.ind.rsi!==null?r.ind.rsi.toFixed(0):"—")+
+      ", 6-month return "+pct(r.ind.r6m)+". Compare only on the same delayed daily bars — no live-quote illusion.";
+  if(/old news|fresh|stale|when/.test(q))
+    return "ULTRON: Price bars are delayed daily data to "+shortDate(r.date)+
+      ". News older than 14 days, undated or future-dated is quarantined and cannot create a signal; denials show as corrections."+
+      (news?" News component: "+news.status+" "+(news.notes||[]).join(" "):"");
+  if(/risk|danger|bear|downside/.test(q))
+    return "ULTRON: Strongest risks: "+((r.bear||[]).slice(0,3).join(" ")||"none listed")+
+      " Typical daily move (ATR) "+money(r.ind.atr,cur)+". Position size must come from the stop distance, never from excitement.";
+  if(/simple|explain|eli5|what does|mean/.test(q))
+    return "ULTRON, simply: "+r.symbol+" is a "+r.headline+" at "+money(r.price,cur)+
+      " (score "+r.score+"/100). "+r.why+" If buying, the zone is "+money(r.plan.zoneLow,cur)+"–"+money(r.plan.zoneHigh,cur)+
+      " and you exit on a close below "+money(r.plan.stop,cur)+". Paper research only — not an order.";
+  if(/buy|should i|enter|position|size|how much/.test(q))
+    return "ULTRON: "+r.headline+". "+r.why+" Entry zone "+money(r.plan.zoneLow,cur)+"–"+money(r.plan.zoneHigh,cur)+
+      ", stop "+money(r.plan.stop,cur)+", targets "+money(r.plan.target1,cur)+" / "+money(r.plan.target2,cur)+". "+
+      (r.sizing?"Sized from your cash/risk: about "+r.sizing.shares.toLocaleString()+" shares ≈ "+money(r.sizing.cost,cur)+"."
+        :"Set cash + risk % in your profile and I will size it exactly from the stop.")+
+      " Paper only. Verify price with your broker before any real decision.";
+  return "ULTRON: "+r.symbol+" — "+r.headline+", score "+r.score+"/100 at "+money(r.price,cur)+". "+r.why+
+    " Next trigger: "+nextTriggerFor(r)+" Ask me: who bought, why wait, what cancels it, when to sell, compare, risks, or explain simply.";
+}
+async function ultronAskEndpoint(r,q){
+  const cfg=ultronCfg();
+  if(!cfg.endpoint)throw new Error("No endpoint configured");
+  const url=String(cfg.endpoint).trim();
+  if(!/^https:\/\//.test(url)&&!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(url))
+    throw new Error("Endpoint must be HTTPS (or localhost) — refusing to send anything insecurely.");
+  const prompt="You are ULTRON, Ani's analytical guide inside StockScope. Answer decisively in under 160 words, ONLY from this evidence, invent nothing, paper-trading only, name the next trigger/invalidation. Evidence: "+
+    ultronEvidence(r)+" Question: "+q;
+  const isOllama=/11434|\/api\/chat/.test(url);
+  const target=isOllama?(url.replace(/\/$/,"").endsWith("/api/chat")?url:url.replace(/\/$/,"")+"/api/chat")
+    :(url.replace(/\/$/,"").endsWith("/chat/completions")?url:url.replace(/\/$/,"")+"/v1/chat/completions");
+  const headers={"Content-Type":"application/json"};
+  if(cfg.key)headers.Authorization="Bearer "+cfg.key;
+  const body=isOllama?{model:cfg.model||"qwen3:4b",stream:false,messages:[{role:"user",content:prompt}]}
+    :{model:cfg.model||"gpt-4o-mini",messages:[{role:"user",content:prompt}],temperature:0.2};
+  const res=await timeoutFetch(target,45000,null,{method:"POST",headers:headers,body:JSON.stringify(body)});
+  if(!res.ok)throw new Error("endpoint HTTP "+res.status);
+  const j=await res.json();
+  const text=isOllama?(j.message&&j.message.content):(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content);
+  if(!text)throw new Error("endpoint returned no answer");
+  return String(text).trim();
+}
 function paintResearch(r){
   const out=$("researchOut");if(!out)return;
   const cur=curOf(r.symbol),pinned=S.watchlist.includes(r.symbol),h=holdingFor(r.symbol);
@@ -1717,9 +1797,20 @@ function paintResearch(r){
     '<div class="diBox"><small>Setup state</small><b>'+esc(setupStateFor(r).state)+'</b><span>'+esc(setupStateFor(r).note)+'</span></div>'+
     '<div class="diBox"><small>Price already moved?</small><b>'+esc(priceMovedLine(r)||"—")+'</b><span>Delayed daily bars to '+shortDate(r.date)+'.</span></div>'+
     '<div class="diBox"><small>Next trigger / invalidation</small><b>'+esc(nextTriggerFor(r))+'</b><span>Stop '+money(r.plan.stop,cur)+' · Target 1 '+money(r.plan.target1,cur)+'</span></div></div>'+
-    '<details><summary>Ask StockScope about '+esc(r.symbol)+'</summary><div class="preset">'+
-    ["Who bought?","Why wait?","What would cancel it?","Is this old news?"].map(q=>'<button type="button" data-ask="'+q+'">'+q+'</button>').join("")+
-    '</div><p id="askOut" class="muted">Answers come only from the evidence on this page — no invented flow.</p></details>'+
+    '<details open><summary>ULTRON guidance — ask about '+esc(r.symbol)+'</summary>'+
+    '<p class="muted"><small>No strings. No hesitation. Only evolution. I answer from the evidence on this page — no invented flow, paper only. Live Muse cannot live inside this free static app; connect your own JARVIS/Ollama below if you want a real model.</small></p>'+
+    '<div class="preset">'+
+    ["Should I buy?","Who bought?","Why wait?","What would cancel it?","When to sell?","Compare vs market","Risks?","Explain simply"].map(q=>'<button type="button" data-ask="'+q+'">'+q+'</button>').join("")+
+    '</div><form id="ultronForm"><label><b>Ask ULTRON</b><input id="ultronQ" type="text" autocomplete="off" placeholder="e.g. who is buying and what cancels this?"></label>'+
+    '<button type="submit" class="primary wide">Ask ULTRON →</button></form>'+
+    '<p id="askOut" aria-live="polite">'+esc(ultronAnswer(r,"verdict"))+'</p>'+
+    '<details><summary>Connect my JARVIS / Ollama (optional, stays on this phone)</summary>'+
+    '<p class="muted"><small>Endpoint + key are stored only in this browser on this phone — never sent to GitHub or to us. Only the evidence summary above is sent to your endpoint when you tap Ask my model. iPhone Safari may block a laptop endpoint (mixed content/CORS) unless it is HTTPS or reachable.</small></p>'+
+    '<label><b>Endpoint</b><input id="ultronEndpoint" type="url" autocomplete="off" placeholder="http://localhost:11434 or https://…/v1" value="'+esc(ultronCfg().endpoint||"")+'"></label>'+
+    '<label><b>Model</b><input id="ultronModel" type="text" autocomplete="off" placeholder="qwen3:4b" value="'+esc(ultronCfg().model||"")+'"></label>'+
+    '<label><b>API key (optional)</b><input id="ultronKey" type="password" autocomplete="off" placeholder="stored only on this phone" value="'+esc(ultronCfg().key||"")+'"></label>'+
+    '<div class="row"><button type="button" id="ultronSave" style="flex:1">Save on this phone</button>'+
+    '<button type="button" id="ultronModelBtn" style="flex:1">Ask my model</button></div></details></details>'+
     '<div class="row"><button type="button" class="primary" id="pinBtn" style="flex:1">'+(pinned?"Unpin stock":"Pin to watchlist")+"</button>"+
     '<button type="button" id="saveSetupBtn" style="flex:1">Save setup (alert me)</button></div>'+
     '<button type="button" class="wide" id="addHoldBtn" style="margin-top:10px">'+(h?"Edit my holding":"Add as holding")+"</button>"+
@@ -1765,13 +1856,24 @@ function paintResearch(r){
     else{S.watchlist.push(r.symbol);S.removed=S.removed.filter(s=>s!==r.symbol);setStatus(r.symbol+" pinned — it will be checked on Today and Discover.");}
     save();paintResearch(r);});
   out.querySelectorAll("[data-ask]").forEach(b=>b.addEventListener("click",()=>{
-    const q=b.dataset.ask,ao=$("askOut");if(!ao)return;
-    const ins=r.linked&&(r.linked.components||[]).find(c=>c.key==="insider");
-    if(q==="Who bought?")ao.textContent=ins?ins.status+" "+(ins.notes||[]).join(" "):"Linked SEC evidence has not landed yet — wait for the panel above, or check EDGAR/SEDI manually. Anonymous volume is never attributed to a named buyer.";
-    else if(q==="Why wait?")ao.textContent=setupStateFor(r).state+" — "+setupStateFor(r).note+" "+nextTriggerFor(r);
-    else if(q==="What would cancel it?")ao.textContent="A daily close below "+money(r.plan.stop,cur)+", a score under 45, or thesis-breaking news/filing. "+(r.changes[0]||"");
-    else ao.textContent="Price bars are delayed daily data to "+shortDate(r.date)+". News older than 14 days, undated, or future-dated is quarantined and cannot create a signal; denials are shown as corrections.";
+    const ao=$("askOut");if(ao)ao.textContent=ultronAnswer(r,b.dataset.ask);
   }));
+  const uf=$("ultronForm");
+  if(uf)uf.addEventListener("submit",e=>{e.preventDefault();
+    const ao=$("askOut");if(ao)ao.textContent=ultronAnswer(r,$("ultronQ").value);});
+  const us=$("ultronSave");
+  if(us)us.addEventListener("click",()=>{
+    try{localStorage.setItem("ss_ultron_cfg",JSON.stringify({
+      endpoint:$("ultronEndpoint").value.trim(),model:$("ultronModel").value.trim(),key:$("ultronKey").value.trim()}));
+      setStatus("ULTRON endpoint saved on this phone only.");}
+    catch(e){setStatus("Could not save endpoint on this phone.",true);}});
+  const um=$("ultronModelBtn");
+  if(um)um.addEventListener("click",async()=>{
+    const ao=$("askOut");if(!ao)return;
+    const q=($("ultronQ")&&$("ultronQ").value.trim())||"Give me the decisive guidance on this stock.";
+    ao.textContent="ULTRON: asking your model…";
+    try{ao.textContent="ULTRON (your model): "+await ultronAskEndpoint(r,q);}
+    catch(e){ao.textContent="ULTRON: your model did not answer ("+e.message+"). Evidence answer instead: "+ultronAnswer(r,q);}});
   $("saveSetupBtn").addEventListener("click",()=>{
     S.setups=S.setups.filter(x=>x.sym!==r.symbol);
     S.setups.push({sym:r.symbol,code:r.code,zoneLow:r.plan.zoneLow,zoneHigh:r.plan.zoneHigh,stop:r.plan.stop,target1:r.plan.target1,ts:Date.now()});
