@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StockScope Safari — BUY / HOLD / SELL</title>
+<meta name="description" content="Single-file, no-server stock decision tool for iPhone Safari. Paper / educational only. Delayed data.">
+<!-- Add to Home Screen (works when served over https, e.g. GitHub Pages) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockScope">
+<meta name="theme-color" content="#090E0D">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23090E0D'/%3E%3Cpolyline points='25,125 65,80 95,100 155,40' fill='none' stroke='%233DDC97' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090E0D'/%3E%3Cpolyline points='14,70 36,44 53,56 86,22' fill='none' stroke='%233DDC97' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#090E0D;--card:#111816;--card2:#161F1C;--line:#22302B;--txt:#EDF5F1;--mut:#93A69E;--mint:#3DDC97;--amber:#F5B544;--coral:#FF6B5E;--blue:#5EB1FF}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;padding:env(safe-area-inset-top) 14px calc(28px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}
+header{padding:18px 2px 6px}
+.logo{font-size:26px;font-weight:800;letter-spacing:-.5px}.logo span{color:var(--mint)}
+.sub{color:var(--mut);font-size:13px;margin-top:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+label{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:6px}
+input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:13px;font-size:17px;outline:none}
+input:focus{border-color:var(--mint)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button{background:var(--mint);color:#04150C;border:0;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:750;width:100%;cursor:pointer}
+button:active{opacity:.8}
+button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:600}
+button.small{width:auto;padding:8px 12px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:7px 13px;font-size:14px;font-weight:650;width:auto}
+#status{color:var(--mut);font-size:13.5px;min-height:20px;margin-top:10px;white-space:pre-wrap}
+#status.err{color:var(--coral)}
+.verdict{font-size:clamp(38px,11vw,58px);font-weight:850;letter-spacing:-1.5px;line-height:1.02;margin:4px 0}
+.v-buy{color:var(--mint)}.v-dip{color:#8FE8BE}.v-hold{color:var(--amber)}.v-wait{color:var(--amber)}.v-trim{color:#FF9A5E}.v-sell{color:var(--coral)}
+.scoreRow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.score{font-size:44px;font-weight:800}.score small{font-size:18px;color:var(--mut)}
+.pill{display:inline-block;border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--mut)}
+.pill b{color:var(--txt)}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:0 0 12px}
+h3{font-size:16px;margin:14px 0 6px}
+.barRow{display:grid;grid-template-columns:118px 1fr 52px;gap:10px;align-items:center;margin:9px 0;font-size:13.5px}
+.barTrack{height:9px;background:#0B100E;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.barFill{height:100%;background:var(--mint);border-radius:99px}
+.barFill.mid{background:var(--amber)}.barFill.low{background:var(--coral)}.barFill.neutral{background:#5A6B64}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:11px 13px}
+.stat .k{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em}
+.stat .v{font-size:19px;font-weight:750;margin-top:2px}
+.stat .n{font-size:12.5px;color:var(--mut)}
+ul{margin:6px 0;padding-left:20px}li{margin:5px 0}
+.bull li::marker{color:var(--mint)}.bear li::marker{color:var(--coral)}
+canvas{width:100%;height:auto;display:block;background:#0B100E;border:1px solid var(--line);border-radius:14px}
+.legend{font-size:12px;color:var(--mut);margin-top:7px}
+.plan{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:520px){.plan{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}.barRow{grid-template-columns:96px 1fr 48px}}
+.mut{color:var(--mut);font-size:13.5px}
+.warn{border-left:3px solid var(--amber);padding:8px 12px;background:#17150D;border-radius:0 12px 12px 0;font-size:13.5px;margin:10px 0}
+details{margin:10px 0}summary{cursor:pointer;color:var(--mut);font-size:14px;padding:6px 0}
+footer{color:var(--mut);font-size:12.5px;padding:10px 2px}
+.watchItem{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.watchItem:last-child{border-bottom:0}
+.watchItem button{width:auto;padding:7px 11px;font-size:13px}
+.hidden{display:none}
+a{color:var(--mint)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Stock<span>Scope</span> <span style="color:var(--mut);font-size:15px;font-weight:650">SAFARI</span></div>
+  <div class="sub">One file. No server. No API key. Decisive BUY / HOLD / SELL research — paper &amp; educational only, delayed daily data.</div>
+</header>
+
+<section class="card">
+  <label for="ticker">Ticker — US default · Canada: SHOP.TO, RY.TO, XYZ.V, XYZ.CN</label>
+  <div class="row">
+    <div style="flex:2"><input id="ticker" placeholder="AAPL, NVDA, SHOP.TO…" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+    <div style="flex:1"><button id="go">Analyse</button></div>
+  </div>
+  <div class="chips" id="quick"></div>
+  <div id="status">Enter a ticker. Data is fetched live in your browser (Yahoo daily bars via a public CORS relay — see Data &amp; privacy below).</div>
+  <details>
+    <summary>Your cash, risk &amp; holding (saved on this device only)</summary>
+    <div class="row" style="margin-top:8px">
+      <div><label for="cash">Cash available $</label><input id="cash" type="number" inputmode="decimal" min="0" placeholder="10000"></div>
+      <div><label for="risk">Risk per trade %</label><input id="risk" type="number" inputmode="decimal" min="0" step="0.25" placeholder="1"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div><label for="qty">Shares you hold (0 = not holding)</label><input id="qty" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+      <div><label for="avg">Your avg cost $</label><input id="avg" type="number" inputmode="decimal" min="0" placeholder="—"></div>
+    </div>
+    <p class="mut">Holding &gt; 0 switches to holder mode: HOLD / TRIM / SELL instead of buy-side labels. Cash + risk % sizes the position from the stop distance.</p>
+  </details>
+  <details>
+    <summary>Fetch blocked? Import a CSV instead</summary>
+    <p class="mut">Download daily history CSV from Yahoo Finance (Download ↓) or Stooq, then import it here. Needs Date, Open, High, Low, Close, Volume columns. Works fully offline.</p>
+    <input id="csvFile" type="file" accept=".csv,text/csv,text/plain">
+  </details>
+</section>
+
+<section class="card hidden" id="watchCard">
+  <h2>Watchlist</h2>
+  <div id="watchlist"></div>
+</section>
+
+<main id="result" class="hidden"></main>
+
+<section class="card">
+  <h2>How the verdict works</h2>
+  <p class="mut" style="margin:0">Composite 0–100: Trend 25 · Momentum 20 · Volume 10 · Relative strength 15 · Quality 15 · Valuation 10 · Catalyst/risk 5.
+  <b style="color:var(--txt)">BUY NOW ≥68</b> (not stretched) · <b style="color:var(--txt)">BUY THE DIP 58–67</b> · <b style="color:var(--txt)">HOLD 45–57</b> · <b style="color:var(--txt)">SELL / DON'T BUY &lt;45</b>.
+  WAIT is rare — only when a mid score is stretched (RSI &gt;75 and &gt;2 ATR above the 50-day average). Missing data lowers confidence; it never blocks a verdict.</p>
+  <details>
+    <summary>Data &amp; privacy — read this once</summary>
+    <p class="mut">Yahoo and Stooq send no <code>Access-Control-Allow-Origin</code> header, so Safari blocks a direct fetch from any web page (verified 2026-12-25). This file therefore routes the ticker symbol — only the symbol — through a public CORS relay (corsproxy.link, AllOrigins as backup) to Yahoo's chart API, with Stooq-via-relay and manual CSV as fallbacks. No account, no key, no secrets. Your cash, holdings and watchlist never leave this device (localStorage). Prices are daily bars, delayed / end-of-day — not live quotes. Fundamentals (quality/valuation) and earnings dates are unavailable in Safari mode, so those components score neutral 50% and are flagged, capping confidence.</p>
+    <p class="mut"><b>Opening this file:</b> served over https (e.g. GitHub Pages) everything works and Share → Add to Home Screen installs it like an app. Opened from the Files app (<code>file://</code>, origin <code>null</code>), the relay's <code>Access-Control-Allow-Origin: *</code> permits the fetch on CORS grounds, but iOS Files/QuickLook may still restrict scripts, network or localStorage — if Analyse fails there, host this one file on GitHub Pages (no server code needed) or use CSV import.</p>
+  </details>
+</section>
+
+<footer>StockScope Safari · Paper / educational research only — not financial advice, not a recommendation. Daily delayed data; verify prices with your broker before any real decision. Past patterns do not predict future returns.</footer>
+
+<script>
+"use strict";
+/* ================= Decision Engine v2 (pure, Node-testable) ================= */
+function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
+function sma(a,n,end){end=end===undefined?a.length-1:end;if(end+1<n)return null;let s=0;for(let i=end-n+1;i<=end;i++)s+=a[i];return s/n;}
+function emaSeries(a,n){const k=2/(n+1),out=[];let e=a[0];for(let i=0;i<a.length;i++){e=i===0?a[0]:a[i]*k+e*(1-k);out.push(e);}return out;}
+function rsi(closes,n){n=n||14;if(closes.length<n+1)return null;let g=0,l=0;
+  for(let i=1;i<=n;i++){const d=closes[i]-closes[i-1];if(d>0)g+=d;else l-=d;}
+  g/=n;l/=n;
+  for(let i=n+1;i<closes.length;i++){const d=closes[i]-closes[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;}
+  if(l===0)return 100;return 100-100/(1+g/l);}
+function atr(bars,n){n=n||14;if(bars.length<n+1)return null;let a=0;
+  const tr=i=>Math.max(bars[i].high-bars[i].low,Math.abs(bars[i].high-bars[i-1].close),Math.abs(bars[i].low-bars[i-1].close));
+  for(let i=1;i<=n;i++)a+=tr(i);a/=n;
+  for(let i=n+1;i<bars.length;i++)a=(a*(n-1)+tr(i))/n;return a;}
+function ret(closes,days){if(closes.length<days+1)return null;const a=closes[closes.length-1-days];return a?closes[closes.length-1]/a-1:null;}
+function fmt(n,d){return n===null||n===undefined||!isFinite(n)?"—":Number(n).toLocaleString("en-CA",{minimumFractionDigits:d===undefined?2:d,maximumFractionDigits:d===undefined?2:d});}
+function pct(n,d){return n===null||n===undefined||!isFinite(n)?"—":(n>=0?"+":"")+(n*100).toFixed(d===undefined?1:d)+"%";}
+
+/* bars: [{date,open,high,low,close,volume}] ascending. opts:{benchBars,benchLabel,holding:{qty,avg},cash,riskPct} */
+function analyse(bars,opts){
+  opts=opts||{};
+  const clean=bars.filter(b=>b&&isFinite(b.close)&&b.close>0).sort((x,y)=>x.date<y.date?-1:1);
+  if(clean.length<30)return{error:"Only "+clean.length+" daily bars — need at least 30 (ideally 200+) for a verdict. Import a longer CSV."};
+  const c=clean.map(b=>b.close),v=clean.map(b=>b.volume||0),last=clean[clean.length-1],price=last.close;
+  const s50=sma(c,50),s200=sma(c,200),s50prev=sma(c,50,c.length-21);
+  const r=rsi(c),a=atr(clean),atrPct=a?a/price:null;
+  const ema12=emaSeries(c,12),ema26=emaSeries(c,26);
+  const macdLine=c.map((_,i)=>ema12[i]-ema26[i]),sigLine=emaSeries(macdLine,9);
+  const macd=macdLine[macdLine.length-1],signal=sigLine[sigLine.length-1],hist=macd-signal,histPrev=macdLine[macdLine.length-2]-sigLine[sigLine.length-2];
+  const yr=clean.slice(-252),hi52=Math.max.apply(null,yr.map(b=>b.high)),lo52=Math.min.apply(null,yr.map(b=>b.low));
+  const avgVol20=sma(v,20,c.length-2),relVol=avgVol20&&v[v.length-1]?v[v.length-1]/avgVol20:null;
+  const support=Math.min.apply(null,clean.slice(-20).map(b=>b.low));
+  const resistance=Math.max.apply(null,clean.slice(-60).map(b=>b.high));
+  const r1m=ret(c,21),r3m=ret(c,63),r6m=ret(c,126);
+  const stretched=!!(r!==null&&r>75&&s50!==null&&a&&price>s50+2*a);
+  const flags=[];let conf=100;
+  /* --- Trend /25 --- */
+  let trend=0;const trendNotes=[];
+  if(s50!==null){const d=price/s50-1;trend+=clamp(4+d*160,0,8);trendNotes.push(price>s50?"Above 50DMA ("+pct(d)+")":"Below 50DMA ("+pct(d)+")");}
+  else{trend+=4;conf-=12;flags.push("No 50DMA yet (short history)");}
+  if(s200!==null){const d=price/s200-1;trend+=clamp(4+d*80,0,8);trendNotes.push(price>s200?"Above 200DMA ("+pct(d)+")":"Below 200DMA ("+pct(d)+")");}
+  else{trend+=4;conf-=14;flags.push("No 200DMA (under ~10 months of bars) — long trend unproven");}
+  if(s50!==null&&s200!==null){trend+=s50>s200?5:clamp(2.5+(s50/s200-1)*120,0,2.5);trendNotes.push(s50>s200?"50DMA above 200DMA (uptrend structure)":"50DMA below 200DMA (downtrend structure)");}
+  else trend+=2.5;
+  if(s50!==null&&s50prev){const sl=s50/s50prev-1;trend+=clamp(2+sl*160,0,4);trendNotes.push("50DMA slope "+pct(sl)+" / month");}
+  else trend+=2;
+  /* --- Momentum /20 --- */
+  let mom=0;const momNotes=[];
+  if(r!==null){
+    if(r>=50&&r<=68)mom+=10;else if(r>68&&r<=75)mom+=7.5;else if(r>75&&r<=82)mom+=4;else if(r>82)mom+=2;
+    else if(r>=42)mom+=7;else if(r>=35)mom+=4.5;else if(r>=28)mom+=3;else mom+=2;
+    momNotes.push("RSI "+r.toFixed(0)+(r>75?" — stretched":r>=50?" — healthy momentum":r<35?" — weak / oversold":" — neutral"));
+  }else{mom+=5;conf-=8;flags.push("RSI unavailable");}
+  mom+=hist>0?5:clamp(2.5+hist/(a||price*0.02)*2.5,0,2.5);
+  mom+=macd>0?3:clamp(1.5+macd/(a||price*0.02),0,1.5);
+  mom+=hist>histPrev?2:0.5;
+  momNotes.push("MACD "+(hist>0?"above signal":"below signal")+(hist>histPrev?", histogram improving":", histogram fading"));
+  /* --- Volume /10 --- */
+  let vol=5;const volNotes=[];
+  const upDay=clean.length>1&&price>=clean[clean.length-2].close;
+  const vol5=sma(v,5),volBase=sma(v,20,c.length-6);
+  const relVol5=vol5&&volBase?vol5/volBase:null;
+  const dir5=c.length>5?price/c[c.length-6]-1:0;
+  if(relVol5!==null){
+    vol=5+clamp((relVol5-1)*5,-2,3)*(dir5>=0?1:-1);
+    volNotes.push("5-day volume "+relVol5.toFixed(2)+"× the prior 20-day base"+(relVol5>1.3?(dir5>=0?" while price rises — accumulation":" while price falls — distribution"):" — unremarkable"));
+    if(relVol!==null)volNotes.push("latest day "+relVol.toFixed(2)+"× average");
+  }else{conf-=6;flags.push("Volume missing — volume component neutral");}
+  let upV=0,dnV=0;for(let i=Math.max(1,clean.length-20);i<clean.length;i++){if(c[i]>=c[i-1])upV+=v[i];else dnV+=v[i];}
+  if(upV+dnV>0){const share=upV/(upV+dnV);vol+=clamp((share-0.5)*4,-2,2);
+    volNotes.push("20d up-volume share "+Math.round(share*100)+"%");}
+  vol=clamp(vol,0,10);
+  /* --- Relative strength /15 --- */
+  let rs=7.5,rsLabel,rsNotes=[];
+  if(opts.benchBars&&opts.benchBars.length>70){
+    const bc=opts.benchBars.map(b=>b.close),b3=ret(bc,63),b6=ret(bc,126);
+    const ex3=(r3m!==null&&b3!==null)?r3m-b3:null,ex6=(r6m!==null&&b6!==null)?r6m-b6:null;
+    const ex=ex3!==null&&ex6!==null?ex3*0.6+ex6*0.4:(ex3!==null?ex3:ex6);
+    if(ex!==null){rs=clamp(7.5+ex*55,0,15);rsLabel="vs "+(opts.benchLabel||"benchmark");
+      rsNotes.push("Excess return vs "+(opts.benchLabel||"benchmark")+": 3m "+pct(ex3)+", 6m "+pct(ex6));}
+    else{conf-=8;flags.push("Benchmark history too short");}
+  }else{
+    conf-=10;rsLabel="own 6m momentum (no benchmark fetched)";
+    if(r6m!==null){rs=clamp(7.5+r6m*32,0,15);rsNotes.push("Own 6-month return "+pct(r6m)+" (benchmark unavailable — labelled fallback)");}
+    flags.push("Relative strength uses own 6m return — benchmark fetch unavailable");
+  }
+  /* --- Quality /15 + Valuation /10: no fundamentals in Safari mode --- */
+  const quality=7.5,valuation=5;conf-=18;
+  flags.push("No fundamentals in Safari mode — quality & valuation neutral 50%");
+  /* --- Catalyst / risk /5 --- */
+  let cat=2.5;const catNotes=["Earnings date unknown in Safari mode — check before acting"];
+  if(atrPct!==null){cat+=atrPct<0.015?2.5:atrPct<0.025?2.1:atrPct<0.04?1.4:atrPct<0.06?0.7:0.2;
+    catNotes.push("ATR "+(atrPct*100).toFixed(1)+"% of price per day"+(atrPct>0.04?" — very volatile, size down":""));}
+  else conf-=5;
+  const parts=[
+    {key:"Trend",score:trend,max:25,notes:trendNotes},
+    {key:"Momentum",score:mom,max:20,notes:momNotes},
+    {key:"Volume",score:vol,max:10,notes:volNotes},
+    {key:"Rel. strength",score:rs,max:15,notes:rsNotes,label:rsLabel},
+    {key:"Quality",score:quality,max:15,notes:["Neutral 50% — no fundamentals in Safari mode"],neutral:true},
+    {key:"Valuation",score:valuation,max:10,notes:["Neutral 50% — no fundamentals in Safari mode"],neutral:true},
+    {key:"Catalyst / risk",score:cat,max:5,notes:catNotes}];
+  const score=Math.round(clamp(parts.reduce((s,p)=>s+p.score,0),0,100));
+  if(clean.length<200)conf-=Math.round((200-clean.length)/200*10);
+  conf=clamp(Math.round(conf),25,95);
+  /* --- Verdict --- */
+  const hold=opts.holding||{},qty=Number(hold.qty)||0,avgCost=Number(hold.avg)||0,holder=qty>0;
+  const profitPct=holder&&avgCost>0?price/avgCost-1:null;
+  let code,headline,why;
+  if(score>=68&&!stretched){code="BUY_NOW";headline=holder?"HOLD — ADD":"BUY NOW";
+    why="Score "+score+" with trend and momentum aligned and price not stretched. The setup pays you to act, with the stop below defining the risk.";}
+  else if(score>=68&&stretched){code="BUY_THE_DIP";headline=holder?"HOLD — DON'T CHASE":"BUY THE DIP";
+    why="Strong stock (score "+score+") but stretched: RSI "+(r?r.toFixed(0):"—")+" and >2 ATR above the 50DMA. Chasing here buys someone else's exit — wait for the entry zone.";}
+  else if(score>=58){code="BUY_THE_DIP";headline=holder?"HOLD — ADD ON DIP":"BUY THE DIP";
+    why="Score "+score+": constructive but not a chase. Buy the planned zone near support / the 50DMA, where the stop is close and the reward-to-risk works.";}
+  else if(score>=45){
+    if(stretched&&holder&&(profitPct===null||profitPct>0.15)){code="TRIM";headline="TRIM";
+      why="Mid score ("+score+") but stretched"+(profitPct!==null?" with "+pct(profitPct)+" profit":"")+". Sell part into strength; keep the rest with a stop.";}
+    else if(stretched&&!holder){code="WAIT";headline="WAIT";
+      why="Mid score ("+score+") and stretched (RSI "+(r?r.toFixed(0):"—")+", >2 ATR above 50DMA). No edge buying here; reassess at the 50DMA.";}
+    else{code="HOLD";headline=holder?"HOLD":"HOLD — WATCH";
+      why="Score "+score+": no decisive edge either way. "+(holder?"Keep the position, respect the stop, add only on a dip into the zone.":"Not a buy yet — watch for a dip into the zone or a score push above 58.");}
+  }
+  else{code="SELL";headline=holder?"SELL":"DON'T BUY";
+    why="Score "+score+": trend/momentum are against you. "+(holder?"Exit or cut hard — capital tied here is not being paid for its risk.":"Stay out. A cheap-looking price in a downtrend is how accounts bleed.");}
+  if(holder&&code==="HOLD"&&stretched&&profitPct!==null&&profitPct>0.3){code="TRIM";headline="TRIM";
+    why="Stretched with "+pct(profitPct)+" profit on a mid score ("+score+"). Bank part of the win; let the rest run behind a stop.";}
+  /* --- Plan: entry zone / stop / targets --- */
+  const zoneAnchor=s50!==null?s50-a*0.5:support;
+  let zoneLow=Math.min(support,zoneAnchor),zoneHigh=Math.max(support,zoneAnchor);
+  if(zoneHigh>=price){zoneHigh=Math.min(price,Math.max(support,price-a*0.5));zoneLow=Math.min(zoneLow,zoneHigh-a*0.25);}
+  zoneLow=Math.max(zoneLow,price*0.5);
+  if(code==="BUY_NOW"){zoneLow=price-a*0.75;zoneHigh=price;} /* buy-now zone, not a far-away dip */
+  const entryRef=code==="BUY_NOW"?price:(zoneLow+zoneHigh)/2;
+  /* Stop below support, but risk clamped to 1–2.5 ATR so a far-away support
+     does not create a 25% stop (and a meaningless position size). */
+  const stopDist=clamp(entryRef-(support-a*0.5),1*a,2.5*a);
+  const stop=entryRef-stopDist;
+  const riskPerShare=stopDist;
+  const target1=(resistance>entryRef+1.5*riskPerShare&&resistance<entryRef+3*riskPerShare)
+    ?resistance:entryRef+2*riskPerShare;
+  const target2=Math.max(hi52>target1?hi52:0,entryRef+3.5*riskPerShare,target1+riskPerShare);
+  /* --- Position size --- */
+  let sizing=null;const cash=Number(opts.cash)||0,riskPct=Number(opts.riskPct)||0;
+  if(cash>0&&riskPct>0&&riskPerShare>0){
+    const riskDollars=cash*riskPct/100;
+    let shares=Math.floor(riskDollars/riskPerShare);
+    const capShares=Math.floor(cash/entryRef);
+    const capped=shares>capShares;shares=Math.min(shares,capShares);
+    sizing={shares:shares,cost:shares*entryRef,riskDollars:shares*riskPerShare,riskPct:riskPct,capped:capped};
+  }
+  /* --- Bull / bear --- */
+  const bull=[],bear=[];
+  if(s50!==null)(price>s50?bull:bear).push("Price "+(price>s50?"above":"below")+" the 50DMA ("+fmt(s50)+")");
+  if(s200!==null)(price>s200?bull:bear).push("Price "+(price>s200?"above":"below")+" the 200DMA ("+fmt(s200)+")");
+  if(r!==null){if(r>=50&&r<=72)bull.push("RSI "+r.toFixed(0)+" — momentum with room");else if(r>75)bear.push("RSI "+r.toFixed(0)+" — stretched, pullback risk");else if(r<40)bear.push("RSI "+r.toFixed(0)+" — momentum weak");}
+  (hist>0?bull:bear).push("MACD "+(hist>0?"above":"below")+" its signal line");
+  if(r6m!==null)(r6m>0?bull:bear).push("6-month return "+pct(r6m));
+  if(relVol!==null&&relVol>1.4)(upDay?bull:bear).push("Volume "+relVol.toFixed(2)+"× average on a "+(upDay?"up":"down")+" day");
+  const distHi=price/hi52-1;
+  if(distHi>-0.05)bull.push("Within "+Math.abs(distHi*100).toFixed(1)+"% of the 52-week high — leadership");else bear.push((Math.abs(distHi*100).toFixed(0))+"% below the 52-week high");
+  bear.push("No fundamentals/earnings in Safari mode — quality & valuation unverified");
+  /* --- When to sell / what changes it --- */
+  const sellRules=[
+    "Daily close below your stop "+fmt(stop)+" — exit, no debate, no averaging down.",
+    s50!==null?"Daily close below the 50DMA ("+fmt(s50)+") with the score under 45 — trend broken, sell.":"Score falls under 45 — sell / stay out.",
+    "RSI pushes above 80 while price is >2 ATR above the 50DMA — trim into strength.",
+    "Target 1 ("+fmt(target1)+") reached — take partial profit and raise the stop to entry.",
+    "Earnings / news breaks the thesis — the chart will not warn you first. Check the earnings date yourself."];
+  const changes=[];
+  if(code==="BUY_NOW")changes.push("A close below the 50DMA"+(s50!==null?" ("+fmt(s50)+")":"")+" or RSI >75 with price >2 ATR above it flips this to HOLD / BUY THE DIP.");
+  if(code==="BUY_THE_DIP")changes.push("Price reaching the zone "+fmt(zoneLow)+"–"+fmt(zoneHigh)+" turns this into an actionable buy; a score drop under 45 cancels it.");
+  if(code==="HOLD"||code==="WAIT")changes.push("Score ≥58 (trend + momentum improving) upgrades to BUY THE DIP; ≥68 not stretched is BUY NOW. Score <45 is SELL / DON'T BUY.");
+  if(code==="SELL")changes.push("Reclaiming the 50DMA"+(s50!==null?" ("+fmt(s50)+")":"")+" with RSI back over 50 and score ≥58 would rebuild a buy case. Until then: no.");
+  if(code==="TRIM")changes.push("A pullback to the 50DMA that holds, with score back ≥58, ends the trim — hold/add again.");
+  changes.push("Fundamentals or an earnings surprise can override any chart score — verify outside Safari mode before real money.");
+  return{symbol:opts.symbol||"",price:price,date:last.date,bars:clean.length,score:score,confidence:conf,
+    code:code,headline:headline,why:why,parts:parts,flags:flags,stretched:stretched,holder:holder,profitPct:profitPct,
+    ind:{s50:s50,s200:s200,rsi:r,macd:macd,signal:signal,hist:hist,atr:a,atrPct:atrPct,hi52:hi52,lo52:lo52,
+      distHi:distHi,relVol:relVol,support:support,resistance:resistance,r1m:r1m,r3m:r3m,r6m:r6m},
+    plan:{zoneLow:zoneLow,zoneHigh:zoneHigh,entryRef:entryRef,stop:stop,target1:target1,target2:target2,riskPerShare:riskPerShare},
+    sizing:sizing,bull:bull,bear:bear,sellRules:sellRules,changes:changes,barsData:clean};
+}
+/* CSV import: Yahoo / Stooq / generic Date,Open,High,Low,Close,Volume */
+function parseCSV(text){
+  const lines=text.trim().split(/\r?\n/);if(lines.length<2)return[];
+  const head=lines[0].toLowerCase().split(/[,\t;]/).map(s=>s.trim().replace(/["']/g,""));
+  const idx=n=>head.findIndex(h=>h.indexOf(n)>=0);
+  const di=Math.max(0,idx("date")),oi=idx("open"),hi=idx("high"),li=idx("low"),ci=idx("close"),vi=idx("vol");
+  const out=[];
+  for(let i=1;i<lines.length;i++){
+    const p=lines[i].split(/[,\t;]/).map(s=>s.trim().replace(/["$]/g,""));
+    if(p.length<5)continue;
+    const close=parseFloat(ci>=0?p[ci]:p[4]);if(!isFinite(close)||close<=0)continue;
+    out.push({date:p[di],open:parseFloat(oi>=0?p[oi]:p[1])||close,high:parseFloat(hi>=0?p[hi]:p[2])||close,
+      low:parseFloat(li>=0?p[li]:p[3])||close,close:close,volume:parseFloat(vi>=0?p[vi]:p[5])||0});
+  }
+  return out.sort((x,y)=>x.date<y.date?-1:1);
+}
+function normalizeSymbol(raw){
+  let s=(raw||"").trim().toUpperCase().replace(/\s+/g,"");
+  if(!s)return"";
+  if(/^[A-Z0-9.\-^=]+$/.test(s))return s.replace(/\./g,m=>m); /* keep .TO/.V/.CN, BRK-B */
+  return s;
+}
+function isCanadian(sym){return /\.(TO|V|CN|NE)$/.test(sym);}
+function stooqSymbol(sym){
+  if(isCanadian(sym))return sym.toLowerCase();           /* ry.to, shop.to (unverified live — see report) */
+  return sym.toLowerCase().replace(/-/g,".")+".us";      /* aapl.us, brk.b.us */
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={analyse:analyse,parseCSV:parseCSV,normalizeSymbol:normalizeSymbol,stooqSymbol:stooqSymbol,isCanadian:isCanadian,rsi:rsi,atr:atr,sma:sma};}
+</script>
+<script>
+"use strict";
+/* ================= UI + data fetching (browser only) ================= */
+if(typeof document!=="undefined"){
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const x=localStorage.getItem("ss_"+k);return x?JSON.parse(x):d;}catch(e){return d;}},
+             set(k,v){try{localStorage.setItem("ss_"+k,JSON.stringify(v));}catch(e){}}};
+const QUICK=["AAPL","NVDA","MSFT","SHOP.TO","RY.TO","XIU.TO","SPY"];
+let lastResult=null,lastSymbol="";
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function setStatus(msg,err){const el=$("status");el.textContent=msg;el.className=err?"err":"";}
+function timeoutFetch(url,ms){
+  const ctl=("AbortController" in window)?new AbortController():null;
+  const t=ctl?setTimeout(()=>ctl.abort(),ms||16000):null;
+  return fetch(url,ctl?{signal:ctl.signal}:{}).then(r=>{if(t)clearTimeout(t);return r;})
+    .catch(e=>{if(t)clearTimeout(t);throw e;});
+}
+/* Yahoo chart JSON -> bars */
+function yahooBars(json){
+  const r=json&&json.chart&&json.chart.result&&json.chart.result[0];
+  if(!r||!r.timestamp)throw new Error("Yahoo returned no data (bad ticker?)");
+  const q=r.indicators.quote[0],out=[];
+  for(let i=0;i<r.timestamp.length;i++){
+    if(q.close[i]==null)continue;
+    out.push({date:new Date(r.timestamp[i]*1000).toISOString().slice(0,10),
+      open:q.open[i]||q.close[i],high:q.high[i]||q.close[i],low:q.low[i]||q.close[i],
+      close:q.close[i],volume:q.volume[i]||0});
+  }
+  if(out.length<30)throw new Error("Too few bars returned ("+out.length+")");
+  return{bars:out,currency:(r.meta&&r.meta.currency)||"",name:(r.meta&&r.meta.symbol)||""};
+}
+/* CORS evidence (2026-12-25, curl with Origin header): Yahoo & Stooq send NO
+   Access-Control-Allow-Origin -> direct browser fetch is blocked everywhere.
+   corsproxy.link returns ACAO:* (incl. Origin:null) and was reliable 10/10;
+   AllOrigins /get echoes the origin but was flaky (500/522/timeouts). */
+async function fetchYahooViaCorsProxy(sym){
+  const target="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=2y&interval=1d";
+  const res=await timeoutFetch("https://corsproxy.link/?"+encodeURIComponent(target));
+  if(!res.ok)throw new Error("CORS relay HTTP "+res.status);
+  return yahooBars(await res.json());
+}
+async function fetchYahooViaAllOrigins(sym){
+  const target="https://query2.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=2y&interval=1d";
+  const res=await timeoutFetch("https://api.allorigins.win/get?url="+encodeURIComponent(target));
+  if(!res.ok)throw new Error("AllOrigins HTTP "+res.status);
+  const wrap=await res.json();
+  return yahooBars(JSON.parse(wrap.contents));
+}
+async function fetchStooqViaRelay(sym){
+  const target="https://stooq.com/q/d/l/?s="+encodeURIComponent(stooqSymbol(sym))+"&i=d";
+  const res=await timeoutFetch("https://corsproxy.link/?"+encodeURIComponent(target));
+  if(!res.ok)throw new Error("CORS relay HTTP "+res.status);
+  const text=await res.text();
+  if(/^\s*</.test(text))throw new Error("Stooq returned a bot-check page, not CSV");
+  const bars=parseCSV(text).slice(-520);
+  if(bars.length<30)throw new Error("Stooq: no/insufficient data for "+stooqSymbol(sym));
+  return{bars:bars,currency:isCanadian(sym)?"CAD":"USD",name:sym};
+}
+async function fetchBars(sym,onStep){
+  const attempts=[
+    ["Yahoo via CORS relay",()=>fetchYahooViaCorsProxy(sym)],
+    ["Yahoo via AllOrigins relay (backup)",()=>fetchYahooViaAllOrigins(sym)],
+    ["Stooq CSV via CORS relay",()=>fetchStooqViaRelay(sym)]];
+  let lastErr=null;
+  for(const pair of attempts){
+    try{if(onStep)onStep("Fetching "+sym+" — "+pair[0]+"…");
+      const out=await pair[1]();out.source=pair[0];return out;}
+    catch(e){lastErr=e;}
+  }
+  const cached=store.get("bars_"+sym,null);
+  if(cached&&cached.bars&&cached.bars.length>=30)
+    return{bars:cached.bars,currency:cached.currency||"",source:"cached copy from "+cached.savedAt+" (live fetch failed: "+(lastErr?lastErr.message:"?")+")"};
+  throw lastErr||new Error("All data sources failed");
+}
+function inputs(){
+  return{cash:parseFloat($("cash").value)||0,riskPct:parseFloat($("risk").value)||0,
+    holding:{qty:parseFloat($("qty").value)||0,avg:parseFloat($("avg").value)||0}};
+}
+function saveInputs(){store.set("inputs",{cash:$("cash").value,risk:$("risk").value,qty:$("qty").value,avg:$("avg").value});}
+async function run(symRaw,importedBars,importedLabel){
+  const sym=normalizeSymbol(symRaw);
+  if(!sym&&!importedBars){setStatus("Type a ticker first — e.g. AAPL or SHOP.TO.",true);return;}
+  $("go").disabled=true;
+  try{
+    let data;
+    if(importedBars){data={bars:importedBars,currency:isCanadian(sym)?"CAD":"USD",source:importedLabel||"imported CSV"};}
+    else data=await fetchBars(sym,m=>setStatus(m));
+    if(!importedBars&&sym)store.set("bars_"+sym,{bars:data.bars,currency:data.currency,savedAt:new Date().toLocaleString()});
+    const benchSym=isCanadian(sym)?"XIU.TO":"SPY";
+    let bench=null,benchLabel=benchSym;
+    if(sym!==benchSym){
+      setStatus("Got "+sym+" ("+data.bars.length+" bars). Fetching benchmark "+benchSym+"…");
+      try{bench=(await fetchBars(benchSym)).bars;}catch(e){bench=null;}
+    }
+    const inp=inputs();saveInputs();
+    const res=analyse(data.bars,{symbol:sym||"CSV",benchBars:bench,benchLabel:benchLabel,
+      holding:inp.holding,cash:inp.cash,riskPct:inp.riskPct});
+    if(res.error){setStatus(res.error,true);return;}
+    res.currency=data.currency;res.source=data.source;res.fetchedAt=new Date();
+    lastResult=res;lastSymbol=sym;
+    render(res);
+    setStatus(sym+" · "+res.bars+" daily bars to "+res.date+" · "+data.source+". Delayed / end-of-day data — not a live quote.");
+    addWatch(sym,res);
+  }catch(e){
+    setStatus("Could not fetch "+sym+": "+e.message+"\nIf you opened this from the Files app, Safari may be blocking the fetch (file://). Fixes: host this one file on GitHub Pages and open that link, or use “Import a CSV” above — it works offline.",true);
+  }finally{$("go").disabled=false;}
+}
+function vClass(code){return code==="BUY_NOW"?"v-buy":code==="BUY_THE_DIP"?"v-dip":code==="SELL"?"v-sell":code==="TRIM"?"v-trim":code==="WAIT"?"v-wait":"v-hold";}
+function barClass(p){if(p.neutral)return"neutral";const f=p.score/p.max;return f>=0.62?"":f>=0.45?"mid":"low";}
+function render(r){
+  const cur=r.currency?(" "+r.currency):"",ind=r.ind,plan=r.plan;
+  const barsHtml=r.parts.map(p=>
+    '<div class="barRow"><div>'+esc(p.key)+(p.label?'<div class="mut" style="font-size:11px">'+esc(p.label)+'</div>':"")+'</div>'+
+    '<div class="barTrack"><div class="barFill '+barClass(p)+'" style="width:'+Math.round(p.score/p.max*100)+'%"></div></div>'+
+    '<div style="text-align:right">'+p.score.toFixed(1)+'/'+p.max+'</div></div>'+
+    '<div class="mut" style="margin:-4px 0 6px 128px;font-size:12px">'+esc(p.notes.join(" · "))+'</div>').join("");
+  const stat=(k,v,n)=>'<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(n?'<div class="n">'+n+'</div>':"")+'</div>';
+  const sizingHtml=r.sizing?
+    '<p style="margin:8px 0 0"><b>Position size:</b> '+r.sizing.shares.toLocaleString()+' shares ≈ $'+fmt(r.sizing.cost,0)+
+    ' at the reference entry — risking $'+fmt(r.sizing.riskDollars,0)+' ('+r.sizing.riskPct+'% of cash) if the stop hits.'+
+    (r.sizing.capped?' Capped by available cash, not by risk.':'')+'</p>'
+    :'<p class="mut" style="margin:8px 0 0">Add cash + risk % above to get an exact share count from the stop distance.</p>';
+  const holderHtml=r.holder?'<span class="pill">Holder mode'+(r.profitPct!==null?' · P/L <b>'+pct(r.profitPct)+'</b>':"")+'</span>':"";
+  $("result").innerHTML=
+  '<section class="card">'+
+    '<div class="mut">'+esc(r.symbol)+cur+' · $'+fmt(r.price)+' · last bar '+esc(r.date)+' · delayed daily data</div>'+
+    '<div class="verdict '+vClass(r.code)+'">'+esc(r.headline)+'</div>'+
+    '<div class="scoreRow"><div class="score">'+r.score+'<small>/100</small></div>'+
+    '<span class="pill">Confidence <b>'+r.confidence+'%</b></span>'+holderHtml+
+    (r.stretched?'<span class="pill" style="color:var(--amber)">Stretched</span>':"")+'</div>'+
+    '<p style="margin:10px 0 0">'+esc(r.why)+'</p>'+
+    (r.flags.length?'<div class="warn"><b>Confidence limits:</b> '+esc(r.flags.join(" · "))+'</div>':"")+
+  '</section>'+
+  '<section class="card"><h2>Score breakdown</h2>'+barsHtml+'</section>'+
+  '<section class="card"><h2>Chart — price, 50/200DMA, entry zone, stop, target</h2>'+
+    '<canvas id="chart" width="1000" height="560"></canvas>'+
+    '<div class="legend"><span style="color:var(--mint)">—</span> Price &nbsp;<span style="color:var(--amber)">—</span> 50DMA &nbsp;<span style="color:var(--blue)">—</span> 200DMA &nbsp;<span style="color:#8FE8BE">▦</span> Entry zone &nbsp;<span style="color:var(--coral)">- -</span> Stop &nbsp;<span style="color:var(--mint)">- -</span> Target 1</div>'+
+  '</section>'+
+  '<section class="card"><h2>The plan</h2><div class="plan">'+
+    stat("Entry zone","$"+fmt(plan.zoneLow)+" – $"+fmt(plan.zoneHigh),r.code==="BUY_NOW"?"Or buy now ≈ $"+fmt(r.price)+" with the same stop":"Wait for price here; reference $"+fmt(plan.entryRef))+
+    stat("Stop loss","$"+fmt(plan.stop),"Risk $"+fmt(plan.riskPerShare)+" / share from reference entry")+
+    stat("Targets","$"+fmt(plan.target1)+" / $"+fmt(plan.target2),"Target 1 ≈ 2R / resistance · Target 2 ≈ 3.5R / 52w high")+
+  '</div>'+sizingHtml+'</section>'+
+  '<section class="card"><h2>Key numbers</h2><div class="grid">'+
+    stat("RSI (14)",ind.rsi!==null?ind.rsi.toFixed(0):"—",ind.rsi>75?"Stretched":ind.rsi>=50?"Healthy momentum":"Weak / neutral")+
+    stat("MACD",fmt(ind.macd),"Signal "+fmt(ind.signal)+" · hist "+fmt(ind.hist))+
+    stat("ATR (14)","$"+fmt(ind.atr),ind.atrPct!==null?(ind.atrPct*100).toFixed(1)+"% of price / day":"")+
+    stat("52-week range","$"+fmt(ind.lo52)+" – $"+fmt(ind.hi52),pct(ind.distHi)+" from high")+
+    stat("Relative volume",ind.relVol!==null?ind.relVol.toFixed(2)+"×":"—","vs 20-day average")+
+    stat("Returns","1m "+pct(ind.r1m),"3m "+pct(ind.r3m)+" · 6m "+pct(ind.r6m))+
+    stat("50DMA / 200DMA","$"+fmt(ind.s50),"200DMA $"+fmt(ind.s200))+
+    stat("Support / resistance","$"+fmt(ind.support),"Resistance $"+fmt(ind.resistance))+
+  '</div></section>'+
+  '<section class="card"><h2>Bull case</h2><ul class="bull">'+r.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul>'+
+    '<h3>Bear case</h3><ul class="bear">'+r.bear.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></section>'+
+  '<section class="card"><h2>When to sell</h2><ul>'+r.sellRules.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul>'+
+    '<h3>What changes this verdict</h3><ul>'+r.changes.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul>'+
+    '<p class="mut">Data: '+esc(r.source)+' · fetched '+esc(r.fetchedAt.toLocaleString())+' · last bar '+esc(r.date)+' (delayed / end-of-day, not live). Paper / educational only — not financial advice.</p></section>';
+  $("result").classList.remove("hidden");
+  drawChart(r);
+  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function drawChart(r){
+  const cv=$("chart");if(!cv)return;const ctx=cv.getContext("2d");
+  const W=cv.width,H=cv.height,padL=8,padR=92,padT=16,padB=30;
+  const data=r.barsData.slice(-260),closes=r.barsData.map(b=>b.close),off=r.barsData.length-data.length;
+  const s50=data.map((_,i)=>sma(closes,50,off+i)),s200=data.map((_,i)=>sma(closes,200,off+i));
+  let lo=Math.min.apply(null,data.map(b=>b.low).concat([r.plan.stop,r.plan.zoneLow]));
+  let hi=Math.max.apply(null,data.map(b=>b.high).concat([r.plan.target1]));
+  const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
+  const X=i=>padL+(W-padL-padR)*(i/(data.length-1)),Y=p=>padT+(H-padT-padB)*(1-(p-lo)/(hi-lo));
+  ctx.clearRect(0,0,W,H);
+  /* entry zone band */
+  ctx.fillStyle="rgba(61,220,151,0.13)";
+  ctx.fillRect(padL,Y(r.plan.zoneHigh),W-padL-padR,Y(r.plan.zoneLow)-Y(r.plan.zoneHigh));
+  const hline=(p,color,label,dash)=>{
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash||[]);
+    ctx.beginPath();ctx.moveTo(padL,Y(p));ctx.lineTo(W-padR,Y(p));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=color;ctx.font="600 21px -apple-system,sans-serif";
+    ctx.fillText(label,W-padR+8,Y(p)+7);ctx.fillText(fmt(p),W-padR+8,Y(p)+30);};
+  hline(r.plan.stop,"#FF6B5E","STOP",[9,7]);
+  hline(r.plan.target1,"#3DDC97","TGT 1",[9,7]);
+  ctx.fillStyle="#8FE8BE";ctx.font="600 21px -apple-system,sans-serif";
+  ctx.fillText("ZONE",W-padR+8,Y((r.plan.zoneLow+r.plan.zoneHigh)/2)+7);
+  const line=(arr,color,width)=>{
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin="round";ctx.beginPath();let started=false;
+    arr.forEach((p,i)=>{if(p===null||p===undefined)return;if(!started){ctx.moveTo(X(i),Y(p));started=true;}else ctx.lineTo(X(i),Y(p));});
+    ctx.stroke();};
+  line(s200,"#5EB1FF",2.5);line(s50,"#F5B544",2.5);line(data.map(b=>b.close),"#3DDC97",3.5);
+  ctx.fillStyle="#93A69E";ctx.font="20px -apple-system,sans-serif";
+  ctx.fillText(data[0].date,padL,H-6);
+  const lastDate=data[data.length-1].date;
+  ctx.fillText(lastDate,W-padR-ctx.measureText(lastDate).width,H-6);
+  ctx.fillText(fmt(hi),padL,padT+4);ctx.fillText(fmt(lo),padL,H-padB-4);
+}
+/* Watchlist */
+function addWatch(sym,res){
+  if(!sym)return;
+  let w=store.get("watch",[]).filter(x=>x.sym!==sym);
+  w.unshift({sym:sym,headline:res.headline,score:res.score,price:res.price,date:res.date});
+  store.set("watch",w.slice(0,20));renderWatch();
+}
+function renderWatch(){
+  const w=store.get("watch",[]);
+  $("watchCard").classList.toggle("hidden",!w.length);
+  $("watchlist").innerHTML=w.map(x=>
+    '<div class="watchItem"><div><b>'+esc(x.sym)+'</b> <span class="mut">$'+fmt(x.price)+' · '+esc(x.date)+'</span><br>'+
+    '<span class="mut">'+esc(x.headline)+' · score '+x.score+'</span></div>'+
+    '<button class="ghost" data-sym="'+esc(x.sym)+'">Analyse</button></div>').join("");
+  Array.prototype.forEach.call($("watchlist").querySelectorAll("button"),b=>
+    b.addEventListener("click",()=>{$("ticker").value=b.getAttribute("data-sym");run(b.getAttribute("data-sym"));}));
+}
+/* Wire up */
+$("quick").innerHTML=QUICK.map(s=>'<button class="chip" data-sym="'+s+'">'+s+'</button>').join("");
+Array.prototype.forEach.call($("quick").querySelectorAll("button"),b=>
+  b.addEventListener("click",()=>{$("ticker").value=b.getAttribute("data-sym");run(b.getAttribute("data-sym"));}));
+$("go").addEventListener("click",()=>run($("ticker").value));
+$("ticker").addEventListener("keydown",e=>{if(e.key==="Enter")run($("ticker").value);});
+["cash","risk","qty","avg"].forEach(id=>$(id).addEventListener("change",saveInputs));
+$("csvFile").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const bars=parseCSV(String(reader.result));
+    if(bars.length<30){setStatus("CSV parsed only "+bars.length+" usable rows — need Date,Open,High,Low,Close,Volume with 30+ rows.",true);return;}
+    const sym=normalizeSymbol($("ticker").value)||f.name.replace(/\.csv$/i,"").toUpperCase();
+    $("ticker").value=sym;
+    run(sym,bars,"imported CSV ("+f.name+")");
+  };
+  reader.readAsText(f);
+});
+const saved=store.get("inputs",null);
+if(saved){$("cash").value=saved.cash||"";$("risk").value=saved.risk||"";$("qty").value=saved.qty||"";$("avg").value=saved.avg||"";}
+renderWatch();
+}
+</script>
+</body>
+</html>

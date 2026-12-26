@@ -632,7 +632,7 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
         fresh = False
     pinned = {svc.listing_id(x["symbol"],selected) for x in svc.get_watchlist(device, selected)}
     for item in buy_rows:
-        item.update(decision="Research only", eligibility={"eligible":False,"reason":"Check a saved setup before acting."})
+        item.update(eligibility={"eligible":False,"reason":"Check a saved setup before acting."})
     buy_rows.sort(key=lambda x:x["listing_id"] in pinned, reverse=True)
     iso = lambda value: datetime.fromtimestamp(value, timezone.utc).isoformat() if value else None
     note = "Daily scan candidates only. Signals are not guarantees and are not orders."

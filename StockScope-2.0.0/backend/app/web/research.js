@@ -19,6 +19,35 @@ export function renderNews(items,e,stamp){
   return `<article class="line">${source(n.url,n.title,e,meta)}<small>${e(meta)}</small>${n.summary?`<p>${e(n.summary)}</p>`:""}</article>`
  }).join("")+"<p><small>Headlines are potential catalysts from the named sources, not confirmed events. Open the source before treating one as a reason to act.</small></p>"
 }
+
+// Decision Engine v2 card: ONE headline verdict first, then the documented
+// 0-100 composite breakdown, levels and sell rules. Paper/educational only.
+export function renderDecision(card,e,cash){
+ if(!card||!card.verdict)return ""
+ const cur=card.currency||""
+ const tone=/BUY/.test(card.verdict)?"mint":/SELL|DON'T|TRIM/.test(card.verdict)?"danger":"amber"
+ const bar=(pct,label)=>`<div class="scorebar" role="img" aria-label="${e(label)} ${Math.round(pct)} of 100"><span style="width:${Math.max(0,Math.min(100,pct))}%"></span></div>`
+ const comps=(card.components||[]).map(x=>`<div class="comp"><span>${e(x.label)}${x.missing?" · missing, scored neutral":""}<small>${e((x.notes||[])[0]||"")}</small></span><b>${e(x.points)}/${e(x.max_points)}</b>${bar(x.pct,x.label)}</div>`).join("")
+ const list=(title,items)=>items?.length?`<h3>${title}</h3><ul>${items.map(x=>`<li>${e(x)}</li>`).join("")}</ul>`:""
+ const zone=card.entry_zone?`${cash(card.entry_zone[0],cur)}–${cash(card.entry_zone[1],cur)}`:"Unavailable"
+ return `<section class="decision-card" aria-label="Decision">
+ <p class="eyebrow">Decision · paper research</p>
+ <h1 class="${tone}">${e(card.sublabel||card.verdict)}</h1>
+ <p>${e(card.why||"")}</p>
+ <div class="row"><strong>Score ${e(card.score)}/100</strong><span>Confidence ${e(card.confidence)}% · not odds of profit</span></div>
+ ${bar(card.score,"Decision score")}
+ ${comps}
+ <div class="verdicts"><div class="chip timing"><small>Entry zone</small><strong>${zone}</strong></div>
+ <div class="chip"><small>Stop / invalidation</small><strong>${card.stop!=null?cash(card.stop,cur):"Unavailable"}</strong></div></div>
+ <p>Targets ${(card.targets||[]).map(t=>cash(t,cur)).join(" · ")||"unavailable"}${card.position_size?` · Paper size ${e(card.position_size.shares)} shares (${cash(card.position_size.position_value,cur)}, max loss at stop ${cash(card.position_size.max_loss_at_stop,cur)})`:""}</p>
+ ${list("Bull case",card.bull)}${list("Bear case",card.bear)}
+ ${list("Sell rules",card.sell_rules)}
+ <p><b>Next catalyst:</b> ${e(card.next_catalyst||"Unverified — check the earnings calendar.")}</p>
+ ${list("What changes the verdict",card.what_changes_verdict)}
+ ${card.limitations?.length?`<p class="amber">Limitations: ${e(card.limitations.join(" "))}</p>`:""}
+ <small>${e(card.disclaimer||"")}</small></section>`
+}
+
 const num=(v,suffix="")=>v==null||!Number.isFinite(+v)?"Unavailable":(+v).toLocaleString("en-CA",{maximumFractionDigits:2})+suffix
 const pctOf=v=>v==null||!Number.isFinite(+v)?"Unavailable":((Math.abs(+v)<=1.5?+v*100:+v)).toFixed(1)+"%"
 function canonical(m,s){return m+":"+s+(m==="CA"&&!/\.(TO|NE|CN|V)$/.test(s)?".TO":"")}
@@ -136,11 +165,12 @@ export async function detail(root,ctx,m,s,expanded=false){
  function paint(){
   const p=saved||d?.candidate
   const price=a?.quote?.price??p?.price
-  decision.innerHTML=`<h1>${e(d?.decision||saved?.state||"Checking evidence")}</h1>
+  const card=d?.decision_engine||a?.decision_engine
+  decision.innerHTML=`${card?renderDecision(card,e,c):`<h1>${e(d?.decision||saved?.state||"Checking evidence")}</h1>`}
    <p>${e(d?.reason||p?.reason||"Waiting for daily history.")}</p>
    <div class="row"><strong class="amount">${c(price,m==="CA"?"CAD":"USD")}</strong><span>${e(a?.quote?.delay_label||"Saved price")}</span></div>
    <small>${stamp(a?.quote?.as_of_utc||p?.source_times?.quote)} ET</small>
-   <div class="verdicts"><div class="chip timing"><small>Entry timing</small><strong>${e(d?.decision||saved?.state||"Checking evidence")}</strong></div>
+   <div class="verdicts"><div class="chip timing"><small>Entry timing</small><strong>${e(card?card.verdict+" · "+card.score+"/100":d?.decision||saved?.state||"Checking evidence")}</strong></div>
    <div class="chip"><small>Research rating</small><strong>${e(a?.verdict||p?.initial_verdict||"Pending")}</strong></div></div>
    <small>Rating judges the company; entry timing decides whether to act now.</small>
    ${!expanded&&p?`<button class="chartTap" data-go="chart/${e(key)}" aria-label="Expand daily chart. ${e(chartSummary(p.bars,p,{currency:p.currency}))}">${plot(p.bars,p,{compact:true,decorative:true,currency:p.currency})}</button>`:""}
@@ -267,12 +297,12 @@ function renderTechnical(ind,ctx){
 function renderChat(root,ctx,market,symbol,d,p,a,others){
  if(root.querySelector("textarea")?.value)return
  const {esc:e,api}=ctx
- root.innerHTML=`<h2>Ask about ${e(symbol)}</h2><div class="flow" role="group" aria-label="Quick questions"><button type="button">Why wait?</button><button type="button">What changed?</button><button type="button">What am I risking?</button><button type="button">Other ideas</button></div>
+ root.innerHTML=`<h2>Ask about ${e(symbol)}</h2><div class="flow" role="group" aria-label="Quick questions"><button type="button">Why this verdict?</button><button type="button">What changed?</button><button type="button">What am I risking?</button><button type="button">Other ideas</button></div>
  <form><label>Stock question<textarea name="question" required maxlength="1200"></textarea></label>
  <small>Only send stock questions to cloud AI. Keep personal details in Plan.</small><button class="wide">Ask</button></form><section id="answers" aria-live="polite"></section>`
  const answer=root.querySelector("section")
  const rules=i=>{
-  answer.innerHTML=i===2?risk(p,ctx):e(i===1?d?.change||"No prior assessment.":[d?.decision,d?.reason||p?.reason,p?.trigger,p?.failure,a?.key_risks?.[0]].filter(Boolean).join(" ")||"Wait for fresh evidence.")
+  answer.innerHTML=i===2?risk(p,ctx):e(i===1?d?.change||"No prior assessment.":d?.quick_answers?.why_wait||[d?.decision,d?.reason||p?.reason,p?.trigger,p?.failure,a?.key_risks?.[0]].filter(Boolean).join(" ")||"Checking evidence.")
  }
  root.querySelectorAll(".flow button").forEach((b,i)=>b.onclick=()=>{if(i===3){others.open=true;others.scrollIntoView()}else rules(i)})
  const history=[]

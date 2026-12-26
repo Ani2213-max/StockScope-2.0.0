@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from . import decision as decision_engine
 from . import service as svc, eligibility, money
 from .config import NVIDIA_API_KEY, GEMINI_API_KEY
 
@@ -78,6 +79,8 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     valid = bool(analysis.get("signal_valid")) and score is not None
     verdict = str(analysis.get("verdict") or "Insufficient data")
     policy = eligibility.assess(dict(analysis,market=market))
+    card = analysis.get("decision_engine") if isinstance(
+        analysis.get("decision_engine"), dict) else decision_engine.decide(analysis)
     currency = analysis.get("currency") or ("CAD" if market == "CA" else "USD")
 
     signal_status = "complete" if valid else "idle"
@@ -92,6 +95,9 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "eligibility": policy,
         "direction": "neutral",
         "verdict": verdict,
+        "headline_verdict": card["verdict"],
+        "decision_score": card["score"],
+        "decision_engine": card,
         "score": score,
         "confidence_pct": confidence_pct,
         "entry_range": plan.get("entry_range"),

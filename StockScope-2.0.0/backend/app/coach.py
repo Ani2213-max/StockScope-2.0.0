@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from . import decision as decision_engine
 from . import eligibility, money, monitor, service as svc
 from .db import db_session, cache_get, cache_set
 from .smart_money import get_smart_money
@@ -242,6 +243,10 @@ def model_safe_context(snapshot, plan=None):
         "listing_id": snapshot.get("listing_id"), "currency": snapshot.get("currency"),
         "price": snapshot.get("price"), "score": snapshot.get("score"),
         "verdict": snapshot.get("verdict"), "confidence": snapshot.get("confidence"),
+        "headline_verdict": (snapshot.get("decision_engine") or {}).get("verdict")
+            if isinstance(snapshot.get("decision_engine"), dict)
+            else snapshot.get("headline_verdict"),
+        "decision_score": snapshot.get("decision_score"),
         "data_coverage": snapshot.get("data_coverage"),
         "signal_valid": snapshot.get("signal_valid"),
         "quote": {k: quote.get(k) for k in (
@@ -339,12 +344,21 @@ def deterministic_answer(question, snapshot, plan=None, alternatives=None, now=N
                   f"the {plan.get('low')}–{plan.get('high')} zone; do not chase above "
                   f"{plan.get('limit')}. Recheck size and gap risk before acting. {label}")
     else:
-        reason = check.get("reason") or plan.get("reason") or plan.get("trigger") \
-            or "Wait for a completed close and stronger volume."
-        zone = (f" Watching {plan['low']}–{plan['high']} {currency}; a close below "
-                f"{plan['stop']} cancels it." if plan.get("low") is not None else "")
-        answer = (f"Wait on {symbol}: rating {verdict}, price {_money(price, currency)}. "
-                  f"{reason}{zone} {label}")
+        card = snapshot.get("decision_engine") if isinstance(
+            snapshot.get("decision_engine"), dict) else decision_engine.decide(snapshot)
+        zone = ""
+        if card.get("entry_zone"):
+            zone = (f" Entry zone {card['entry_zone'][0]:.2f}–{card['entry_zone'][1]:.2f} "
+                    f"{currency}; stop/invalidation {card['stop']:.2f}.")
+        if plan.get("low") is not None:
+            zone += (f" Saved plan zone {plan['low']}–{plan['high']} {currency}; "
+                     f"a close below {plan['stop']} cancels it.")
+        limits = (" Limitations: " + " ".join(card["limitations"][:2])
+                  if card.get("limitations") else "")
+        answer = (f"Verdict: {card['verdict']} on {symbol} — decision score "
+                  f"{card['score']:.0f}/100, confidence {card['confidence']:.0f}% "
+                  f"(not odds of profit), price {_money(price, currency)}. "
+                  f"{card['why']}{zone}{limits} {label}")
     return {"answer": answer, "deterministic": True, "provider": "rules",
             "eligible": bool(check.get("eligible")), "actionable": bool(
                 state == "Confirmed" and check.get("eligible")),

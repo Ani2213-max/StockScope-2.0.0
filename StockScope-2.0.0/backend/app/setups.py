@@ -17,6 +17,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import decision as decision_engine
 from . import eligibility as feed, money, service as svc, swing
 from .db import db_session, init_db
 from . import paper
@@ -452,18 +453,17 @@ def detail(owner,a,path):
     elif qty and price:
         change = f"Price is {price-basis:+.2f} per share versus your basis."
     state = (saved or {}).get("state")
-    if state in TERMINAL:
-        decision = state
-    elif qty:
-        decision = "Review an exit" if a.get("verdict") == "Avoid" or state == "Stop threatened" else "Hold"
-    elif not draft and not saved:
-        decision = "Insufficient data"
-    elif a.get("verdict") == "Avoid":
-        decision = "Avoid"
-    elif state == "Confirmed":
-        decision = "Paper setup confirmed"
-    else:
-        decision = "Wait for dip" if (saved or draft)["path"]=="pullback" else "Watch breakout"
+    # Decision Engine v2 headline: holder-aware, decisive, WAIT only when
+    # genuinely stretched.  The saved plan's own state stays separate in
+    # ``saved.state``; eligibility/disqualifier gates are unchanged.
+    free_cad = summary.get("free_cad")
+    risk_cad = summary.get("risk_cad")
+    card = decision_engine.decide(
+        a, position={"quantity": float(qty), "avg_cost": basis} if qty else None,
+        cash=free_cad if a.get("currency") == "CAD" else None,
+        risk_pct=(min(5.0, 100 * risk_cad / free_cad)
+                  if free_cad and risk_cad else None))
+    decision = card["verdict"]
     extension = (a.get("indicators") or {}).get("extension_atr")
     stretch = (f"{extension:+.2f} typical daily ranges from the 20-session average. Above +2 is stretched."
                if extension is not None else "Trend extension unavailable.")
@@ -475,7 +475,9 @@ def detail(owner,a,path):
              for name,question in (("why_wait","Why wait?"),
                                    ("what_changed","What changed?"),
                                    ("what_risking","What am I risking?"))}
-    return dict(version=1,saved=saved,candidate=draft,decision=decision,change=change,basis=basis,exposure=exposure,
+    return dict(version=1,saved=saved,candidate=draft,decision=decision,
+                headline_verdict=decision,decision_engine=card,plan_state=state,
+                change=change,basis=basis,exposure=exposure,
                 stretch=stretch,eligibility=feed.assess(a,now),
                 risk_warnings=feed.risk_warnings(a),quick_answers=quick,
                 strategy_label=feed.STRATEGY_LABEL,
@@ -496,7 +498,7 @@ def router_for(auth):
         plans = evaluate(owner,symbol,market,a)
         result = detail(owner,a,"pullback")
         if plans and plans[0]["state"] in TERMINAL:
-            result.update(saved=plans[0],decision=plans[0]["state"],reason=plans[0]["reason"])
+            result.update(saved=plans[0],plan_state=plans[0]["state"],reason=plans[0]["reason"])
         return result
 
     @router.get("/setups")

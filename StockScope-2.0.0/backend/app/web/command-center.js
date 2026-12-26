@@ -21,12 +21,15 @@ export function renderToday(root,ctx,data,plans){
   <button class="chartTap" id="expand" aria-label="Expand daily chart for ${e(p.symbol)}. ${e(chartSummary(p.bars||[],p,{currency:p.currency}))}">${plot(p.bars||[],p,{compact:true,decorative:true,currency:p.currency})}</button>
   <div class="row"><small class="mint">Zone ${p.low}–${p.high}</small><small class="danger">Cancel below ${p.stop}</small></div>`
  }else if(risk.length){
-  lead=`<span class="danger">Holding at risk · ${e(focus.symbol)}</span><h1>Review your position.</h1>
+  lead=`<span class="danger">Holding at risk · ${e(focus.symbol)}</span><h1>${e(focus.headline_verdict||focus.decision||"Review your position.")}${focus.decision_score!=null?" · "+e(focus.decision_score)+"/100":""}</h1>
   <p>Research rating: Avoid · score ${e(focus.score)}/100. Verify the latest price before changing your holding.</p><small>Assessment ${stamp(focus.snapshot_at)}</small>`
  }else if(m.due_pay){
   lead=`<span class="amber">Payday</span><h1>Confirm your pay.</h1><p>${m.due_pay} ${m.due_pay===1?"payday":"paydays"} due${m.next_pay?" · next pay "+e(day(m.next_pay)):""}. Expected pay adds C$0 until you confirm the deposit.</p>`
+ }else if(focus&&(focus.headline_verdict||focus.decision)){
+  const card=focus.decision_engine||{}
+  lead=`<span class="eyebrow">Today’s decision · ${e(focus.symbol)}</span><h1>${e(focus.headline_verdict||focus.decision)}${focus.decision_score!=null?" · "+e(focus.decision_score)+"/100":""}</h1><p>${e(card.why||"Open the stock for the score breakdown, entry zone and sell rules.")}</p>${card.entry_zone?`<div class="row"><small class="mint">Entry zone ${e(card.entry_zone[0])}–${e(card.entry_zone[1])}</small><small class="danger">Stop ${e(card.stop)}</small></div>`:""}`
  }else{
-  lead=`<span class="eyebrow">Today’s decision</span><h1>${focus?"Wait for a setup.":"Start with one stock."}</h1><p>${focus?e(focus.symbol)+" has no tracked entry. Check a zone and volume rule before risking cash.":"Find a company, review its price levels and save a plan. You can research without sharing financial details."}</p>`
+  lead=`<span class="eyebrow">Today’s decision</span><h1>${focus?"Review the verdict.":"Start with one stock."}</h1><p>${focus?e(focus.symbol)+" — open it for the decision score, entry zone and sell rules.":"Find a company, review its price levels and save a plan. You can research without sharing financial details."}</p>`
  }
  const pay=!plan&&!risk.length&&m.due_pay
  const next=s.next_check
@@ -44,7 +47,7 @@ export function renderToday(root,ctx,data,plans){
  <div id="health" aria-live="polite"></div>
  <h2>Opportunities</h2>${confirmed.slice(0,3).map(p=>row(p,"Paper · "+p.state,p.size.reward_risk+"× net R/R")).join("")||"<p class=muted>No confirmed setups. Keep your cash available.</p>"}
  <div class="row"><h2>Pinned watchlist</h2><button data-go="research" class="link">Add stock</button></div>
- ${watch.map(x=>row(x)).join("")||"<p class=muted>Pin a listing in Research.</p>"}
+ ${watch.map(x=>row(x,x.headline_verdict||x.decision,x.decision_score!=null?"Score "+x.decision_score+"/100":undefined)).join("")||"<p class=muted>Pin a listing in Research.</p>"}
  <button data-go="alerts" class="listing"><span>Monitoring · ${e(s.state)}<small>${s.covered} of ${s.requested} checked</small></span><span>Alerts →</span></button>
  <div id="diagnostics"></div>
  <details id="markets"><summary>Market indices &amp; news</summary><section aria-live="polite"></section></details>`
@@ -93,7 +96,8 @@ export async function center(root,ctx,market,symbol,refresh=false){
  <small>${stamp(d.generated_at)} ET · feed ${e(o.market_feed)} · ${e(o.quote_delay_label||"Quote delay not specified")} · risk engine ${e(o.risk_engine)}${o.data_stale?" · data may be stale":""}</small>
  ${(o.warnings||[]).map(w=>`<p class="amber">${e(w)}</p>`).join("")}
  <h2>Signal &amp; regime</h2>
- <div class="verdicts"><div class="chip timing"><small>Entry timing</small><strong>${e(d.signal.signal_state==="watch"?"Watch — no validated entry":"Research only — no validated entry")}</strong></div>
+ ${d.signal.headline_verdict?`<h1>${e(d.signal.headline_verdict)}${d.signal.decision_score!=null?" · "+e(d.signal.decision_score)+"/100":""}</h1><p>${e(d.signal.decision_engine?.why||"")}</p>`:""}
+ <div class="verdicts"><div class="chip timing"><small>Entry timing</small><strong>${e(d.signal.headline_verdict||(d.signal.signal_state==="watch"?"Watch — no validated entry":"Research only — no validated entry"))}</strong></div>
  <div class="chip"><small>Research rating</small><strong>${e(d.signal.verdict)}</strong></div></div>
  <p>Regime ${e(d.regime.current_regime||"unavailable")}${d.regime.vix!=null?" · VIX "+num(d.regime.vix):""}</p>
  <p>${e(d.signal.reasoning||"Reasoning unavailable.")}</p>

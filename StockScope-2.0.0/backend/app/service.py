@@ -13,6 +13,7 @@ from typing import Any
 
 import pandas as pd
 
+from . import decision as decision_engine
 from . import eligibility
 from .analysis import build_analysis, normalize_thresholds, normalize_weights
 from .config import CACHE_TTL_SECONDS, SCAN_THROTTLE_SECONDS
@@ -147,21 +148,21 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
 
 
 def _decision(a):
-    """Display decision: research rating is never an actionable entry.
+    """Attach Decision Engine v2 headline verdict (app.decision).
 
-    Only a saved paper setup confirmed through setups/swing may become
-    actionable; a Buy verdict on an eligible feed still waits for that
-    confirmation, and an ineligible feed cannot produce an entry at all.
-    Risk warnings are preserved regardless of eligibility.
+    One decisive verdict (BUY NOW / BUY THE DIP / HOLD / TRIM / SELL /
+    DON'T BUY / WAIT-rare) from the documented 0-100 composite.  Missing
+    bid/ask/delay/earnings degrade confidence, never block the verdict.
+    ``actionable`` stays False: only a saved paper setup confirmed
+    through setups/swing (eligibility + disqualifier, unchanged) may
+    become actionable.  Risk warnings are preserved regardless.
     """
     a["quote"] = eligibility.refresh_quote(a.get("quote") or {})
     a["eligibility"] = eligibility.assess(a)
     a["actionable"] = False
     a["strategy_label"] = eligibility.STRATEGY_LABEL
     a["risk_warnings"] = eligibility.risk_warnings(a)
-    a["decision"] = ("Insufficient data" if not a.get("signal_valid") else
-                     "Avoid" if a.get("verdict") == "Avoid" else "Wait for dip")
-    return a
+    return decision_engine.attach(a)
 
 
 def _compact(a: dict[str, Any]) -> dict[str, Any]:
@@ -318,10 +319,14 @@ def summarize(a: dict[str, Any]) -> dict[str, Any]:
     # eligible when saved must not keep presenting as eligible later.
     q = eligibility.refresh_quote(a.get("quote") or {})
     ind, f = a.get("indicators") or {}, a.get("fundamentals") or {}
+    card = a.get("decision_engine") if isinstance(a.get("decision_engine"), dict) \
+        else decision_engine.decide(a)
     return {"symbol": a["symbol"], "market": a["market"], "eligibility": eligibility.assess(a),
             "actionable": False, "strategy_label": eligibility.STRATEGY_LABEL,
             "risk_warnings": eligibility.risk_warnings(a),
-            "decision": a.get("decision"), "listing_id": listing_id(a["symbol"], a["market"]), "name": a.get("name"), "sector": a.get("sector"),
+            "decision": card["verdict"], "headline_verdict": card["verdict"],
+            "decision_score": card["score"], "decision_confidence": card["confidence"],
+            "decision_engine": card, "listing_id": listing_id(a["symbol"], a["market"]), "name": a.get("name"), "sector": a.get("sector"),
             "price": a.get("price"), "currency": a.get("currency"), "change_pct": q.get("change_pct"),
             "score": a.get("score"), "verdict": a.get("verdict"), "confidence": a.get("confidence"),
             "data_coverage": a.get("data_coverage"),
@@ -874,7 +879,7 @@ def home_view(market: str, device_id: str) -> dict[str, Any]:
     ranked = sorted([s for s in snaps if s["verdict"] in ("Strong Buy", "Buy") and s["signal_valid"]],
                     key=lambda s: (s["score"] or 0) * (s["confidence"] or 0), reverse=True)
     opps = [s for s in ranked if s["eligibility"]["eligible"]][:8]
-    research = [dict(s, decision="Research only") for s in ranked
+    research = [dict(s) for s in ranked
                 if not s["eligibility"]["eligible"]][:8]
     with_chg = [s for s in snaps if s.get("change_pct") is not None]
     movers = {"gainers": sorted(with_chg, key=lambda s: s["change_pct"], reverse=True)[:5],
