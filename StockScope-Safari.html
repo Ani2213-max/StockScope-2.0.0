@@ -614,7 +614,10 @@ const store={get(k,d){try{const x=localStorage.getItem("ss_"+k);return x?JSON.pa
              set(k,v){try{localStorage.setItem("ss_"+k,JSON.stringify(v));}catch(e){}},
              del(k){try{localStorage.removeItem("ss_"+k);}catch(e){}}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
-const PRESETS={CA:["SHOP.TO","RY.TO","XIU.TO","TD.TO","ENB.TO","CNR.TO"],US:["AAPL","MSFT","NVDA","AMZN","GOOGL","META","SPY"]};
+const DISCOVER_UNIVERSE={CA:[["SHOP.TO", "Shopify", "Tech"], ["RY.TO", "Royal Bank of Canada", "Banks"], ["TD.TO", "Toronto-Dominion Bank", "Banks"], ["BNS.TO", "Bank of Nova Scotia", "Banks"], ["BMO.TO", "Bank of Montreal", "Banks"], ["CM.TO", "CIBC", "Banks"], ["NA.TO", "National Bank", "Banks"], ["MFC.TO", "Manulife", "Insurance"], ["SLF.TO", "Sun Life", "Insurance"], ["BN.TO", "Brookfield Corporation", "Finance"], ["BAM.TO", "Brookfield Asset Management", "Finance"], ["ENB.TO", "Enbridge", "Energy"], ["CNQ.TO", "Canadian Natural Resources", "Energy"], ["SU.TO", "Suncor Energy", "Energy"], ["TRP.TO", "TC Energy", "Energy"], ["PPL.TO", "Pembina Pipeline", "Energy"], ["IMO.TO", "Imperial Oil", "Energy"], ["CVE.TO", "Cenovus Energy", "Energy"], ["TOU.TO", "Tourmaline Oil", "Energy"], ["WCP.TO", "Whitecap Resources", "Energy"], ["CNR.TO", "Canadian National Railway", "Transport"], ["CP.TO", "Canadian Pacific Kansas City", "Transport"], ["AC.TO", "Air Canada", "Transport"], ["WCN.TO", "Waste Connections", "Industrials"], ["MG.TO", "Magna International", "Industrials"], ["ATD.TO", "Alimentation Couche-Tard", "Consumer"], ["DOL.TO", "Dollarama", "Consumer"], ["L.TO", "Loblaw", "Consumer"], ["MRU.TO", "Metro", "Consumer"], ["QSR.TO", "Restaurant Brands", "Consumer"], ["CTC-A.TO", "Canadian Tire", "Consumer"], ["CSU.TO", "Constellation Software", "Tech"], ["OTEX.TO", "Open Text", "Tech"], ["GIB-A.TO", "CGI", "Tech"], ["TRI.TO", "Thomson Reuters", "Tech"], ["KXS.TO", "Kinaxis", "Tech"], ["LSPD.TO", "Lightspeed Commerce", "Tech"], ["DCBO.TO", "Docebo", "Tech"], ["HUT.TO", "Hut 8", "Crypto"], ["GLXY.TO", "Galaxy Digital", "Crypto"], ["DEFI.NE", "DeFi Technologies", "Crypto"], ["BCE.TO", "BCE", "Telecom"], ["T.TO", "Telus", "Telecom"], ["RCI-B.TO", "Rogers Communications", "Telecom"], ["FTS.TO", "Fortis", "Utilities"], ["EMA.TO", "Emera", "Utilities"], ["H.TO", "Hydro One", "Utilities"], ["ABX.TO", "Barrick Mining", "Materials"], ["AEM.TO", "Agnico Eagle Mines", "Materials"], ["FNV.TO", "Franco-Nevada", "Materials"], ["WPM.TO", "Wheaton Precious Metals", "Materials"], ["K.TO", "Kinross Gold", "Materials"], ["TECK-B.TO", "Teck Resources", "Materials"], ["NTR.TO", "Nutrien", "Materials"], ["XIU.TO", "iShares S&P/TSX 60 ETF", "ETF"], ["XIC.TO", "iShares Core S&P/TSX ETF", "ETF"], ["VFV.TO", "Vanguard S&P 500 ETF", "ETF"], ["XEQT.TO", "iShares Core Equity ETF", "ETF"], ["VDY.TO", "Vanguard FTSE Cdn High Dividend ETF", "ETF"], ["ZEB.TO", "BMO Equal Weight Banks ETF", "ETF"], ["XBB.TO", "iShares Core Canadian Bond ETF", "ETF"]],US:[["AAPL", "Apple", "Tech"], ["MSFT", "Microsoft", "Tech"], ["NVDA", "Nvidia", "Tech"], ["AMZN", "Amazon", "Consumer"], ["GOOGL", "Alphabet (Google)", "Tech"], ["META", "Meta Platforms (Facebook)", "Tech"], ["AVGO", "Broadcom", "Tech"], ["AMD", "Advanced Micro Devices", "Tech"], ["MU", "Micron Technology", "Tech"], ["INTC", "Intel", "Tech"], ["CRM", "Salesforce", "Tech"], ["ORCL", "Oracle", "Tech"], ["CSCO", "Cisco", "Tech"], ["IBM", "IBM", "Tech"], ["PLTR", "Palantir", "Tech"], ["ARM", "Arm Holdings", "Tech"], ["MRVL", "Marvell Technology", "Tech"], ["PANW", "Palo Alto Networks", "Tech"], ["CRWD", "CrowdStrike", "Tech"], ["SNOW", "Snowflake", "Tech"], ["NOW", "ServiceNow", "Tech"], ["INTU", "Intuit", "Tech"], ["AMAT", "Applied Materials", "Tech"], ["LRCX", "Lam Research", "Tech"], ["QCOM", "Qualcomm", "Tech"], ["TXN", "Texas Instruments", "Tech"], ["SMCI", "Super Micro Computer", "Tech"], ["TSLA", "Tesla", "Consumer"], ["NFLX", "Netflix", "Consumer"], ["COST", "Costco", "Consumer"], ["HD", "Home Depot", "Consumer"], ["WMT", "Walmart", "Consumer"], ["MCD", "McDonald's", "Consumer"], ["NKE", "Nike", "Consumer"], ["SBUX", "Starbucks", "Consumer"], ["DIS", "Disney", "Consumer"], ["UBER", "Uber", "Consumer"], ["ABNB", "Airbnb", "Consumer"], ["BKNG", "Booking Holdings", "Consumer"], ["TJX", "TJX Companies", "Consumer"], ["F", "Ford", "Consumer"], ["GM", "General Motors", "Consumer"], ["PG", "Procter & Gamble", "Consumer"], ["KO", "Coca-Cola", "Consumer"], ["PEP", "PepsiCo", "Consumer"], ["JPM", "JPMorgan Chase", "Banks"], ["BAC", "Bank of America", "Banks"], ["WFC", "Wells Fargo", "Banks"], ["GS", "Goldman Sachs", "Finance"], ["MS", "Morgan Stanley", "Finance"], ["SCHW", "Charles Schwab", "Finance"], ["BLK", "BlackRock", "Finance"], ["AXP", "American Express", "Finance"], ["V", "Visa", "Finance"], ["MA", "Mastercard", "Finance"], ["PYPL", "PayPal", "Finance"], ["COIN", "Coinbase", "Crypto"], ["MSTR", "Strategy (MicroStrategy)", "Crypto"], ["DEFT", "DeFi Technologies", "Crypto"], ["SHOP", "Shopify", "Tech"], ["UNH", "UnitedHealth", "Health"], ["LLY", "Eli Lilly", "Health"], ["JNJ", "Johnson & Johnson", "Health"], ["ABBV", "AbbVie", "Health"], ["TMO", "Thermo Fisher", "Health"], ["AMGN", "Amgen", "Health"], ["GILD", "Gilead Sciences", "Health"], ["ISRG", "Intuitive Surgical", "Health"], ["XOM", "Exxon Mobil", "Energy"], ["CVX", "Chevron", "Energy"], ["CAT", "Caterpillar", "Industrials"], ["GE", "GE Aerospace", "Industrials"], ["BA", "Boeing", "Industrials"], ["HON", "Honeywell", "Industrials"], ["UNP", "Union Pacific", "Transport"], ["BRK-B", "Berkshire Hathaway", "Finance"], ["SPY", "SPDR S&P 500 ETF", "ETF"], ["QQQ", "Invesco QQQ ETF", "ETF"], ["VOO", "Vanguard S&P 500 ETF", "ETF"], ["IWM", "iShares Russell 2000 ETF", "ETF"]]};
+const PRESETS={CA:DISCOVER_UNIVERSE.CA.map(x=>x[0]),US:DISCOVER_UNIVERSE.US.map(x=>x[0])};
+const SECTOR_OF={};Object.values(DISCOVER_UNIVERSE).flat().forEach(x=>SECTOR_OF[x[0]]=x[2]);
+const NAME_OF={};Object.values(DISCOVER_UNIVERSE).flat().forEach(x=>NAME_OF[x[0]]=x[1]);
 function defaultState(){return{
   profile:{name:"",cash:0,riskPct:1},
   portfolio:{settledCAD:0,settledUSD:0,reserved:0,tradeBudget:0,longBudget:0,lossBudget:0},
@@ -1113,10 +1116,81 @@ async function renderToday(){
   const snap={};ok.forEach(r=>snap[r.symbol]={code:r.code,headline:r.headline,score:r.score});
   S.lastVisit=snap;save();
 }
+
+/* --- Company-name search: search ANY stock (Ani 2026-12-26) ---
+   Yahoo finance search via working relays + embedded directory +
+   SEC company_tickers fallback. Results are selectable listings
+   (exchange + currency shown) — never silently guess a listing. */
+const EXCHANGE_INFO={NMS:["Nasdaq","USD"],NGM:["Nasdaq","USD"],NCM:["Nasdaq Capital Market","USD"],
+ NYQ:["NYSE","USD"],ASE:["NYSE American","USD"],PCX:["NYSE Arca","USD"],BTS:["Cboe BZX","USD"],
+ TOR:["TSX (Toronto)","CAD"],NEO:["Cboe Canada","CAD"],CNQ:["CSE (Canada)","CAD"],VAN:["TSX Venture","CAD"]};
+function normName(s){return String(s||"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9 ]+/g," ").replace(/\b(inc|corp|corporation|company|co|ltd|limited|the|class|common|stock|shares|holdings|group)\b/g," ").replace(/\s+/g," ").trim();}
+function localSearch(q){
+  const nq=normName(q),out=[];
+  Object.values(DISCOVER_UNIVERSE).flat().forEach(x=>{
+    const nn=normName(x[1]),sym=x[0];
+    let score=0;
+    if(sym.toLowerCase()===String(q).trim().toLowerCase())score=100;
+    else if(nn===nq)score=95;
+    else if(nn.startsWith(nq)&&nq.length>=3)score=80;
+    else if(nq.length>=3&&nn.includes(nq))score=65;
+    else if(nq.length>=3&&nq.split(" ").every(w=>nn.includes(w)))score=55;
+    if(score)out.push({symbol:sym,name:x[1],exchange:isCanadian(sym)?(sym.endsWith(".NE")?"Cboe Canada":"TSX (Toronto)"):"US listing",currency:curOf(sym),score:score,src:"directory"});
+  });
+  return out.sort((a,b)=>b.score-a.score);
+}
+async function yahooSearch(q){
+  const target="https://query2.finance.yahoo.com/v1/finance/search?q="+encodeURIComponent(q)+"&quotesCount=12&newsCount=0";
+  const out=await relayFetch(target,["site","net","link","hexo"],text=>{
+    let j;try{j=JSON.parse(text);}catch(e){throw new Error("search payload not JSON");}
+    if(!j||!Array.isArray(j.quotes))throw new Error("search payload missing quotes");
+    return j.quotes;
+  },9000,1800);
+  return out.value.filter(x=>x&&x.symbol&&(x.quoteType==="EQUITY"||x.quoteType==="ETF")&&EXCHANGE_INFO[x.exchange])
+    .map(x=>({symbol:String(x.symbol).toUpperCase(),name:x.longname||x.shortname||x.symbol,
+      exchange:EXCHANGE_INFO[x.exchange][0],currency:EXCHANGE_INFO[x.exchange][1],score:70,src:"Yahoo search"}));
+}
+async function secSearch(q){
+  const out=await relayFetch("https://www.sec.gov/files/company_tickers.json",
+    ["direct","site","net","hexo","aoRaw"],text=>{
+      const j=JSON.parse(text),nq=normName(q),res=[];
+      Object.values(j).forEach(r=>{
+        if(!r.ticker||!r.title)return;
+        const nn=normName(r.title);
+        if(nn===nq||nn.startsWith(nq)||(nq.length>=4&&nn.includes(nq)))
+          res.push({symbol:String(r.ticker).toUpperCase(),name:r.title,exchange:"US listing (SEC)",currency:"USD",score:60,src:"SEC directory"});
+      });
+      return res.slice(0,10);
+    },20000,4000);
+  return out.value;
+}
+async function searchSymbols(q){
+  q=String(q||"").trim();if(!q)return[];
+  const local=localSearch(q);
+  let remote=[];
+  try{remote=await yahooSearch(q);}catch(e){remote=[];}
+  if(!remote.length){try{remote=await secSearch(q);}catch(e){}}
+  const seen={},merged=[];
+  /* Exact local name matches first (e.g. DeFi Technologies -> DEFI.NE + DEFT),
+     then Yahoo order, deduped by symbol. */
+  local.concat(remote).forEach(r=>{
+    if(seen[r.symbol]){const prev=merged.find(m=>m.symbol===r.symbol);
+      if(prev&&r.exchange&&!/listing/.test(r.exchange))prev.exchange=r.exchange;return;}
+    seen[r.symbol]=1;merged.push(r);
+  });
+  return merged.slice(0,12);
+}
+function isTickerLike(raw){
+  const s=String(raw||"").trim();
+  if(!s||/\s/.test(s))return false;
+  if(/^[A-Z0-9]{1,6}([.-][A-Z]{1,3})?$/.test(s))return true; /* AAPL, SHOP.TO, DEFI.NE, BRK-B */
+  return false;
+}
+
 /* --- DISCOVER --- */
-let discoverToken=0;
+let discoverToken=0,discoverShow=15,discoverSector="ALL";
 async function renderDiscover(){
-  const mkt=S.market||"CA",token=++discoverToken;
+  const mkt=S.market||"CA",token=++discoverToken;discoverShow=15;
   $("view").innerHTML="<h1>Discover</h1>"+
     '<div class="seg" role="group" aria-label="Market">'+
     '<button type="button" data-mkt="CA" aria-pressed="'+(mkt==="CA")+'">Canada · CAD</button>'+
@@ -1130,13 +1204,15 @@ async function renderDiscover(){
     '<button type="button" class="wide" id="discFeed">News &amp; filings — who is buying? →</button>'+
     '<div class="row spread"><h2 style="margin-top:18px">Daily Picks</h2><button type="button" class="link" id="discRefresh">Refresh scan</button></div>'+
     '<label><b>Order</b><select id="discOrder"><option value="mine"'+(S.order==="mine"?" selected":"")+'>My ranking (pinned first, then best setup)</option><option value="score"'+(S.order==="score"?" selected":"")+">Score only</option></select></label>"+
-    '<p class="muted"><small id="discNote">Scanning '+(mkt==="CA"?"Canadian":"US")+' names in parallel — picks appear as they land. Signals are not guarantees and are not orders.</small></p>'+
+    '<label><b>Sector</b><select id="discSector">'+["ALL","Tech","Banks","Finance","Energy","Consumer","Health","Crypto","Materials","Industrials","Transport","Telecom","Utilities","Insurance","ETF"].map(s=>'<option value="'+s+'"'+(discoverSector===s?" selected":"")+">"+(s==="ALL"?"All sectors":s)+"</option>").join("")+"</select></label>"+
+    '<p class="muted"><small id="discNote">Scanning '+(mkt==="CA"?"Canadian":"US")+' names — picks appear as they land. Signals are not guarantees and are not orders.</small></p>'+
     '<div class="prog" id="discProg" role="progressbar" aria-label="Scan progress"><div style="width:0%"></div></div>'+
     '<div id="discPicks"></div>'+
     '<p class="muted"><small>Watching '+S.watchlist.length+" pinned · "+S.removed.length+" removed earlier. Removed names stay out of your pinned list until you pin them again.</small></p>";
   $("view").querySelectorAll("[data-mkt]").forEach(b=>b.addEventListener("click",()=>{S.market=b.dataset.mkt;save();renderDiscover();}));
   $("discFeed").addEventListener("click",()=>go("feed"));
   $("discOrder").addEventListener("change",e=>{S.order=e.target.value;save();paintPicks();});
+  $("discSector").addEventListener("change",e=>{discoverSector=e.target.value;discoverShow=15;paintPicks();});
   $("discRefresh").addEventListener("click",()=>{
     Object.keys(scanCache).forEach(k=>delete scanCache[k]);
     discoverResults=null;renderDiscover(true);});
@@ -1163,7 +1239,7 @@ async function renderDiscover(){
     $("discPicks").innerHTML=syms.map(x=>'<div class="skel"><span class="spin" aria-hidden="true"></span>'+esc(x)+" — queued…</div>").join("");
   }
   const partial=new Array(syms.length);
-  const res=await scanMany(syms,{concurrency:4,range:"1y",force:force,
+  const res=await scanMany(syms,{concurrency:2,range:"1y",force:force,
     isCancelled:()=>token!==discoverToken||view!=="discover",
     onResult:(r,i,done,total,soFar)=>{
       if(token!==discoverToken||view!=="discover")return;
@@ -1193,20 +1269,25 @@ function paintPicks(){
   if(ph&&pinned.length){ph.innerHTML=pinned.map(r=>stockRow(r)).join("");bindOpenRows(ph);}
   else if(ph&&S.watchlist.length&&!discoverResults.partial)
     ph.innerHTML='<p class="muted">Your pinned names are in the other market — switch the toggle above.</p>';
+  if(discoverSector!=="ALL")rows=rows.filter(r=>SECTOR_OF[r.symbol]===discoverSector);
   rows=rows.filter(r=>r.error||(r.score>=(S.screener.minScore||0)&&
     (S.screener.verdict==="ANY"||r.code===S.screener.verdict)&&
     (!S.screener.maxPrice||r.price<=S.screener.maxPrice)));
   rows.sort((a,b)=>{
     if(S.order==="mine"){const pa=S.watchlist.includes(a.symbol)?0:1,pb=S.watchlist.includes(b.symbol)?0:1;if(pa!==pb)return pa-pb;return rankScore(b)-rankScore(a);}
     return (b.score||0)-(a.score||0);});
-  host.innerHTML=rows.length?rows.map((r,i)=>r.error?stockRow(r):
+  const totalRows=rows.length;rows=rows.slice(0,discoverShow);
+  host.innerHTML=(rows.length?rows.map((r,i)=>r.error?stockRow(r):
     '<button type="button" class="line" data-open="'+esc(r.symbol)+'" aria-label="Rank '+(i+1)+", "+esc(r.symbol)+", verdict "+esc(r.headline)+'">'+
-    "<span><b>"+(i+1)+". "+esc(r.symbol)+"</b>"+(S.watchlist.includes(r.symbol)?' <span class="pill">Pinned</span>':"")+
+    "<span><b>"+(i+1)+". "+esc(r.symbol)+"</b>"+(NAME_OF[r.symbol]?" <small>"+esc(NAME_OF[r.symbol])+"</small>":"")+(S.watchlist.includes(r.symbol)?' <span class="pill">Pinned</span>':"")+
     (r.stale?' <span class="badge">stale cache</span>':"")+
     "<small>"+esc(scoreLine(r))+"</small></span>"+
     '<span class="end">'+verdictTag(r)+"<small>"+money(r.price,curOf(r.symbol))+"</small></span></button>").join("")
-    :'<p class="muted">'+(discoverResults.partial?"First picks landing…":"No names pass your screener. Loosen the minimum score or verdict filter above.")+"</p>";
+    :'<p class="muted">'+(discoverResults.partial?"First picks landing…":"No names pass your screener. Loosen the minimum score, verdict or sector filter above.")+"</p>")+
+    (totalRows>rows.length?'<button type="button" class="primary wide" id="discMore">Show more — '+rows.length+" of "+totalRows+' scanned names</button>':
+      (totalRows?'<p class="muted"><small>Showing all '+totalRows+" names that pass your filters, from "+discoverResults.total+" scanned in this market. Search any other company in Research.</small></p>":""));
   bindOpenRows(host);
+  const more=$("discMore");if(more)more.addEventListener("click",()=>{discoverShow+=15;paintPicks();});
 }
 
 /* ================= Advanced linked research (JARVIS-style, free sources) =================
@@ -1508,16 +1589,24 @@ function renderResearch(sym){
   const presets=["AAPL","NVDA","MSFT","SHOP.TO","RY.TO","XIU.TO","SPY"];
   $("view").innerHTML="<h1>Research</h1>"+
     "<p class=\"muted\">One ticker, one clear answer: buy now, wait for a dip, hold, trim, or don't buy.</p>"+
-    '<form id="searchForm"><label><b>Ticker</b> — add .TO for Canadian listings (SHOP.TO, not SHOP)'+
-    '<input id="ticker" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. SHOP.TO or AAPL" value="'+esc(sym||researchSym||"")+'"></label>'+
-    '<button type="submit" class="primary wide" id="goBtn">Get the verdict →</button></form>'+
+    '<form id="searchForm"><label><b>Search any stock</b> — company name or ticker (Defi Technologies, Apple, SHOP.TO, AAPL)'+
+    '<input id="ticker" type="text" autocapitalize="words" autocomplete="off" spellcheck="false" placeholder="e.g. Defi Technologies or AAPL" value="'+esc(sym||researchSym||"")+'"></label>'+
+    '<button type="submit" class="primary wide" id="goBtn">Search →</button></form>'+
+    '<div id="searchResults" aria-live="polite"></div>'+
     '<div class="preset" aria-label="Popular tickers">'+presets.map(s=>'<button type="button" data-sym="'+s+'">'+s+"</button>").join("")+"</div>"+
     '<p class="muted"><small>Dual-listed? SHOP.TO is Toronto in CAD; SHOP is New York in USD. Same company, different currency and price — pick the listing you would actually buy.</small></p>'+
     '<div id="researchOut"></div>'+
     '<details><summary>Import a CSV instead (works offline)</summary>'+
     "<p class=\"muted\">Yahoo / Stooq export with Date, Open, High, Low, Close, Volume — 30+ rows, ideally 200+.</p>"+
     '<label><b>CSV file</b><input id="csvFile" type="file" accept=".csv,text/csv"></label></details>';
-  $("searchForm").addEventListener("submit",e=>{e.preventDefault();runResearch($("ticker").value);});
+  $("searchForm").addEventListener("submit",e=>{e.preventDefault();submitSearch($("ticker").value);});
+  let searchDeb=null;
+  $("ticker").addEventListener("input",e=>{
+    clearTimeout(searchDeb);const q=e.target.value.trim();
+    if(q.length<2){paintSearchResults([],q);return;}
+    paintSearchResults(localSearch(q),q,true);
+    if(!isTickerLike(q))searchDeb=setTimeout(()=>submitSearch(q,true),700);
+  });
   $("view").querySelectorAll("[data-sym]").forEach(b=>b.addEventListener("click",()=>{$("ticker").value=b.dataset.sym;runResearch(b.dataset.sym);}));
   $("csvFile").addEventListener("change",e=>{
     const f=e.target.files[0];if(!f)return;
@@ -1532,6 +1621,42 @@ function renderResearch(sym){
   });
   const target=sym||researchSym;
   if(target)runResearch(target);
+}
+
+function paintSearchResults(results,q,localOnly){
+  const host=$("searchResults");if(!host)return;
+  if(!results||!results.length){
+    host.innerHTML=q&&q.trim().length>=2&&!localOnly
+      ?'<p class="muted">No listing found for “'+esc(q)+'”. Check spelling, or type the ticker (Canadian: SHOP.TO, DEFI.NE).</p>':"";
+    return;
+  }
+  host.innerHTML='<p class="muted"><small>Tap the listing you would actually buy'+(localOnly?" — searching live directory…":"")+':</small></p>'+
+    results.map(r=>'<button type="button" class="line" data-pick="'+esc(r.symbol)+'" aria-label="Open '+esc(r.name)+" "+esc(r.symbol)+'">'+
+      "<span><b>"+esc(r.symbol)+"</b> "+esc(r.name)+"<small>"+esc(r.exchange)+" · "+esc(r.currency)+"</small></span>"+
+      '<span class="end">→</span></button>').join("");
+  host.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>{
+    $("ticker").value=b.dataset.pick;paintSearchResults([],"");runResearch(b.dataset.pick);
+  }));
+}
+let searchSeq=0;
+async function submitSearch(q,suggestOnly){
+  q=String(q||"").trim();if(!q){setStatus("Type a company name or ticker — e.g. Defi Technologies or AAPL.",true);return;}
+  if(isTickerLike(q)&&!suggestOnly){
+    /* Exact ticker typed: load it, but if it fails offer name matches. */
+    paintSearchResults([],"");runResearch(q);return;
+  }
+  const seq=++searchSeq;
+  if(!suggestOnly)setStatus("Searching listings for "+q+"…",false,true);
+  try{
+    const results=await searchSymbols(q);
+    if(seq!==searchSeq||view!=="research")return;
+    setStatus("");
+    paintSearchResults(results,q,false);
+    if(!suggestOnly&&results.length===1){$("ticker").value=results[0].symbol;paintSearchResults([],"");runResearch(results[0].symbol);}
+  }catch(e){
+    if(seq!==searchSeq)return;setStatus("");
+    paintSearchResults(localSearch(q),q,false);
+  }
 }
 async function runResearch(symRaw,bars,sourceLabel){
   const sym=normalizeSymbol(symRaw);
@@ -1557,9 +1682,11 @@ async function runResearch(symRaw,bars,sourceLabel){
   }catch(e){
     setStatus("");
     out.innerHTML='<section class="lead"><h2 style="margin-top:0">Could not load '+esc(sym)+"</h2><p>"+esc(e.message)+"</p>"+
-      "<p class=\"muted\">Check the ticker (Canadian names need .TO), then try again — the free data relays sometimes need a second attempt. Or import a CSV below; it works offline.</p>"+
+      "<p class=\"muted\">Check the ticker (Canadian names need .TO or .NE), pick a matching listing above if shown, then try again — the free data relays sometimes need a second attempt. Or import a CSV below; it works offline.</p>"+
       '<button type="button" class="primary wide" id="retryBtn">Try again</button></section>';
     const rb=$("retryBtn");if(rb)rb.addEventListener("click",()=>{delete scanCache[sym];runResearch(sym);});
+    searchSymbols(sym).then(rs=>{const alt=rs.filter(r=>r.symbol!==sym);
+      if(alt.length&&view==="research")paintSearchResults(alt,sym,false);}).catch(()=>{});
   }
 }
 function paintResearch(r){
