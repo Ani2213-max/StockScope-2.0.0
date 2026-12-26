@@ -3,125 +3,145 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>StockScope Safari — BUY / HOLD / SELL</title>
-<meta name="description" content="Single-file, no-server stock decision tool for iPhone Safari. Paper / educational only. Delayed data.">
-<!-- Add to Home Screen (works when served over https, e.g. GitHub Pages) -->
+<title>StockScope — Buy, hold or sell?</title>
+<meta name="description" content="Single-file, no-server stock decision tool for iPhone Safari. Paper / educational only. Delayed data via public relays.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="StockScope">
 <meta name="theme-color" content="#090E0D">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23090E0D'/%3E%3Cpolyline points='25,125 65,80 95,100 155,40' fill='none' stroke='%233DDC97' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090E0D'/%3E%3Cpolyline points='14,70 36,44 53,56 86,22' fill='none' stroke='%233DDC97' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23090E0D'/%3E%3Ccircle cx='90' cy='90' r='62' fill='none' stroke='%233DDC97' stroke-width='10'/%3E%3Cpolyline points='45,115 75,80 95,98 135,58' fill='none' stroke='%233DDC97' stroke-width='11' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090E0D'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%233DDC97' stroke-width='6'/%3E%3Cpolyline points='26,64 42,45 53,55 74,34' fill='none' stroke='%233DDC97' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#090E0D;--card:#111816;--card2:#161F1C;--line:#22302B;--txt:#EDF5F1;--mut:#93A69E;--mint:#3DDC97;--amber:#F5B544;--coral:#FF6B5E;--blue:#5EB1FF}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;padding:env(safe-area-inset-top) 14px calc(28px + env(safe-area-inset-bottom));max-width:760px;margin-inline:auto}
-header{padding:18px 2px 6px}
-.logo{font-size:26px;font-weight:800;letter-spacing:-.5px}.logo span{color:var(--mint)}
-.sub{color:var(--mut);font-size:13px;margin-top:2px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
-label{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:6px}
-input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:13px;font-size:17px;outline:none}
-input:focus{border-color:var(--mint)}
-.row{display:flex;gap:10px}.row>*{flex:1}
-button{background:var(--mint);color:#04150C;border:0;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:750;width:100%;cursor:pointer}
-button:active{opacity:.8}
-button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line);font-weight:600}
-button.small{width:auto;padding:8px 12px;font-size:14px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.chip{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:7px 13px;font-size:14px;font-weight:650;width:auto}
-#status{color:var(--mut);font-size:13.5px;min-height:20px;margin-top:10px;white-space:pre-wrap}
-#status.err{color:var(--coral)}
-.verdict{font-size:clamp(38px,11vw,58px);font-weight:850;letter-spacing:-1.5px;line-height:1.02;margin:4px 0}
-.v-buy{color:var(--mint)}.v-dip{color:#8FE8BE}.v-hold{color:var(--amber)}.v-wait{color:var(--amber)}.v-trim{color:#FF9A5E}.v-sell{color:var(--coral)}
-.scoreRow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.score{font-size:44px;font-weight:800}.score small{font-size:18px;color:var(--mut)}
-.pill{display:inline-block;border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--mut)}
-.pill b{color:var(--txt)}
-h2{font-size:15px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:0 0 12px}
-h3{font-size:16px;margin:14px 0 6px}
-.barRow{display:grid;grid-template-columns:118px 1fr 52px;gap:10px;align-items:center;margin:9px 0;font-size:13.5px}
+:root{color-scheme:dark;--bg:#090E0D;--panel:#101916;--panel2:#16211C;--ink:#E7F0EC;--mint:#3DDC97;--amber:#E6B35A;--coral:#FF817A;--line:#293932;--muted:#AABCB4;--bar:calc(74px + env(safe-area-inset-bottom))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg);scroll-padding-bottom:var(--bar)}
+html,body{max-width:100%;overflow-x:clip}
+body{margin:auto;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(20px + var(--bar)) max(16px,env(safe-area-inset-left));max-width:780px;min-height:100dvh;background:var(--bg);color:var(--ink);font:100%/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea,summary{font:inherit;color:inherit;min-height:44px;max-width:100%}
+button{padding:10px 16px;border:1px solid #40554B;border-radius:12px;background:var(--panel);cursor:pointer;font-weight:600;touch-action:manipulation}
+button:active{background:#23352D}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,select,textarea{display:block;width:100%;font-size:max(16px,1rem);margin:4px 0 12px;padding:10px 14px;border:1px solid #40554B;border-radius:12px;background:var(--panel)}
+label{display:block;color:var(--muted);font-size:.9375rem}
+label b{color:var(--ink);font-weight:600}
+.primary{color:#04150C;background:var(--mint);border-color:var(--mint);font-weight:750}
+.primary:active{background:#85EFBC}
+.wide{width:100%}
+.link,.bare{border:0;background:transparent;padding:10px 4px;color:var(--mint);font-weight:650}
+a{color:var(--mint)}
+.muted,small,footer{color:var(--muted)}
+small{font-size:.875rem}
+.eyebrow{font-size:.8125rem;letter-spacing:.075em;font-weight:650;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3,p,ul,ol,dl{margin:8px 0}
+h1{font-size:1.875rem;letter-spacing:-.03em;line-height:1.12}
+h2{font-size:1.25rem;line-height:1.25;letter-spacing:-.02em;margin-top:26px}
+h3{font-size:1.05rem}
+ul{padding-left:20px}li+li{margin-top:6px}
+header.top{display:flex;align-items:center;justify-content:space-between;min-height:56px;flex-wrap:nowrap}
+.brand{display:flex;align-items:center;gap:9px;font-size:1.1875rem;font-weight:750;letter-spacing:-.03em}
+.brand svg{flex:none}
+.actions{display:flex;gap:2px;flex-wrap:nowrap}
+.actions button{border:0;background:transparent;padding:8px;min-width:44px;position:relative;color:var(--ink)}
+#bellBadge{position:absolute;top:2px;right:2px;border-radius:20px;background:var(--mint);color:#04150C;padding:0 5px;font-size:.75rem;font-weight:800;line-height:1.5}
+nav#tabs{position:fixed;bottom:0;left:0;right:0;background:#0D1513;z-index:6;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px max(env(safe-area-inset-right),(100% - 748px)/2) calc(6px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left),(100% - 748px)/2)}
+nav#tabs button{display:grid;justify-items:center;align-content:center;gap:3px;color:var(--muted);font-size:.8125rem;line-height:1.15;min-height:52px;border:0;background:transparent;padding:4px 2px;border-radius:10px}
+nav#tabs button[aria-current="page"]{color:var(--mint)}
+nav#tabs svg{display:block}
+.panel,.lead{padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);margin:12px 0}
+.panel>:first-child,.lead>:first-child{margin-top:0}
+.panel>:last-child,.lead>:last-child{margin-bottom:0}
+.lead{margin-top:10px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:12px 0;width:100%;text-align:left}
+button.line{border:0;border-bottom:1px solid var(--line);background:transparent;border-radius:0;padding-left:0;padding-right:0;font-weight:500}
+.line small{display:block}
+.line .end{text-align:right;flex-shrink:0;max-width:52%}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0}
+.kv span{color:var(--muted)}
+.kv b{text-align:right;font-weight:650;white-space:nowrap}
+.verdict{font-size:clamp(2.1rem,10vw,3.1rem);font-weight:850;letter-spacing:-.035em;line-height:1.04;margin:6px 0}
+.v-BUY_NOW{color:var(--mint)}.v-BUY_THE_DIP{color:#8FE8BE}.v-HOLD{color:var(--amber)}.v-WAIT{color:var(--amber)}.v-TRIM{color:#FFB27A}.v-SELL{color:var(--coral)}
+.scoreLine{font-size:1.0625rem;font-weight:650}
+.chips2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.chipbox{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.chipbox small{display:block;letter-spacing:.05em;text-transform:uppercase;font-size:.75rem}
+.chipbox strong{display:block;margin-top:3px;font-size:1.0625rem;line-height:1.25}
+.chipbox.timing{border-color:var(--mint)}
+@media(max-width:400px){.chips2{grid-template-columns:1fr}}
+.pill{display:inline-block;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 11px;font-size:.8125rem;color:var(--muted)}
+.pill b{color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.seg button[aria-pressed="true"]{color:var(--mint);border-color:var(--mint)}
+.preset{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.preset button{border-radius:999px;padding:8px 14px;font-size:.9375rem}
+.rangeRow{display:flex;gap:8px;margin:12px 0}
+.rangeRow button{flex:1;padding:8px 4px}
+.rangeRow button[aria-pressed="true"]{color:var(--mint);border-color:var(--mint)}
+canvas.chart{display:block;width:100%;height:auto}
+.barRow{display:grid;grid-template-columns:104px 1fr 54px;gap:10px;align-items:center;margin:10px 0 2px;font-size:.9rem}
 .barTrack{height:9px;background:#0B100E;border:1px solid var(--line);border-radius:99px;overflow:hidden}
 .barFill{height:100%;background:var(--mint);border-radius:99px}
-.barFill.mid{background:var(--amber)}.barFill.low{background:var(--coral)}.barFill.neutral{background:#5A6B64}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:11px 13px}
-.stat .k{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em}
-.stat .v{font-size:19px;font-weight:750;margin-top:2px}
-.stat .n{font-size:12.5px;color:var(--mut)}
-ul{margin:6px 0;padding-left:20px}li{margin:5px 0}
-.bull li::marker{color:var(--mint)}.bear li::marker{color:var(--coral)}
-canvas{width:100%;height:auto;display:block;background:#0B100E;border:1px solid var(--line);border-radius:14px}
-.legend{font-size:12px;color:var(--mut);margin-top:7px}
-.plan{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-@media(max-width:520px){.plan{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}.barRow{grid-template-columns:96px 1fr 48px}}
-.mut{color:var(--mut);font-size:13.5px}
-.warn{border-left:3px solid var(--amber);padding:8px 12px;background:#17150D;border-radius:0 12px 12px 0;font-size:13.5px;margin:10px 0}
-details{margin:10px 0}summary{cursor:pointer;color:var(--mut);font-size:14px;padding:6px 0}
-footer{color:var(--mut);font-size:12.5px;padding:10px 2px}
-.watchItem{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.watchItem:last-child{border-bottom:0}
-.watchItem button{width:auto;padding:7px 11px;font-size:13px}
-.hidden{display:none}
-a{color:var(--mint)}
+.barFill.mid{background:var(--amber)}.barFill.low{background:var(--coral)}.barFill.neutral{background:#5C7268}
+.barNote{color:var(--muted);font-size:.8125rem;margin:0 0 8px 114px}
+@media(max-width:400px){.barRow{grid-template-columns:88px 1fr 50px}.barNote{margin-left:98px}}
+details{border-bottom:1px solid var(--line);padding:2px 0}
+details.panel{border:1px solid var(--line)}
+summary{cursor:pointer;font-weight:650;padding:12px 0;list-style-position:inside}
+.check{list-style:none;padding:0}
+.check li{padding:8px 0 8px 32px;position:relative;border-bottom:1px solid var(--line)}
+.check li:last-child{border-bottom:0}
+.check li::before{content:"";position:absolute;left:2px;top:12px;width:16px;height:16px;border:2px solid var(--mint);border-radius:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+@media(max-width:400px){.grid2{grid-template-columns:1fr}}
+.stat{padding:10px 0;border-bottom:1px solid var(--line)}
+.stat .k{color:var(--muted);font-size:.8125rem;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-size:1.25rem;font-weight:750;margin-top:2px}
+.stat .n{color:var(--muted);font-size:.875rem}
+#status:not(:empty){background:#28382F;color:var(--ink);margin:8px 0;padding:12px;border-radius:12px;position:sticky;top:8px;z-index:5}
+#status.err{background:#3D2320}
+.amount{font-size:1.875rem;letter-spacing:-.03em;font-weight:750;line-height:1.15}
+.cashRow{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.cashRow small{display:block}
+.cashRow b{font-size:1.0625rem}
+.empty{padding:20px 16px;text-align:left}
+.empty h2{margin-top:0}
+footer{margin:28px 0 8px;font-size:.8125rem;line-height:1.5}
+.sheetWrap{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:780px;max-height:92dvh;overflow:auto}
+.sheet h2{margin-top:0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pos{color:var(--mint)}.neg{color:var(--coral)}.warn{color:var(--amber)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--mint);border-radius:50%;vertical-align:-2px;margin-right:8px;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+@media(forced-colors:active){button,input,select,summary{border:1px solid ButtonText}}
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">Stock<span>Scope</span> <span style="color:var(--mut);font-size:15px;font-weight:650">SAFARI</span></div>
-  <div class="sub">One file. No server. No API key. Decisive BUY / HOLD / SELL research — paper &amp; educational only, delayed daily data.</div>
-</header>
-
-<section class="card">
-  <label for="ticker">Ticker — US default · Canada: SHOP.TO, RY.TO, XYZ.V, XYZ.CN</label>
-  <div class="row">
-    <div style="flex:2"><input id="ticker" placeholder="AAPL, NVDA, SHOP.TO…" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
-    <div style="flex:1"><button id="go">Analyse</button></div>
+<header class="top">
+  <div class="brand" aria-label="StockScope home">
+    <svg width="30" height="30" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#3DDC97" stroke-width="7"/><polyline points="24,66 42,44 54,56 76,32" fill="none" stroke="#3DDC97" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>StockScope</span>
   </div>
-  <div class="chips" id="quick"></div>
-  <div id="status">Enter a ticker. Data is fetched live in your browser (Yahoo daily bars via a public CORS relay — see Data &amp; privacy below).</div>
-  <details>
-    <summary>Your cash, risk &amp; holding (saved on this device only)</summary>
-    <div class="row" style="margin-top:8px">
-      <div><label for="cash">Cash available $</label><input id="cash" type="number" inputmode="decimal" min="0" placeholder="10000"></div>
-      <div><label for="risk">Risk per trade %</label><input id="risk" type="number" inputmode="decimal" min="0" step="0.25" placeholder="1"></div>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <div><label for="qty">Shares you hold (0 = not holding)</label><input id="qty" type="number" inputmode="decimal" min="0" placeholder="0"></div>
-      <div><label for="avg">Your avg cost $</label><input id="avg" type="number" inputmode="decimal" min="0" placeholder="—"></div>
-    </div>
-    <p class="mut">Holding &gt; 0 switches to holder mode: HOLD / TRIM / SELL instead of buy-side labels. Cash + risk % sizes the position from the stop distance.</p>
-  </details>
-  <details>
-    <summary>Fetch blocked? Import a CSV instead</summary>
-    <p class="mut">Download daily history CSV from Yahoo Finance (Download ↓) or Stooq, then import it here. Needs Date, Open, High, Low, Close, Volume columns. Works fully offline.</p>
-    <input id="csvFile" type="file" accept=".csv,text/csv,text/plain">
-  </details>
-</section>
-
-<section class="card hidden" id="watchCard">
-  <h2>Watchlist</h2>
-  <div id="watchlist"></div>
-</section>
-
-<main id="result" class="hidden"></main>
-
-<section class="card">
-  <h2>How the verdict works</h2>
-  <p class="mut" style="margin:0">Composite 0–100: Trend 25 · Momentum 20 · Volume 10 · Relative strength 15 · Quality 15 · Valuation 10 · Catalyst/risk 5.
-  <b style="color:var(--txt)">BUY NOW ≥68</b> (not stretched) · <b style="color:var(--txt)">BUY THE DIP 58–67</b> · <b style="color:var(--txt)">HOLD 45–57</b> · <b style="color:var(--txt)">SELL / DON'T BUY &lt;45</b>.
-  WAIT is rare — only when a mid score is stretched (RSI &gt;75 and &gt;2 ATR above the 50-day average). Missing data lowers confidence; it never blocks a verdict.</p>
-  <details>
-    <summary>Data &amp; privacy — read this once</summary>
-    <p class="mut">Yahoo and Stooq send no <code>Access-Control-Allow-Origin</code> header, so Safari blocks a direct fetch from any web page (verified 2026-12-25). This file therefore routes the ticker symbol — only the symbol — through a public CORS relay (corsproxy.link, AllOrigins as backup) to Yahoo's chart API, with Stooq-via-relay and manual CSV as fallbacks. No account, no key, no secrets. Your cash, holdings and watchlist never leave this device (localStorage). Prices are daily bars, delayed / end-of-day — not live quotes. Fundamentals (quality/valuation) and earnings dates are unavailable in Safari mode, so those components score neutral 50% and are flagged, capping confidence.</p>
-    <p class="mut"><b>Opening this file:</b> served over https (e.g. GitHub Pages) everything works and Share → Add to Home Screen installs it like an app. Opened from the Files app (<code>file://</code>, origin <code>null</code>), the relay's <code>Access-Control-Allow-Origin: *</code> permits the fetch on CORS grounds, but iOS Files/QuickLook may still restrict scripts, network or localStorage — if Analyse fails there, host this one file on GitHub Pages (no server code needed) or use CSV import.</p>
-  </details>
-</section>
-
-<footer>StockScope Safari · Paper / educational research only — not financial advice, not a recommendation. Daily delayed data; verify prices with your broker before any real decision. Past patterns do not predict future returns.</footer>
-
+  <div class="actions">
+    <button id="bellBtn" type="button" aria-label="Alerts inbox">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+      <b id="bellBadge" hidden>0</b>
+    </button>
+    <button id="profileBtn" type="button" aria-label="Profile and settings">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+    </button>
+  </div>
+</header>
+<div id="status" role="status" aria-live="polite"></div>
+<main id="view" tabindex="-1"></main>
+<footer>Paper / educational research only — not financial advice and not an order. Prices are delayed daily data fetched through public relays (Yahoo via CORS relays, Stooq backup); verify with your broker before any real decision. Your watchlist, holdings and cash live only in this browser on this device.</footer>
+<nav id="tabs" aria-label="Main"></nav>
+<div id="sheetHost"></div>
 <script>
 "use strict";
 /* ================= Decision Engine v2 (pure, Node-testable) ================= */
@@ -334,18 +354,143 @@ function stooqSymbol(sym){
   return sym.toLowerCase().replace(/-/g,".")+".us";      /* aapl.us, brk.b.us */
 }
 if(typeof module!=="undefined"&&module.exports){module.exports={analyse:analyse,parseCSV:parseCSV,normalizeSymbol:normalizeSymbol,stooqSymbol:stooqSymbol,isCanadian:isCanadian,rsi:rsi,atr:atr,sma:sma};}
-</script>
-<script>
-"use strict";
-/* ================= UI + data fetching (browser only) ================= */
+/* ================= App state (browser only) ================= */
 if(typeof document!=="undefined"){
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const x=localStorage.getItem("ss_"+k);return x?JSON.parse(x):d;}catch(e){return d;}},
-             set(k,v){try{localStorage.setItem("ss_"+k,JSON.stringify(v));}catch(e){}}};
-const QUICK=["AAPL","NVDA","MSFT","SHOP.TO","RY.TO","XIU.TO","SPY"];
-let lastResult=null,lastSymbol="";
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
-function setStatus(msg,err){const el=$("status");el.textContent=msg;el.className=err?"err":"";}
+             set(k,v){try{localStorage.setItem("ss_"+k,JSON.stringify(v));}catch(e){}},
+             del(k){try{localStorage.removeItem("ss_"+k);}catch(e){}}};
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+const PRESETS={CA:["SHOP.TO","RY.TO","XIU.TO","TD.TO","ENB.TO","CNR.TO"],US:["AAPL","MSFT","NVDA","AMZN","GOOGL","META","SPY"]};
+function defaultState(){return{
+  profile:{name:"",cash:0,riskPct:1},
+  portfolio:{settledCAD:0,settledUSD:0,reserved:0,tradeBudget:0,longBudget:0,lossBudget:0},
+  holdings:[],watchlist:[],removed:[],setups:[],
+  plan:{bank:0,bills:0,billsDay:1,protectedAmt:0,cap:0,payAmount:0,payFreq:"biweekly",nextPay:"",monthlyTarget:0},
+  inbox:[],lastVerdicts:{},lastVisit:null,lastCheck:null,market:"CA",order:"mine",
+  screener:{minScore:0,verdict:"ANY",maxPrice:0}};}
+let S=Object.assign(defaultState(),store.get("state",{}));
+S.profile=Object.assign(defaultState().profile,S.profile);
+S.portfolio=Object.assign(defaultState().portfolio,S.portfolio);
+S.plan=Object.assign(defaultState().plan,S.plan);
+S.screener=Object.assign(defaultState().screener,S.screener);
+/* migrate the old single-screen app's data */
+(function migrate(){
+  const oldWatch=store.get("watch",null);
+  if(oldWatch&&oldWatch.length&&!S.watchlist.length){
+    S.watchlist=oldWatch.map(x=>x.sym).filter(Boolean);
+    oldWatch.forEach(x=>{if(x.sym&&!S.lastVerdicts[x.sym])S.lastVerdicts[x.sym]={code:"HOLD",headline:x.headline||"",score:x.score||0,price:x.price||0,date:x.date||"",ts:0};});
+  }
+  const inp=store.get("inputs",null);
+  if(inp&&!S.profile.cash){S.profile.cash=parseFloat(inp.cash)||0;S.profile.riskPct=parseFloat(inp.risk)||1;}
+})();
+function save(){store.set("state",S);}
+function money(n,cur){const sym=cur==="USD"?"US$":"C$";return(n<0?"−":"")+sym+fmt(Math.abs(n));}
+function curOf(sym){return isCanadian(sym)?"CAD":"USD";}
+function freeCAD(){return Math.max(0,(+S.portfolio.settledCAD||0)-(+S.portfolio.reserved||0));}
+function sizingCash(sym){if(+S.profile.cash>0)return +S.profile.cash;return curOf(sym)==="CAD"?freeCAD():(+S.portfolio.settledUSD||0);}
+function holdingFor(sym){return S.holdings.find(h=>h.sym===sym)||null;}
+function writtenDate(d){return d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric",year:"numeric"});}
+function shortDate(iso){if(!iso)return"—";const d=new Date(iso+"T12:00:00");return isNaN(d)?iso:d.toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"});}
+function timeOf(ts){return new Date(ts).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/Toronto"});}
+function setStatus(msg,err,spin){const el=$("status");el.className=err?"err":"";el.innerHTML=msg?(spin?'<span class="spin" aria-hidden="true"></span>':"")+esc(msg):"";}
+/* --- Market session (Toronto time, holiday list is approximate) --- */
+const HOLIDAYS={"2026-01-01":1,"2026-02-16":1,"2026-04-03":1,"2026-05-18":1,"2026-05-25":1,"2026-07-01":1,"2026-07-03":1,"2026-08-03":1,"2026-09-07":1,"2026-10-12":1,"2026-11-26":1,"2026-12-25":1,"2026-12-28":1,
+"2027-01-01":1,"2027-02-15":1,"2027-03-26":1,"2027-05-24":1,"2027-05-31":1,"2027-07-01":1,"2027-07-05":1,"2027-08-02":1,"2027-09-06":1,"2027-10-11":1,"2027-11-25":1,"2027-12-24":1,"2027-12-27":1};
+function torontoNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"America/Toronto"}));}
+function marketSession(){
+  const t=torontoNow(),day=t.getDay(),mins=t.getHours()*60+t.getMinutes();
+  const iso=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+  const open=day>=1&&day<=5&&mins>=570&&mins<960&&!HOLIDAYS[iso];
+  return{open:open,label:open?"CA + US markets open":"CA + US markets closed",
+    note:HOLIDAYS[iso]?"Holiday (approx.).":open?"Trading until 4:00 p.m. Toronto time.":(day>=1&&day<=5&&mins<570?"Opens 9:30 a.m. Toronto time.":"Next session 9:30 a.m. Toronto time, Mon–Fri.")};
+}
+/* --- Plain-English verdict language --- */
+const SENTENCE={BUY_NOW:"Buy now — the trend is with you.",BUY_THE_DIP:"Wait for the pullback.",HOLD:"Hold. No clear edge yet.",WAIT:"Wait. Too stretched to chase.",TRIM:"Trim into strength.",SELL:"Don't buy this one."};
+function sentence(r){if(r.code==="SELL"&&r.holder)return"Sell. The trend is broken.";if(r.code==="BUY_NOW"&&r.holder)return"Hold — you can add here.";return SENTENCE[r.code]||r.headline;}
+function ratingOf(score){return score>=68?"Strong":score>=58?"Good":score>=45?"Mixed":"Weak";}
+function timingOf(r){return{BUY_NOW:"Buy now",BUY_THE_DIP:"Wait for dip",HOLD:r.holder?"Hold":"Watch only",WAIT:"Wait",TRIM:"Trim now",SELL:r.holder?"Sell":"Stay out"}[r.code]||r.headline;}
+function scoreLine(r){
+  const words={"Trend":["weak trend","mixed trend","strong trend"],"Momentum":["weak momentum","okay momentum","healthy momentum"],
+    "Volume":["sellers in control","normal volume","buyers stepping in"],"Rel. strength":["lagging the market","keeping up","beating the market"],
+    "Catalyst / risk":["very jumpy price","somewhat jumpy","calm price moves"]};
+  const order=["Trend","Momentum","Rel. strength","Volume","Catalyst / risk"];
+  const scored=r.parts.filter(p=>!p.neutral&&words[p.key]).map(p=>({k:p.key,f:p.score/p.max}))
+    .sort((a,b)=>order.indexOf(a.k)-order.indexOf(b.k));
+  const pick=p=>words[p.k][p.f>=0.62?2:p.f>=0.45?1:0];
+  const good=scored.filter(p=>p.f>=0.55).slice(0,2).map(pick);
+  const bad=scored.filter(p=>p.f<0.45).slice(0,1).map(pick);
+  let s="Score "+r.score+"/100";
+  if(good.length)s+=" — "+good.join(", ");
+  if(bad.length)s+=(good.length?"; but ":" — ")+bad[0];
+  return s+".";
+}
+function evidenceLine(r){
+  const ind=r.ind,bits=[];
+  if(ind.s50)bits.push(r.price>ind.s50?"above its 50-day average":"below its 50-day average");
+  if(ind.rsi!==null)bits.push("RSI "+ind.rsi.toFixed(0)+(ind.rsi>75?" (stretched)":ind.rsi>=50?" (healthy)":" (weak)"));
+  if(ind.r6m!==null)bits.push(pct(ind.r6m)+" in 6 months");
+  return bits.join(" · ");
+}
+/* --- Scanning + alert events --- */
+const scanCache={}; /* sym -> {result, currency, source, fetchedAt} this session */
+let scanning=false;
+function pushEvent(type,sym,title,body){
+  const day=new Date().toISOString().slice(0,10);
+  if(S.inbox.some(e=>e.type===type&&e.sym===sym&&e.day===day))return;
+  S.inbox.unshift({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),ts:Date.now(),day:day,type:type,sym:sym,title:title,body:body,read:false});
+  S.inbox=S.inbox.slice(0,80);
+}
+function recordVerdict(sym,r){
+  const prev=S.lastVerdicts[sym];
+  const watched=S.watchlist.includes(sym)||!!holdingFor(sym)||S.setups.some(x=>x.sym===sym);
+  if(watched&&prev&&prev.code&&prev.code!==r.code)
+    pushEvent("verdict",sym,sym+" verdict changed: "+(prev.headline||prev.code)+" → "+r.headline,
+      "Score "+r.score+"/100 at "+money(r.price,curOf(sym))+". Tap to review before doing anything.");
+  if(watched&&r.price>=r.plan.zoneLow&&r.price<=r.plan.zoneHigh&&(r.code==="BUY_THE_DIP"||r.code==="BUY_NOW"))
+    pushEvent("zone",sym,sym+" is in its buy zone",money(r.price,curOf(sym))+" is inside "+money(r.plan.zoneLow,curOf(sym))+"–"+money(r.plan.zoneHigh,curOf(sym))+". Stop would be "+money(r.plan.stop,curOf(sym))+".");
+  if(watched&&holdingFor(sym)&&r.price<=r.plan.stop*1.02)
+    pushEvent("stop",sym,sym+" is near its stop","Price "+money(r.price,curOf(sym))+", stop "+money(r.plan.stop,curOf(sym))+". A daily close below the stop means exit.");
+  if(watched&&r.price>=r.plan.target1*0.98)
+    pushEvent("target",sym,sym+" is near Target 1","Price "+money(r.price,curOf(sym))+", Target 1 "+money(r.plan.target1,curOf(sym))+". Consider taking partial profit.");
+  S.lastVerdicts[sym]={code:r.code,headline:r.headline,score:r.score,price:r.price,date:r.date,
+    zoneLow:r.plan.zoneLow,zoneHigh:r.plan.zoneHigh,stop:r.plan.stop,target1:r.plan.target1,ts:Date.now()};
+  S.lastCheck=Date.now();save();updateBadge();
+}
+async function analyseSymbol(sym,opts){
+  opts=opts||{};
+  if(!opts.force&&scanCache[sym])return scanCache[sym];
+  let data;
+  if(opts.bars)data={bars:opts.bars,currency:curOf(sym),source:opts.source||"imported CSV"};
+  else data=await fetchBars(sym,opts.onStep);
+  if(!opts.bars)store.set("bars_"+sym,{bars:data.bars,currency:data.currency,savedAt:new Date().toLocaleString()});
+  const benchSym=isCanadian(sym)?"XIU.TO":"SPY";let bench=null;
+  if(sym!==benchSym){try{bench=(await fetchBars(benchSym)).bars;}catch(e){bench=null;}}
+  const h=holdingFor(sym);
+  const r=analyse(data.bars,{symbol:sym,benchBars:bench,benchLabel:benchSym,
+    holding:h?{qty:+h.qty,avg:+h.avg}:{qty:0,avg:0},cash:sizingCash(sym),riskPct:+S.profile.riskPct||0});
+  if(r.error)throw new Error(r.error);
+  r.currency=data.currency||curOf(sym);r.source=data.source;r.fetchedAt=new Date();
+  scanCache[sym]=r;recordVerdict(sym,r);
+  return r;
+}
+async function scanMany(syms,onProgress){
+  const out=[];
+  for(const sym of syms){
+    if(onProgress)onProgress(sym);
+    try{out.push(await analyseSymbol(sym));}
+    catch(e){out.push({symbol:sym,error:e.message});}
+  }
+  return out;
+}
+function paydayEvent(){
+  const p=S.plan;if(!p.nextPay)return;
+  const today=new Date();today.setHours(0,0,0,0);
+  const next=new Date(p.nextPay+"T12:00:00");
+  const diff=Math.round((next-today)/86400000);
+  if(diff>=0&&diff<=1)pushEvent("payday","",diff===0?"Payday is today":"Payday is tomorrow",
+    "Expected "+money(+p.payAmount||0,"CAD")+". Check your Plan before moving money.");
+}
 function timeoutFetch(url,ms){
   const ctl=("AbortController" in window)?new AbortController():null;
   const t=ctl?setTimeout(()=>ctl.abort(),ms||16000):null;
@@ -409,166 +554,591 @@ async function fetchBars(sym,onStep){
     return{bars:cached.bars,currency:cached.currency||"",source:"cached copy from "+cached.savedAt+" (live fetch failed: "+(lastErr?lastErr.message:"?")+")"};
   throw lastErr||new Error("All data sources failed");
 }
-function inputs(){
-  return{cash:parseFloat($("cash").value)||0,riskPct:parseFloat($("risk").value)||0,
-    holding:{qty:parseFloat($("qty").value)||0,avg:parseFloat($("avg").value)||0}};
+/* --- Navigation --- */
+const TABS=[["today","Today",'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>'],
+["discover","Discover",'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'],
+["research","Research",'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'],
+["portfolio","Portfolio",'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'],
+["plan","Plan",'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/>']];
+let view="today",researchSym="",researchRange=63,discoverResults=null,todayResults=null;
+function renderTabs(){
+  $("tabs").innerHTML=TABS.map(t=>'<button type="button" data-tab="'+t[0]+'"'+(view===t[0]?' aria-current="page"':"")+' aria-label="'+t[1]+' tab">'+
+    '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+t[2]+"</svg><span>"+t[1]+"</span></button>").join("");
+  $("tabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 }
-function saveInputs(){store.set("inputs",{cash:$("cash").value,risk:$("risk").value,qty:$("qty").value,avg:$("avg").value});}
-async function run(symRaw,importedBars,importedLabel){
-  const sym=normalizeSymbol(symRaw);
-  if(!sym&&!importedBars){setStatus("Type a ticker first — e.g. AAPL or SHOP.TO.",true);return;}
-  $("go").disabled=true;
-  try{
-    let data;
-    if(importedBars){data={bars:importedBars,currency:isCanadian(sym)?"CAD":"USD",source:importedLabel||"imported CSV"};}
-    else data=await fetchBars(sym,m=>setStatus(m));
-    if(!importedBars&&sym)store.set("bars_"+sym,{bars:data.bars,currency:data.currency,savedAt:new Date().toLocaleString()});
-    const benchSym=isCanadian(sym)?"XIU.TO":"SPY";
-    let bench=null,benchLabel=benchSym;
-    if(sym!==benchSym){
-      setStatus("Got "+sym+" ("+data.bars.length+" bars). Fetching benchmark "+benchSym+"…");
-      try{bench=(await fetchBars(benchSym)).bars;}catch(e){bench=null;}
-    }
-    const inp=inputs();saveInputs();
-    const res=analyse(data.bars,{symbol:sym||"CSV",benchBars:bench,benchLabel:benchLabel,
-      holding:inp.holding,cash:inp.cash,riskPct:inp.riskPct});
-    if(res.error){setStatus(res.error,true);return;}
-    res.currency=data.currency;res.source=data.source;res.fetchedAt=new Date();
-    lastResult=res;lastSymbol=sym;
-    render(res);
-    setStatus(sym+" · "+res.bars+" daily bars to "+res.date+" · "+data.source+". Delayed / end-of-day data — not a live quote.");
-    addWatch(sym,res);
-  }catch(e){
-    setStatus("Could not fetch "+sym+": "+e.message+"\nIf you opened this from the Files app, Safari may be blocking the fetch (file://). Fixes: host this one file on GitHub Pages and open that link, or use “Import a CSV” above — it works offline.",true);
-  }finally{$("go").disabled=false;}
+function updateBadge(){
+  const n=S.inbox.filter(e=>!e.read).length,b=$("bellBadge");
+  b.hidden=!n;b.textContent=n>9?"9+":n;
+  $("bellBtn").setAttribute("aria-label","Alerts inbox"+(n?", "+n+" unread":""));
 }
-function vClass(code){return code==="BUY_NOW"?"v-buy":code==="BUY_THE_DIP"?"v-dip":code==="SELL"?"v-sell":code==="TRIM"?"v-trim":code==="WAIT"?"v-wait":"v-hold";}
-function barClass(p){if(p.neutral)return"neutral";const f=p.score/p.max;return f>=0.62?"":f>=0.45?"mid":"low";}
-function render(r){
-  const cur=r.currency?(" "+r.currency):"",ind=r.ind,plan=r.plan;
-  const barsHtml=r.parts.map(p=>
-    '<div class="barRow"><div>'+esc(p.key)+(p.label?'<div class="mut" style="font-size:11px">'+esc(p.label)+'</div>':"")+'</div>'+
-    '<div class="barTrack"><div class="barFill '+barClass(p)+'" style="width:'+Math.round(p.score/p.max*100)+'%"></div></div>'+
-    '<div style="text-align:right">'+p.score.toFixed(1)+'/'+p.max+'</div></div>'+
-    '<div class="mut" style="margin:-4px 0 6px 128px;font-size:12px">'+esc(p.notes.join(" · "))+'</div>').join("");
-  const stat=(k,v,n)=>'<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(n?'<div class="n">'+n+'</div>':"")+'</div>';
-  const sizingHtml=r.sizing?
-    '<p style="margin:8px 0 0"><b>Position size:</b> '+r.sizing.shares.toLocaleString()+' shares ≈ $'+fmt(r.sizing.cost,0)+
-    ' at the reference entry — risking $'+fmt(r.sizing.riskDollars,0)+' ('+r.sizing.riskPct+'% of cash) if the stop hits.'+
-    (r.sizing.capped?' Capped by available cash, not by risk.':'')+'</p>'
-    :'<p class="mut" style="margin:8px 0 0">Add cash + risk % above to get an exact share count from the stop distance.</p>';
-  const holderHtml=r.holder?'<span class="pill">Holder mode'+(r.profitPct!==null?' · P/L <b>'+pct(r.profitPct)+'</b>':"")+'</span>':"";
-  $("result").innerHTML=
-  '<section class="card">'+
-    '<div class="mut">'+esc(r.symbol)+cur+' · $'+fmt(r.price)+' · last bar '+esc(r.date)+' · delayed daily data</div>'+
-    '<div class="verdict '+vClass(r.code)+'">'+esc(r.headline)+'</div>'+
-    '<div class="scoreRow"><div class="score">'+r.score+'<small>/100</small></div>'+
-    '<span class="pill">Confidence <b>'+r.confidence+'%</b></span>'+holderHtml+
-    (r.stretched?'<span class="pill" style="color:var(--amber)">Stretched</span>':"")+'</div>'+
-    '<p style="margin:10px 0 0">'+esc(r.why)+'</p>'+
-    (r.flags.length?'<div class="warn"><b>Confidence limits:</b> '+esc(r.flags.join(" · "))+'</div>':"")+
-  '</section>'+
-  '<section class="card"><h2>Score breakdown</h2>'+barsHtml+'</section>'+
-  '<section class="card"><h2>Chart — price, 50/200DMA, entry zone, stop, target</h2>'+
-    '<canvas id="chart" width="1000" height="560"></canvas>'+
-    '<div class="legend"><span style="color:var(--mint)">—</span> Price &nbsp;<span style="color:var(--amber)">—</span> 50DMA &nbsp;<span style="color:var(--blue)">—</span> 200DMA &nbsp;<span style="color:#8FE8BE">▦</span> Entry zone &nbsp;<span style="color:var(--coral)">- -</span> Stop &nbsp;<span style="color:var(--mint)">- -</span> Target 1</div>'+
-  '</section>'+
-  '<section class="card"><h2>The plan</h2><div class="plan">'+
-    stat("Entry zone","$"+fmt(plan.zoneLow)+" – $"+fmt(plan.zoneHigh),r.code==="BUY_NOW"?"Or buy now ≈ $"+fmt(r.price)+" with the same stop":"Wait for price here; reference $"+fmt(plan.entryRef))+
-    stat("Stop loss","$"+fmt(plan.stop),"Risk $"+fmt(plan.riskPerShare)+" / share from reference entry")+
-    stat("Targets","$"+fmt(plan.target1)+" / $"+fmt(plan.target2),"Target 1 ≈ 2R / resistance · Target 2 ≈ 3.5R / 52w high")+
-  '</div>'+sizingHtml+'</section>'+
-  '<section class="card"><h2>Key numbers</h2><div class="grid">'+
-    stat("RSI (14)",ind.rsi!==null?ind.rsi.toFixed(0):"—",ind.rsi>75?"Stretched":ind.rsi>=50?"Healthy momentum":"Weak / neutral")+
-    stat("MACD",fmt(ind.macd),"Signal "+fmt(ind.signal)+" · hist "+fmt(ind.hist))+
-    stat("ATR (14)","$"+fmt(ind.atr),ind.atrPct!==null?(ind.atrPct*100).toFixed(1)+"% of price / day":"")+
-    stat("52-week range","$"+fmt(ind.lo52)+" – $"+fmt(ind.hi52),pct(ind.distHi)+" from high")+
-    stat("Relative volume",ind.relVol!==null?ind.relVol.toFixed(2)+"×":"—","vs 20-day average")+
-    stat("Returns","1m "+pct(ind.r1m),"3m "+pct(ind.r3m)+" · 6m "+pct(ind.r6m))+
-    stat("50DMA / 200DMA","$"+fmt(ind.s50),"200DMA $"+fmt(ind.s200))+
-    stat("Support / resistance","$"+fmt(ind.support),"Resistance $"+fmt(ind.resistance))+
-  '</div></section>'+
-  '<section class="card"><h2>Bull case</h2><ul class="bull">'+r.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul>'+
-    '<h3>Bear case</h3><ul class="bear">'+r.bear.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul></section>'+
-  '<section class="card"><h2>When to sell</h2><ul>'+r.sellRules.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul>'+
-    '<h3>What changes this verdict</h3><ul>'+r.changes.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul>'+
-    '<p class="mut">Data: '+esc(r.source)+' · fetched '+esc(r.fetchedAt.toLocaleString())+' · last bar '+esc(r.date)+' (delayed / end-of-day, not live). Paper / educational only — not financial advice.</p></section>';
-  $("result").classList.remove("hidden");
-  drawChart(r);
-  $("result").scrollIntoView({behavior:"smooth",block:"start"});
+function go(v,arg){
+  view=v;setStatus("");renderTabs();
+  window.scrollTo(0,0);
+  if(v==="today")renderToday();
+  else if(v==="discover")renderDiscover();
+  else if(v==="research")renderResearch(arg);
+  else if(v==="portfolio")renderPortfolio();
+  else if(v==="plan")renderPlan();
+  else if(v==="alerts")renderAlerts();
 }
-function drawChart(r){
-  const cv=$("chart");if(!cv)return;const ctx=cv.getContext("2d");
-  const W=cv.width,H=cv.height,padL=8,padR=92,padT=16,padB=30;
-  const data=r.barsData.slice(-260),closes=r.barsData.map(b=>b.close),off=r.barsData.length-data.length;
-  const s50=data.map((_,i)=>sma(closes,50,off+i)),s200=data.map((_,i)=>sma(closes,200,off+i));
+function openResearch(sym){researchSym=sym;go("research",sym);}
+/* --- Chart (canvas, with text equivalent rendered beside it) --- */
+function drawChart(cv,r,days,mini){
+  if(!cv||!r.barsData)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const W=cv.clientWidth||340,H=mini?168:250;
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+"px";
+  const ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+  const data=r.barsData.slice(-days),closes=r.barsData.map(b=>b.close),off=r.barsData.length-data.length;
+  const s50=data.map((_,i)=>sma(closes,50,off+i));
+  const padR=64,padL=4,padT=14,volH=mini?0:34,padB=mini?24:52;
   let lo=Math.min.apply(null,data.map(b=>b.low).concat([r.plan.stop,r.plan.zoneLow]));
   let hi=Math.max.apply(null,data.map(b=>b.high).concat([r.plan.target1]));
-  const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
-  const X=i=>padL+(W-padL-padR)*(i/(data.length-1)),Y=p=>padT+(H-padT-padB)*(1-(p-lo)/(hi-lo));
+  const pad=(hi-lo)*0.07||1;lo-=pad;hi+=pad;
+  const X=i=>padL+(W-padL-padR)*(data.length<2?0:i/(data.length-1));
+  const Y=p=>padT+(H-padT-padB)*(1-(p-lo)/(hi-lo));
   ctx.clearRect(0,0,W,H);
-  /* entry zone band */
-  ctx.fillStyle="rgba(61,220,151,0.13)";
-  ctx.fillRect(padL,Y(r.plan.zoneHigh),W-padL-padR,Y(r.plan.zoneLow)-Y(r.plan.zoneHigh));
-  const hline=(p,color,label,dash)=>{
-    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash||[]);
-    ctx.beginPath();ctx.moveTo(padL,Y(p));ctx.lineTo(W-padR,Y(p));ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=color;ctx.font="600 21px -apple-system,sans-serif";
-    ctx.fillText(label,W-padR+8,Y(p)+7);ctx.fillText(fmt(p),W-padR+8,Y(p)+30);};
-  hline(r.plan.stop,"#FF6B5E","STOP",[9,7]);
-  hline(r.plan.target1,"#3DDC97","TGT 1",[9,7]);
-  ctx.fillStyle="#8FE8BE";ctx.font="600 21px -apple-system,sans-serif";
-  ctx.fillText("ZONE",W-padR+8,Y((r.plan.zoneLow+r.plan.zoneHigh)/2)+7);
+  ctx.fillStyle="rgba(61,220,151,0.14)";
+  ctx.fillRect(padL,Y(r.plan.zoneHigh),W-padL-padR,Math.max(2,Y(r.plan.zoneLow)-Y(r.plan.zoneHigh)));
+  const labels=[{p:r.plan.stop,color:"#FF817A",label:"Stop",dash:[5,4]}];
+  if(!mini)labels.push({p:r.plan.target1,color:"#3DDC97",label:"Target 1",dash:[5,4]});
+  labels.push({p:(r.plan.zoneLow+r.plan.zoneHigh)/2,color:"#8FE8BE",label:"Buy zone",val:r.plan.zoneHigh});
+  labels.push({p:r.price,color:"#E7F0EC",label:"Last"});
+  labels.forEach(L=>{L.y=Y(L.p);});
+  labels.slice().sort((a,b)=>a.y-b.y).reduce((prev,L)=>{L.ly=Math.min(H-28,Math.max(L.y,prev+27));return L.ly;},-99);
+  labels.forEach(L=>{
+    if(L.dash){ctx.strokeStyle=L.color;ctx.lineWidth=1.4;ctx.setLineDash(L.dash);
+      ctx.beginPath();ctx.moveTo(padL,Y(L.p));ctx.lineTo(W-padR,Y(L.p));ctx.stroke();ctx.setLineDash([]);}
+    ctx.fillStyle=L.color;ctx.font="600 11px -apple-system,sans-serif";
+    ctx.fillText(L.label,W-padR+6,L.ly-1);ctx.fillText(fmt(L.val!==undefined?L.val:L.p),W-padR+6,L.ly+12);});
+  if(volH){
+    const vmax=Math.max.apply(null,data.map(b=>b.volume||0))||1;
+    ctx.fillStyle="rgba(170,188,180,0.35)";
+    const bw=Math.max(1,(W-padL-padR)/data.length-1);
+    data.forEach((b,i)=>{const h=volH*(b.volume||0)/vmax;ctx.fillRect(X(i)-bw/2,H-20-h,bw,h);});
+    ctx.fillStyle="#AABCB4";ctx.font="10px -apple-system,sans-serif";ctx.fillText("Volume",padL,H-22-volH);
+  }
   const line=(arr,color,width)=>{
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin="round";ctx.beginPath();let started=false;
     arr.forEach((p,i)=>{if(p===null||p===undefined)return;if(!started){ctx.moveTo(X(i),Y(p));started=true;}else ctx.lineTo(X(i),Y(p));});
     ctx.stroke();};
-  line(s200,"#5EB1FF",2.5);line(s50,"#F5B544",2.5);line(data.map(b=>b.close),"#3DDC97",3.5);
-  ctx.fillStyle="#93A69E";ctx.font="20px -apple-system,sans-serif";
-  ctx.fillText(data[0].date,padL,H-6);
-  const lastDate=data[data.length-1].date;
-  ctx.fillText(lastDate,W-padR-ctx.measureText(lastDate).width,H-6);
-  ctx.fillText(fmt(hi),padL,padT+4);ctx.fillText(fmt(lo),padL,H-padB-4);
+  line(s50,"#E6B35A",1.4);
+  line(data.map(b=>b.close),"#3DDC97",2.2);
+  const lx=X(data.length-1),ly=Y(r.price);
+  ctx.fillStyle="#E7F0EC";ctx.beginPath();ctx.arc(lx,ly,3.4,0,7);ctx.fill();
+  ctx.fillStyle="#AABCB4";ctx.font="10.5px -apple-system,sans-serif";
+  ctx.fillText(data[0].date,padL,H-5);
+  const ld=data[data.length-1].date;
+  ctx.fillText(ld,W-padR-ctx.measureText(ld).width,H-5);
 }
-/* Watchlist */
-function addWatch(sym,res){
-  if(!sym)return;
-  let w=store.get("watch",[]).filter(x=>x.sym!==sym);
-  w.unshift({sym:sym,headline:res.headline,score:res.score,price:res.price,date:res.date});
-  store.set("watch",w.slice(0,20));renderWatch();
+function chartText(r){
+  return "Chart in words: "+r.symbol+" last closed at "+money(r.price,curOf(r.symbol))+" on "+shortDate(r.date)+
+    ". Buy zone "+money(r.plan.zoneLow,curOf(r.symbol))+" to "+money(r.plan.zoneHigh,curOf(r.symbol))+
+    ", stop "+money(r.plan.stop,curOf(r.symbol))+", Target 1 "+money(r.plan.target1,curOf(r.symbol))+
+    ". "+(r.ind.s50?"50-day average "+money(r.ind.s50,curOf(r.symbol))+", price is "+(r.price>r.ind.s50?"above":"below")+" it.":"");
 }
-function renderWatch(){
-  const w=store.get("watch",[]);
-  $("watchCard").classList.toggle("hidden",!w.length);
-  $("watchlist").innerHTML=w.map(x=>
-    '<div class="watchItem"><div><b>'+esc(x.sym)+'</b> <span class="mut">$'+fmt(x.price)+' · '+esc(x.date)+'</span><br>'+
-    '<span class="mut">'+esc(x.headline)+' · score '+x.score+'</span></div>'+
-    '<button class="ghost" data-sym="'+esc(x.sym)+'">Analyse</button></div>').join("");
-  Array.prototype.forEach.call($("watchlist").querySelectorAll("button"),b=>
-    b.addEventListener("click",()=>{$("ticker").value=b.getAttribute("data-sym");run(b.getAttribute("data-sym"));}));
+function verdictTag(r){return '<span class="v-'+r.code+'" style="font-weight:750">'+esc(r.headline)+"</span>";}
+function stockRow(r,sub){
+  if(r.error)return '<div class="line"><span><b>'+esc(r.symbol)+'</b><small class="warn">Could not load — '+esc(r.error)+"</small></span></div>";
+  return '<button type="button" class="line" data-open="'+esc(r.symbol)+'" aria-label="Open '+esc(r.symbol)+' research, verdict '+esc(r.headline)+'">'+
+    "<span><b>"+esc(r.symbol)+"</b> <small>"+esc(sub||evidenceLine(r))+"</small></span>"+
+    '<span class="end">'+verdictTag(r)+"<small>"+money(r.price,curOf(r.symbol))+" · score "+r.score+"</small></span></button>";
 }
-/* Wire up */
-$("quick").innerHTML=QUICK.map(s=>'<button class="chip" data-sym="'+s+'">'+s+'</button>').join("");
-Array.prototype.forEach.call($("quick").querySelectorAll("button"),b=>
-  b.addEventListener("click",()=>{$("ticker").value=b.getAttribute("data-sym");run(b.getAttribute("data-sym"));}));
-$("go").addEventListener("click",()=>run($("ticker").value));
-$("ticker").addEventListener("keydown",e=>{if(e.key==="Enter")run($("ticker").value);});
-["cash","risk","qty","avg"].forEach(id=>$(id).addEventListener("change",saveInputs));
-$("csvFile").addEventListener("change",e=>{
-  const f=e.target.files[0];if(!f)return;
-  const reader=new FileReader();
-  reader.onload=()=>{
-    const bars=parseCSV(String(reader.result));
-    if(bars.length<30){setStatus("CSV parsed only "+bars.length+" usable rows — need Date,Open,High,Low,Close,Volume with 30+ rows.",true);return;}
-    const sym=normalizeSymbol($("ticker").value)||f.name.replace(/\.csv$/i,"").toUpperCase();
-    $("ticker").value=sym;
-    run(sym,bars,"imported CSV ("+f.name+")");
-  };
-  reader.readAsText(f);
-});
-const saved=store.get("inputs",null);
-if(saved){$("cash").value=saved.cash||"";$("risk").value=saved.risk||"";$("qty").value=saved.qty||"";$("avg").value=saved.avg||"";}
-renderWatch();
+function bindOpenRows(root){(root||document).querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openResearch(b.dataset.open)));}
+function rankScore(r){return r.error?-1:r.score+(r.code==="BUY_NOW"?30:r.code==="BUY_THE_DIP"?18:r.code==="HOLD"?4:r.code==="WAIT"?0:r.code==="TRIM"?-6:-20);}
+/* --- TODAY --- */
+async function renderToday(){
+  const sess=marketSession(),now=torontoNow();
+  const tracked=[...new Set(S.watchlist.concat(S.holdings.map(h=>h.sym)))].slice(0,10);
+  const firstRun=!tracked.length&&!S.portfolio.settledCAD&&!S.portfolio.settledUSD;
+  let html='<p class="muted" style="margin-bottom:0">'+writtenDate(now)+"</p>"+
+    '<div class="row spread"><span><b>'+sess.label+"</b> <small>"+sess.note+"</small></span>"+
+    "<small id=\"checkLine\">"+(S.lastCheck?"Last check "+timeOf(S.lastCheck):"Not checked yet")+"<br>Checks run when you open the app</small></div>";
+  if(firstRun){
+    html+='<section class="lead empty"><p class="eyebrow">Start here</p><h1>Buy, hold, or sell?</h1>'+
+      "<p>Type any ticker and StockScope gives one clear verdict — buy now, wait for a dip, hold, trim, or don't buy — with the buy zone, stop and targets. Paper only; no real money moves.</p>"+
+      '<button type="button" class="primary wide" id="firstFind">Find a stock →</button>'+
+      '<button type="button" class="wide" id="firstCash" style="margin-top:10px">Set up my cash first</button>'+
+      "<p><small>Try SHOP.TO (Canada) or AAPL (US). Your data stays on this phone.</small></p></section>";
+  }else if(!tracked.length){
+    html+='<section class="lead empty"><h2 style="margin-top:0">Nothing tracked yet</h2>'+
+      "<p>Pin a stock or add a holding and your lead decision will appear here each time you open the app.</p>"+
+      '<button type="button" class="primary wide" id="firstFind">Find a stock →</button></section>';
+  }else{
+    html+='<div id="todayLead"><section class="lead"><p><span class="spin" aria-hidden="true"></span>Checking your '+tracked.length+" tracked stock"+(tracked.length>1?"s":"")+"…</p></section></div>";
+  }
+  const nextPay=S.plan.nextPay?shortDate(S.plan.nextPay):"Not set";
+  html+='<section aria-label="Cash"><div class="cashRow"><span><small>Free cash (CAD)</small><b>'+money(freeCAD(),"CAD")+'</b></span>'+
+    '<span><small>Reserved</small><b>'+money(+S.portfolio.reserved||0,"CAD")+'</b></span>'+
+    '<span><small>Free cash (USD)</small><b>'+money(+S.portfolio.settledUSD||0,"USD")+'</b></span>'+
+    '<span><small>Next pay</small><b>'+esc(nextPay)+"</b></span></div>"+
+    '<div class="row spread"><small>Educational research only</small><button type="button" class="link" id="toPlan">Cash plan →</button></div></section>'+
+    '<div id="todayLists"></div>';
+  $("view").innerHTML=html;
+  const ff=$("firstFind");if(ff)ff.addEventListener("click",()=>{go("research");setTimeout(()=>{const i=$("ticker");if(i)i.focus();},60);});
+  const fc=$("firstCash");if(fc)fc.addEventListener("click",()=>go("portfolio"));
+  $("toPlan").addEventListener("click",()=>go("plan"));
+  if(!tracked.length)return;
+  const prevVisit=S.lastVisit;
+  const results=await scanMany(tracked,sym=>setStatus("Checking "+sym+"…",false,true));
+  setStatus("");
+  const cl=$("checkLine");if(cl&&S.lastCheck)cl.innerHTML="Last check "+timeOf(S.lastCheck)+"<br>Checks run when you open the app";
+  if(view!=="today")return;
+  todayResults=results;
+  const ok=results.filter(r=>!r.error);
+  const lead=ok.slice().sort((a,b)=>rankScore(b)-rankScore(a))[0];
+  const leadHost=$("todayLead");
+  if(lead&&leadHost){
+    leadHost.innerHTML='<section class="lead" aria-label="Lead decision">'+
+      '<div class="row spread"><b>'+esc(lead.symbol)+" · "+money(lead.price,curOf(lead.symbol))+'</b><span class="warn" style="font-weight:650">'+
+      (holdingFor(lead.symbol)?"You hold this":"Watching")+"</span></div>"+
+      '<p class="verdict v-'+lead.code+'">'+esc(sentence(lead))+"</p>"+
+      "<p>"+esc(lead.why)+"</p><p class=\"scoreLine\">"+esc(scoreLine(lead))+"</p>"+
+      '<canvas class="chart" id="leadChart" role="img" aria-label="'+esc(chartText(lead))+'"></canvas>'+
+      '<div class="row spread"><span class="pos" style="font-weight:650">Buy zone '+fmt(lead.plan.zoneLow)+"–"+fmt(lead.plan.zoneHigh)+'</span>'+
+      '<span class="neg" style="font-weight:650">Cancel below '+fmt(lead.plan.stop)+"</span></div>"+
+      '<button type="button" class="primary wide" id="leadBtn" style="margin-top:12px">Review '+esc(lead.symbol)+" →</button></section>";
+    drawChart($("leadChart"),lead,126,true);
+    $("leadBtn").addEventListener("click",()=>openResearch(lead.symbol));
+  }else if(leadHost){
+    leadHost.innerHTML='<section class="lead"><h2 style="margin-top:0">Could not check your stocks</h2><p class="muted">'+
+      esc((results[0]&&results[0].error)||"Data relays did not answer.")+" Cached verdicts, if any, are below. Pull down by reopening the app to retry.</p></section>";
+  }
+  const changed=ok.filter(r=>{const p=prevVisit&&prevVisit[r.symbol];return p&&p.code!==r.code;});
+  const atRisk=ok.filter(r=>holdingFor(r.symbol)&&(r.code==="SELL"||r.code==="TRIM"||r.price<=r.plan.stop*1.05));
+  const opps=ok.filter(r=>r!==lead&&(r.code==="BUY_NOW"||r.code==="BUY_THE_DIP")).sort((a,b)=>rankScore(b)-rankScore(a)).slice(0,3);
+  let lists='<h2>Since your last visit</h2>';
+  lists+=changed.length?changed.map(r=>stockRow(r,"Was "+esc(prevVisit[r.symbol].headline||prevVisit[r.symbol].code)+" · now score "+r.score)).join("")
+    :"<p class=\"muted\">No verdict changes since your last visit.</p>";
+  lists+="<h2>Holdings at risk</h2>"+(atRisk.length?atRisk.map(r=>stockRow(r,"Stop "+money(r.plan.stop,curOf(r.symbol))+" · "+evidenceLine(r))).join("")
+    :"<p class=\"muted\">"+(S.holdings.length?"None of your holdings is near its stop or flashing sell.":"No holdings yet — add one in Portfolio.")+"</p>");
+  lists+="<h2>Opportunities</h2>"+(opps.length?opps.map(r=>stockRow(r)).join("")
+    :"<p class=\"muted\">No buy-now or buy-the-dip setups in your tracked names right now. Discover scans more.</p>");
+  lists+="<h2>Pinned watchlist</h2>"+(S.watchlist.length?results.filter(r=>S.watchlist.includes(r.symbol)).map(r=>stockRow(r)).join("")
+    :'<p class="muted">Nothing pinned. Open a stock in Research and tap Pin.</p>');
+  const host=$("todayLists");if(host){host.innerHTML=lists;bindOpenRows(host);}
+  const snap={};ok.forEach(r=>snap[r.symbol]={code:r.code,headline:r.headline,score:r.score});
+  S.lastVisit=snap;save();
+}
+/* --- DISCOVER --- */
+async function renderDiscover(){
+  const mkt=S.market||"CA";
+  $("view").innerHTML="<h1>Discover</h1>"+
+    '<div class="seg" role="group" aria-label="Market">'+
+    '<button type="button" data-mkt="CA" aria-pressed="'+(mkt==="CA")+'">Canada · CAD</button>'+
+    '<button type="button" data-mkt="US" aria-pressed="'+(mkt==="US")+'">US · USD</button></div>'+
+    "<h2>Pinned watchlist</h2><div id=\"discPinned\"><p class=\"muted\">"+(S.watchlist.length?"Checking…":"Nothing pinned yet. Daily Picks below is a good place to start.")+"</p></div>"+
+    '<details id="screener"><summary>Screener — narrow the picks</summary>'+
+    '<label><b>Minimum score</b> (0–100)<input id="scrScore" type="number" inputmode="numeric" min="0" max="100" value="'+(S.screener.minScore||0)+'"></label>'+
+    '<label><b>Verdict</b><select id="scrVerdict">'+["ANY","BUY_NOW","BUY_THE_DIP","HOLD","WAIT","TRIM","SELL"].map(v=>'<option value="'+v+'"'+(S.screener.verdict===v?" selected":"")+">"+(v==="ANY"?"Any verdict":v.replace(/_/g," "))+"</option>").join("")+"</select></label>"+
+    '<label><b>Maximum price</b> (0 = no limit)<input id="scrPrice" type="number" inputmode="decimal" min="0" value="'+(S.screener.maxPrice||0)+'"></label>'+
+    '<button type="button" class="primary wide" id="scrApply">Apply filters</button></details>'+
+    '<div class="row spread"><h2 style="margin-top:18px">Daily Picks</h2><button type="button" class="link" id="discRefresh">Refresh scan</button></div>'+
+    '<label><b>Order</b><select id="discOrder"><option value="mine"'+(S.order==="mine"?" selected":"")+'>My ranking (pinned first, then best setup)</option><option value="score"'+(S.order==="score"?" selected":"")+">Score only</option></select></label>"+
+    '<p class="muted"><small id="discNote">Scanning '+(mkt==="CA"?"Canadian":"US")+" presets plus your watchlist. Signals are not guarantees and are not orders.</small></p>"+
+    '<div id="discPicks"><p><span class="spin" aria-hidden="true"></span>Scanning…</p></div>'+
+    '<p class="muted"><small>Watching '+S.watchlist.length+" pinned · "+S.removed.length+" removed earlier. Removed names stay out of your pinned list until you pin them again.</small></p>";
+  $("view").querySelectorAll("[data-mkt]").forEach(b=>b.addEventListener("click",()=>{S.market=b.dataset.mkt;save();discoverResults=null;renderDiscover();}));
+  $("discOrder").addEventListener("change",e=>{S.order=e.target.value;save();paintPicks();});
+  $("discRefresh").addEventListener("click",()=>{discoverResults=null;Object.keys(scanCache).forEach(k=>delete scanCache[k]);renderDiscover();});
+  $("scrApply").addEventListener("click",()=>{
+    S.screener={minScore:+$("scrScore").value||0,verdict:$("scrVerdict").value,maxPrice:+$("scrPrice").value||0};save();paintPicks();});
+  const syms=[...new Set(PRESETS[mkt].concat(S.watchlist.filter(s=>mkt==="CA"?isCanadian(s):!isCanadian(s))))];
+  if(!discoverResults||discoverResults.mkt!==mkt){
+    const res=await scanMany(syms,sym=>setStatus("Scanning "+sym+"…",false,true));
+    setStatus("");
+    discoverResults={mkt:mkt,results:res};
+  }
+  if(view!=="discover")return;
+  const pinned=discoverResults.results.filter(r=>S.watchlist.includes(r.symbol));
+  const ph=$("discPinned");
+  if(ph&&pinned.length){ph.innerHTML=pinned.map(r=>stockRow(r)).join("");bindOpenRows(ph);}
+  else if(ph&&S.watchlist.length)ph.innerHTML='<p class="muted">Your pinned names are in the other market — switch the toggle above.</p>';
+  paintPicks();
+}
+function paintPicks(){
+  const host=$("discPicks");if(!host||!discoverResults)return;
+  let rows=discoverResults.results.slice();
+  const okCount=rows.filter(r=>!r.error).length;
+  const note=$("discNote");
+  if(note)note.textContent="Scanned "+okCount+" of "+rows.length+" names just now (delayed daily data). Signals are not guarantees and are not orders."+(S.order==="mine"?" Pinned names first, then best setup.":" Sorted by score.");
+  rows=rows.filter(r=>r.error||(r.score>=(S.screener.minScore||0)&&
+    (S.screener.verdict==="ANY"||r.code===S.screener.verdict)&&
+    (!S.screener.maxPrice||r.price<=S.screener.maxPrice)));
+  rows.sort((a,b)=>{
+    if(S.order==="mine"){const pa=S.watchlist.includes(a.symbol)?0:1,pb=S.watchlist.includes(b.symbol)?0:1;if(pa!==pb)return pa-pb;return rankScore(b)-rankScore(a);}
+    return (b.score||0)-(a.score||0);});
+  host.innerHTML=rows.length?rows.map((r,i)=>r.error?stockRow(r):
+    '<button type="button" class="line" data-open="'+esc(r.symbol)+'" aria-label="Rank '+(i+1)+", "+esc(r.symbol)+", verdict "+esc(r.headline)+'">'+
+    "<span><b>"+(i+1)+". "+esc(r.symbol)+"</b>"+(S.watchlist.includes(r.symbol)?' <span class="pill">Pinned</span>':"")+
+    "<small>"+esc(scoreLine(r))+"</small></span>"+
+    '<span class="end">'+verdictTag(r)+"<small>"+money(r.price,curOf(r.symbol))+"</small></span></button>").join("")
+    :'<p class="muted">No names pass your screener. Loosen the minimum score or verdict filter above.</p>';
+  bindOpenRows(host);
+}
+/* --- RESEARCH --- */
+function renderResearch(sym){
+  const presets=["AAPL","NVDA","MSFT","SHOP.TO","RY.TO","XIU.TO","SPY"];
+  $("view").innerHTML="<h1>Research</h1>"+
+    "<p class=\"muted\">One ticker, one clear answer: buy now, wait for a dip, hold, trim, or don't buy.</p>"+
+    '<form id="searchForm"><label><b>Ticker</b> — add .TO for Canadian listings (SHOP.TO, not SHOP)'+
+    '<input id="ticker" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. SHOP.TO or AAPL" value="'+esc(sym||researchSym||"")+'"></label>'+
+    '<button type="submit" class="primary wide" id="goBtn">Get the verdict →</button></form>'+
+    '<div class="preset" aria-label="Popular tickers">'+presets.map(s=>'<button type="button" data-sym="'+s+'">'+s+"</button>").join("")+"</div>"+
+    '<p class="muted"><small>Dual-listed? SHOP.TO is Toronto in CAD; SHOP is New York in USD. Same company, different currency and price — pick the listing you would actually buy.</small></p>'+
+    '<div id="researchOut"></div>'+
+    '<details><summary>Import a CSV instead (works offline)</summary>'+
+    "<p class=\"muted\">Yahoo / Stooq export with Date, Open, High, Low, Close, Volume — 30+ rows, ideally 200+.</p>"+
+    '<label><b>CSV file</b><input id="csvFile" type="file" accept=".csv,text/csv"></label></details>';
+  $("searchForm").addEventListener("submit",e=>{e.preventDefault();runResearch($("ticker").value);});
+  $("view").querySelectorAll("[data-sym]").forEach(b=>b.addEventListener("click",()=>{$("ticker").value=b.dataset.sym;runResearch(b.dataset.sym);}));
+  $("csvFile").addEventListener("change",e=>{
+    const f=e.target.files[0];if(!f)return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const bars=parseCSV(String(reader.result));
+      if(bars.length<30){setStatus("CSV parsed only "+bars.length+" usable rows — need Date,Open,High,Low,Close,Volume with 30+ rows.",true);return;}
+      const s=normalizeSymbol($("ticker").value)||f.name.replace(/\.csv$/i,"").toUpperCase();
+      $("ticker").value=s;runResearch(s,bars,"imported CSV ("+f.name+")");
+    };
+    reader.readAsText(f);
+  });
+  const target=sym||researchSym;
+  if(target)runResearch(target);
+}
+async function runResearch(symRaw,bars,sourceLabel){
+  const sym=normalizeSymbol(symRaw);
+  const out=$("researchOut");if(!out)return;
+  if(!sym&&!bars){setStatus("Type a ticker first — e.g. AAPL or SHOP.TO.",true);return;}
+  researchSym=sym;
+  out.innerHTML='<section class="lead"><p><span class="spin" aria-hidden="true"></span>Fetching '+esc(sym)+" and scoring it…</p></section>";
+  try{
+    const r=await analyseSymbol(sym,{bars:bars,source:sourceLabel,force:!!bars,
+      onStep:m=>setStatus(m,false,true)});
+    setStatus("");
+    if(view==="research"){paintResearch(r);const vc=out.firstElementChild;if(vc)vc.scrollIntoView({block:"start"});}
+  }catch(e){
+    setStatus("");
+    out.innerHTML='<section class="lead"><h2 style="margin-top:0">Could not load '+esc(sym)+"</h2><p>"+esc(e.message)+"</p>"+
+      "<p class=\"muted\">Check the ticker (Canadian names need .TO), then try again — the free data relays sometimes need a second attempt. Or import a CSV below; it works offline.</p>"+
+      '<button type="button" class="primary wide" id="retryBtn">Try again</button></section>';
+    const rb=$("retryBtn");if(rb)rb.addEventListener("click",()=>{delete scanCache[sym];runResearch(sym);});
+  }
+}
+function paintResearch(r){
+  const out=$("researchOut");if(!out)return;
+  const cur=curOf(r.symbol),pinned=S.watchlist.includes(r.symbol),h=holdingFor(r.symbol);
+  const barsHtml=r.parts.map(p=>{
+    const f=p.score/p.max,cls=p.neutral?"neutral":f>=0.62?"":f>=0.45?"mid":"low";
+    return '<div class="barRow"><div>'+esc(p.key)+'</div><div class="barTrack" role="img" aria-label="'+esc(p.key)+" "+p.score.toFixed(1)+" of "+p.max+'"><div class="barFill '+cls+'" style="width:'+Math.round(f*100)+'%"></div></div>'+
+      "<div style=\"text-align:right\">"+p.score.toFixed(1)+"/"+p.max+"</div></div>"+
+      '<p class="barNote">'+esc(p.notes.join(" · "))+(p.label?" ("+esc(p.label)+")":"")+"</p>";}).join("");
+  const stat=(k,v,n)=>'<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(n?'<div class="n">'+n+"</div>":"")+"</div>";
+  const sizing=r.sizing?("<b>"+r.sizing.shares.toLocaleString()+" shares ≈ "+money(r.sizing.cost,cur)+"</b> at the reference entry — you would lose about "+
+      money(r.sizing.riskDollars,cur)+" ("+r.sizing.riskPct+"% of your cash) if the stop hits."+(r.sizing.capped?" Capped by available cash, not by risk.":""))
+    :"Set your cash and risk % (profile icon, top right) and this becomes an exact share count from the stop distance.";
+  out.innerHTML=
+  '<section class="lead" aria-label="Verdict for '+esc(r.symbol)+'">'+
+    '<div class="row spread"><span class="eyebrow">'+esc(r.symbol)+" · "+cur+" · paper strategy</span>"+
+    (h?'<span class="pill">You hold '+esc(h.qty)+" shares"+(r.profitPct!==null?" · "+pct(r.profitPct):"")+"</span>":"")+"</div>"+
+    '<p class="verdict v-'+r.code+'">'+esc(sentence(r))+"</p>"+
+    "<p>"+esc(r.why)+"</p>"+
+    '<p class="scoreLine">'+esc(scoreLine(r))+"</p>"+
+    '<p style="margin-bottom:0"><b style="font-size:1.375rem">'+money(r.price,cur)+'</b> <span class="muted">delayed daily close · '+shortDate(r.date)+"</span></p>"+
+    '<div class="chips2"><div class="chipbox"><small>Research rating — is it a good stock?</small><strong>'+ratingOf(r.score)+" ("+r.score+"/100)</strong></div>"+
+    '<div class="chipbox timing"><small>Entry timing — act now or wait?</small><strong>'+esc(timingOf(r))+"</strong></div></div>"+
+    "<p class=\"muted\" style=\"margin-top:0\"><small>Rating judges the stock; timing decides whether to act today. A strong stock can still be a bad buy at today's price.</small></p>"+
+    '<div class="row"><button type="button" class="primary" id="pinBtn" style="flex:1">'+(pinned?"Unpin stock":"Pin to watchlist")+"</button>"+
+    '<button type="button" id="saveSetupBtn" style="flex:1">Save setup (alert me)</button></div>'+
+    '<button type="button" class="wide" id="addHoldBtn" style="margin-top:10px">'+(h?"Edit my holding":"Add as holding")+"</button>"+
+  "</section>"+
+  '<section class="panel"><h2 style="margin-top:0">Chart</h2>'+
+    '<div class="rangeRow" role="group" aria-label="Chart range">'+[[21,"1M"],[63,"3M"],[126,"6M"],[252,"1Y"],[520,"2Y"]].map(x=>
+      '<button type="button" data-days="'+x[0]+'" aria-pressed="'+(researchRange===x[0])+'">'+x[1]+"</button>").join("")+"</div>"+
+    '<canvas class="chart" id="rChart" role="img" aria-label="'+esc(chartText(r))+'"></canvas>'+
+    "<p><small>"+esc(chartText(r))+" Gold line is the 50-day average; bars below are trading volume.</small></p></section>"+
+  '<section class="panel"><h2 style="margin-top:0">The plan — exact prices</h2><div class="grid2">'+
+    stat("Buy zone",money(r.plan.zoneLow,cur)+" – "+money(r.plan.zoneHigh,cur),r.code==="BUY_NOW"?"Or buy now ≈ "+money(r.price,cur)+" with the same stop":"Wait for price to come here")+
+    stat("Stop — sell if it closes below",money(r.plan.stop,cur),"Risk "+money(r.plan.riskPerShare,cur)+" per share from entry")+
+    stat("Target 1 — take some profit",money(r.plan.target1,cur),"Then raise your stop to your entry price")+
+    stat("Target 2 — let the rest run",money(r.plan.target2,cur),"52-week high is "+money(r.ind.hi52,cur))+
+    "</div><p><b>Position size:</b> "+sizing+"</p></section>"+
+  '<section class="panel"><h2 style="margin-top:0">When to sell — checklist</h2><ul class="check">'+
+    r.sellRules.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></section>"+
+  '<details class="panel"><summary>Why this score? (breakdown)</summary>'+barsHtml+
+    (r.flags.length?'<p class="warn"><b>Confidence '+r.confidence+"% — limits:</b> "+esc(r.flags.join(" · "))+"</p>":"")+"</details>"+
+  '<details class="panel"><summary>Bull case vs bear case</summary><h3 class="pos">Bull case</h3><ul>'+
+    r.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul><h3 class="neg">Bear case</h3><ul>'+
+    r.bear.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>"+
+  '<details class="panel"><summary>What would change this verdict?</summary><ul>'+
+    r.changes.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>"+
+  '<details class="panel"><summary>Key numbers</summary><div class="grid2">'+
+    stat("RSI (14) — momentum gauge",r.ind.rsi!==null?r.ind.rsi.toFixed(0):"—",r.ind.rsi>75?"Stretched — pullback risk":r.ind.rsi>=50?"Healthy momentum":"Weak / neutral")+
+    stat("ATR — typical daily move",money(r.ind.atr,cur),r.ind.atrPct!==null?(r.ind.atrPct*100).toFixed(1)+"% of price per day":"")+
+    stat("52-week range",money(r.ind.lo52,cur)+" – "+money(r.ind.hi52,cur),pct(r.ind.distHi)+" from the high")+
+    stat("Volume vs average",r.ind.relVol!==null?r.ind.relVol.toFixed(2)+"×":"—","Latest day vs 20-day average")+
+    stat("Returns","1m "+pct(r.ind.r1m),"3m "+pct(r.ind.r3m)+" · 6m "+pct(r.ind.r6m))+
+    stat("50-day / 200-day average",money(r.ind.s50,cur),"200-day: "+money(r.ind.s200,cur))+
+    "</div></details>"+
+  '<p class="muted"><small>Data: '+esc(r.source)+" · "+r.bars+" daily bars · fetched "+esc(r.fetchedAt.toLocaleString())+
+    ". Delayed / end-of-day, not a live quote. Paper / educational only — not financial advice.</small></p>";
+  drawChart($("rChart"),r,researchRange,false);
+  out.querySelectorAll("[data-days]").forEach(b=>b.addEventListener("click",()=>{
+    researchRange=+b.dataset.days;
+    out.querySelectorAll("[data-days]").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));
+    drawChart($("rChart"),r,researchRange,false);}));
+  $("pinBtn").addEventListener("click",()=>{
+    if(S.watchlist.includes(r.symbol)){S.watchlist=S.watchlist.filter(s=>s!==r.symbol);if(!S.removed.includes(r.symbol))S.removed.push(r.symbol);setStatus(r.symbol+" unpinned.");}
+    else{S.watchlist.push(r.symbol);S.removed=S.removed.filter(s=>s!==r.symbol);setStatus(r.symbol+" pinned — it will be checked on Today and Discover.");}
+    save();paintResearch(r);});
+  $("saveSetupBtn").addEventListener("click",()=>{
+    S.setups=S.setups.filter(x=>x.sym!==r.symbol);
+    S.setups.push({sym:r.symbol,code:r.code,zoneLow:r.plan.zoneLow,zoneHigh:r.plan.zoneHigh,stop:r.plan.stop,target1:r.plan.target1,ts:Date.now()});
+    if(!S.watchlist.includes(r.symbol))S.watchlist.push(r.symbol);
+    save();setStatus("Setup saved. "+r.symbol+" is pinned and will alert you here when the verdict changes or price enters the zone (checked when you open the app).");});
+  $("addHoldBtn").addEventListener("click",()=>{go("portfolio");setTimeout(()=>prefillHolding(r.symbol),60);});
+}
+/* --- PORTFOLIO --- */
+let editHoldingId=null;
+function renderPortfolio(){
+  const p=S.portfolio;
+  $("view").innerHTML="<h1>Portfolio</h1>"+
+    '<section class="panel" aria-label="Cash"><p class="eyebrow">Free brokerage cash (CAD)</p>'+
+    '<p class="amount">'+money(freeCAD(),"CAD")+"</p>"+
+    '<div class="kv"><span>Settled CAD</span><b>'+money(+p.settledCAD||0,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Reserved (do not spend)</span><b>'+money(+p.reserved||0,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Free / settled USD</span><b>'+money(+p.settledUSD||0,"USD")+"</b></div>"+
+    '<div class="kv"><span>Trade budget left</span><b>'+money(+p.tradeBudget||0,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Long-term budget left</span><b>'+money(+p.longBudget||0,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Loss budget (max you accept losing)</span><b>'+money(+p.lossBudget||0,"CAD")+"</b></div>"+
+    '<details id="cashEdit"><summary>Edit cash &amp; limits</summary><form id="cashForm">'+
+    [["settledCAD","Settled CAD in brokerage"],["reserved","Reserved CAD (keep untouched)"],["settledUSD","Settled USD in brokerage"],
+     ["tradeBudget","Trade budget left (CAD)"],["longBudget","Long-term budget left (CAD)"],["lossBudget","Loss budget (CAD)"]]
+     .map(f=>'<label><b>'+f[1]+'</b><input name="'+f[0]+'" type="number" inputmode="decimal" step="any" min="0" value="'+(p[f[0]]||0)+'"></label>').join("")+
+    '<button type="submit" class="primary wide">Save cash &amp; limits</button></form></details></section>'+
+    "<h2>Holdings</h2><div id=\"holdList\">"+(S.holdings.length?'<p class="muted">Checking prices…</p>':
+      '<section class="panel empty"><h2 style="margin-top:0">No holdings yet</h2><p>Add what you own and StockScope will track profit/loss and warn you near the stop.</p></section>')+"</div>"+
+    '<section class="panel"><h2 style="margin-top:0" id="holdFormTitle">Add a holding</h2><form id="holdForm">'+
+    '<label><b>Ticker</b> (.TO for Canadian)<input name="sym" required autocapitalize="characters" placeholder="e.g. RY.TO"></label>'+
+    '<div class="grid2"><label><b>Shares owned</b><input name="qty" type="number" inputmode="decimal" step="any" min="0" required></label>'+
+    '<label><b>Average cost per share</b><input name="avg" type="number" inputmode="decimal" step="any" min="0" required></label></div>'+
+    '<div class="grid2"><label><b>Currency</b><select name="currency"><option>CAD</option><option>USD</option></select></label>'+
+    '<label><b>Account</b><select name="account"><option>TFSA</option><option>RRSP</option><option>Non-registered</option><option>FHSA</option><option>Other</option></select></label></div>'+
+    '<label><b>Type</b><select name="type"><option>Long term</option><option>Trade</option></select></label>'+
+    '<button type="submit" class="primary wide" id="holdSubmit">Add holding</button>'+
+    '<button type="button" class="wide" id="holdCancel" hidden style="margin-top:10px">Cancel edit</button></form></section>';
+  $("cashForm").addEventListener("submit",e=>{
+    e.preventDefault();const fd=new FormData(e.target);
+    ["settledCAD","reserved","settledUSD","tradeBudget","longBudget","lossBudget"].forEach(k=>p[k]=parseFloat(fd.get(k))||0);
+    save();setStatus("Cash and limits saved.");renderPortfolio();});
+  $("holdForm").addEventListener("submit",e=>{
+    e.preventDefault();const fd=new FormData(e.target);
+    const h={id:editHoldingId||Date.now()+"",sym:normalizeSymbol(fd.get("sym")),qty:parseFloat(fd.get("qty"))||0,
+      avg:parseFloat(fd.get("avg"))||0,currency:fd.get("currency"),account:fd.get("account"),type:fd.get("type")};
+    if(!h.sym||h.qty<=0){setStatus("Ticker and shares are required.",true);return;}
+    if(editHoldingId)S.holdings=S.holdings.map(x=>x.id===editHoldingId?h:x);else S.holdings.push(h);
+    editHoldingId=null;delete scanCache[h.sym];save();
+    setStatus(h.sym+" saved.");renderPortfolio();});
+  $("holdCancel").addEventListener("click",()=>{editHoldingId=null;renderPortfolio();});
+  if(S.holdings.length)paintHoldings();
+}
+function prefillHolding(sym){
+  const f=$("holdForm");if(!f)return;
+  f.sym.value=sym;f.currency.value=curOf(sym);
+  f.scrollIntoView({behavior:"smooth"});f.qty.focus();
+}
+async function paintHoldings(){
+  const host=$("holdList");if(!host)return;
+  const results=await scanMany(S.holdings.map(h=>h.sym));
+  if(view!=="portfolio")return;
+  const bySym={};results.forEach(r=>bySym[r.symbol]=r);
+  host.innerHTML=S.holdings.map(h=>{
+    const r=bySym[h.sym],cur=h.currency||curOf(h.sym);
+    const price=r&&!r.error?r.price:null;
+    const un=price!==null?(price-h.avg)*h.qty:null;
+    return '<div class="line" style="align-items:flex-start"><span><button type="button" class="link" data-open="'+esc(h.sym)+'" style="padding:0;font-size:1.0625rem">'+esc(h.sym)+"</button>"+
+      "<small>"+esc(h.account)+" · "+esc(h.type)+" · avg cost "+money(h.avg,cur)+"</small>"+
+      (r&&!r.error?"<small>Verdict: "+verdictTag(r)+" · stop "+money(r.plan.stop,cur)+"</small>":'<small class="warn">Price unavailable — '+(r?esc(r.error):"")+"</small>")+"</span>"+
+      '<span class="end"><b>'+esc(h.qty)+" × "+(price!==null?money(price,cur):"—")+"</b>"+
+      (un!==null?'<small class="'+(un>=0?"pos":"neg")+'">Unrealized '+(un>=0?"+":"−")+money(Math.abs(un),cur).slice(0)+"</small>":"")+
+      '<small><button type="button" class="link" data-edit="'+esc(h.id)+'">Edit</button> · <button type="button" class="link" data-del="'+esc(h.id)+'" style="color:var(--coral)">Delete</button></small></span></div>';
+  }).join("");
+  bindOpenRows(host);
+  host.querySelectorAll("[data-edit]").forEach(b=>b.addEventListener("click",()=>{
+    const h=S.holdings.find(x=>x.id===b.dataset.edit);if(!h)return;
+    editHoldingId=h.id;const f=$("holdForm");
+    f.sym.value=h.sym;f.qty.value=h.qty;f.avg.value=h.avg;f.currency.value=h.currency||curOf(h.sym);
+    f.account.value=h.account;f.type.value=h.type;
+    $("holdFormTitle").textContent="Edit "+h.sym;$("holdSubmit").textContent="Save changes";$("holdCancel").hidden=false;
+    f.scrollIntoView({behavior:"smooth"});}));
+  host.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
+    const h=S.holdings.find(x=>x.id===b.dataset.del);
+    if(h&&confirm("Delete holding "+h.sym+"? This only removes it from StockScope.")){
+      S.holdings=S.holdings.filter(x=>x.id!==h.id);save();renderPortfolio();}}));
+}
+/* --- PLAN --- */
+function planEvents(){
+  const p=S.plan,events=[],today=new Date();today.setHours(0,0,0,0);
+  const end=new Date(today.getTime()+90*86400000);
+  let bal=+p.bank||0,lowest=bal,lowestNoPay=bal,balNoPay=bal;
+  const items=[];
+  if(p.nextPay&&+p.payAmount>0){
+    let d=new Date(p.nextPay+"T12:00:00");
+    const step=p.payFreq==="weekly"?7:p.payFreq==="monthly"?0:14;
+    let guard=0;
+    while(d<=end&&guard++<30){
+      if(d>=today)items.push({date:new Date(d),label:"Payday",amount:+p.payAmount});
+      if(step)d=new Date(d.getTime()+step*86400000);
+      else d=new Date(d.getFullYear(),d.getMonth()+1,d.getDate(),12);
+    }
+  }
+  if(+p.bills>0){
+    for(let i=0;i<4;i++){
+      const d=new Date(today.getFullYear(),today.getMonth()+i,Math.min(28,Math.max(1,+p.billsDay||1)),12);
+      if(d>=today&&d<=end)items.push({date:d,label:"Bills due",amount:-(+p.bills)});
+    }
+  }
+  items.sort((a,b)=>a.date-b.date);
+  items.forEach(it=>{
+    bal+=it.amount;if(it.amount<0)balNoPay+=it.amount;
+    lowest=Math.min(lowest,bal);lowestNoPay=Math.min(lowestNoPay,balNoPay);
+    events.push({date:it.date,label:it.label,amount:it.amount,balance:bal});
+  });
+  return{events:events,lowest:lowest,lowestNoPay:lowestNoPay,endBalance:bal};
+}
+function renderPlan(){
+  const p=S.plan;
+  const surplus=(+p.bank||0)-(+p.bills||0)-(+p.protectedAmt||0);
+  const suggested=Math.max(0,Math.min(surplus,+p.cap>0?+p.cap:surplus));
+  const cal=planEvents();
+  const goalNote=+p.monthlyTarget>0&&freeCAD()+ (+p.settledUSD||0)>=0?
+    (()=>{const base=freeCAD();const pctNeeded=base>0?(+p.monthlyTarget)/base*100:null;
+      return "To make "+money(+p.monthlyTarget,"CAD")+" a month from "+money(base,"CAD")+" free cash you would need about "+
+        (pctNeeded!==null?pctNeeded.toFixed(1)+"% return every month":"— set free cash first")+
+        ". That is "+(pctNeeded!==null&&pctNeeded>3?"not realistic or safe — treat it as a stretch goal, not a plan.":"ambitious; markets do not pay on schedule.");})():"";
+  $("view").innerHTML="<h1>Plan</h1>"+
+    '<section class="panel" aria-label="Suggested contribution"><p class="eyebrow">Suggested contribution</p>'+
+    '<p class="amount">'+money(suggested,"CAD")+"</p>"+
+    "<p class=\"muted\">Confirmed bank money, minus bills, minus what you protect — capped at your limit. Only move money you will not need.</p>"+
+    '<div class="kv"><span>Confirmed in bank</span><b>'+money(+p.bank||0,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Upcoming bills</span><b>'+money(+p.bills||0,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Protected (keep in bank)</span><b>'+money(+p.protectedAmt||0,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Safe surplus</span><b>'+money(surplus,"CAD")+"</b></div>"+
+    (suggested>0?'<button type="button" class="primary wide" id="applyContrib" style="margin-top:10px">Add '+money(suggested,"CAD")+" to brokerage cash</button>":"")+
+    "</section>"+
+    '<section class="panel"><h2 style="margin-top:0">Your pay &amp; bills</h2><form id="planForm">'+
+    '<label><b>Confirmed in bank (CAD)</b><input name="bank" type="number" inputmode="decimal" step="any" min="0" value="'+(p.bank||0)+'"></label>'+
+    '<div class="grid2"><label><b>Bills per month (CAD)</b><input name="bills" type="number" inputmode="decimal" step="any" min="0" value="'+(p.bills||0)+'"></label>'+
+    '<label><b>Bills due on day</b><input name="billsDay" type="number" inputmode="numeric" min="1" max="28" value="'+(p.billsDay||1)+'"></label></div>'+
+    '<div class="grid2"><label><b>Protected amount (CAD)</b><input name="protectedAmt" type="number" inputmode="decimal" step="any" min="0" value="'+(p.protectedAmt||0)+'"></label>'+
+    '<label><b>Contribution cap (CAD, 0 = none)</b><input name="cap" type="number" inputmode="decimal" step="any" min="0" value="'+(p.cap||0)+'"></label></div>'+
+    '<div class="grid2"><label><b>Pay amount (CAD)</b><input name="payAmount" type="number" inputmode="decimal" step="any" min="0" value="'+(p.payAmount||0)+'"></label>'+
+    '<label><b>How often</b><select name="payFreq">'+[["weekly","Weekly"],["biweekly","Every 2 weeks"],["monthly","Monthly"]].map(o=>'<option value="'+o[0]+'"'+(p.payFreq===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select></label></div>"+
+    '<label><b>Next pay date</b><input name="nextPay" type="date" value="'+esc(p.nextPay||"")+'"></label>'+
+    '<label><b>Monthly profit goal (CAD, optional)</b><input name="monthlyTarget" type="number" inputmode="decimal" step="any" min="0" value="'+(p.monthlyTarget||0)+'"></label>'+
+    '<button type="submit" class="primary wide">Save plan</button></form>'+
+    (goalNote?'<p class="warn">'+esc(goalNote)+"</p>":"")+"</section>"+
+    "<h2>Next 90 days</h2><p class=\"muted\">Toronto · "+writtenDate(new Date())+" onward. Forecast includes future pay; the suggestion above uses confirmed money only.</p>"+
+    '<div class="kv"><span>Lowest projected bank balance</span><b>'+money(cal.lowest,"CAD")+"</b></div>"+
+    '<div class="kv"><span>Lowest if pay stopped</span><b>'+money(cal.lowestNoPay,"CAD")+"</b></div>"+
+    (cal.events.length?cal.events.map(e=>'<div class="line"><span><b>'+e.date.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"})+"</b> · "+esc(e.label)+
+      "<small>Projected balance "+money(e.balance,"CAD")+"</small></span>"+
+      '<span class="end"><b class="'+(e.amount>=0?"pos":"neg")+'">'+(e.amount>=0?"+":"−")+money(Math.abs(e.amount),"CAD")+"</b></span></div>").join("")
+      :'<p class="muted">Add your pay amount and next pay date above and your 90-day calendar appears here.</p>');
+  $("planForm").addEventListener("submit",e=>{
+    e.preventDefault();const fd=new FormData(e.target);
+    ["bank","bills","billsDay","protectedAmt","cap","payAmount","monthlyTarget"].forEach(k=>p[k]=parseFloat(fd.get(k))||0);
+    p.payFreq=fd.get("payFreq");p.nextPay=fd.get("nextPay");save();
+    setStatus("Plan saved.");renderPlan();});
+  const ac=$("applyContrib");
+  if(ac)ac.addEventListener("click",()=>{
+    S.portfolio.settledCAD=(+S.portfolio.settledCAD||0)+suggested;
+    p.bank=Math.max(0,(+p.bank||0)-suggested);save();
+    setStatus(money(suggested,"CAD")+" added to brokerage cash on paper. Move the real money in your bank app yourself.");renderPlan();});
+}
+/* --- ALERTS --- */
+function renderAlerts(){
+  view="alerts";renderTabs();
+  const unread=S.inbox.filter(e=>!e.read).length;
+  $("view").innerHTML='<div class="row spread"><h1 style="margin:8px 0">Alerts</h1>'+
+    '<button type="button" id="alertsRefresh">Check now</button></div>'+
+    '<section class="panel"><p class="eyebrow">Monitoring · on open</p>'+
+    "<p>"+(S.lastCheck?"Last check "+timeOf(S.lastCheck):"No check yet.")+" StockScope checks your pinned stocks, holdings and saved setups <b>when you open the app</b> — there is no server, so there are no push notifications while it is closed. Quotes may be delayed.</p>"+
+    '<button type="button" class="wide" id="testAlert">Send myself a test alert</button></section>'+
+    '<div class="row spread"><h2 style="margin-top:18px">Inbox'+(unread?" · "+unread+" unread":"")+'</h2>'+
+    (S.inbox.length?'<button type="button" class="link" id="markRead">Mark all read</button>':"")+"</div>"+
+    (S.inbox.length?S.inbox.map(e=>'<button type="button" class="line" data-event="'+esc(e.id)+'" style="align-items:flex-start" aria-label="'+esc(e.title)+(e.read?"":", unread")+'">'+
+      "<span><small>"+(e.read?"":"UNREAD · ")+esc(timeOf(e.ts).toUpperCase())+"</small><b>"+esc(e.title)+"</b><small>"+esc(e.body)+"</small></span>"+
+      '<span class="end"><small>'+(e.sym?"Review ›":"")+"</small></span></button>").join("")
+      :'<section class="panel empty"><h2 style="margin-top:0">Inbox is empty</h2><p>Pin a stock or save a setup in Research. When its verdict changes, price enters the buy zone, or it nears the stop/target, it lands here next time you open the app.</p>'+
+       '<button type="button" class="primary wide" id="alertsFind">Find a stock →</button></section>');
+  $("alertsRefresh").addEventListener("click",async()=>{
+    const syms=[...new Set(S.watchlist.concat(S.holdings.map(h=>h.sym),S.setups.map(x=>x.sym)))];
+    if(!syms.length){setStatus("Nothing pinned yet — pin a stock first.",true);return;}
+    Object.keys(scanCache).forEach(k=>delete scanCache[k]);
+    await scanMany(syms,sym=>setStatus("Checking "+sym+"…",false,true));
+    setStatus("Check complete.");renderAlerts();});
+  $("testAlert").addEventListener("click",()=>{
+    S.inbox.unshift({id:Date.now()+"",ts:Date.now(),day:new Date().toISOString().slice(0,10),type:"test",sym:"",
+      title:"Test alert. Tap to check your inbox.",body:"Inbox only — no push while the app is closed.",read:false});
+    save();updateBadge();renderAlerts();});
+  const mr=$("markRead");if(mr)mr.addEventListener("click",()=>{S.inbox.forEach(e=>e.read=true);save();updateBadge();renderAlerts();});
+  const af=$("alertsFind");if(af)af.addEventListener("click",()=>go("research"));
+  $("view").querySelectorAll("[data-event]").forEach(b=>b.addEventListener("click",()=>{
+    const e=S.inbox.find(x=>x.id===b.dataset.event);if(!e)return;
+    e.read=true;save();updateBadge();
+    if(e.sym)openResearch(e.sym);else renderAlerts();}));
+}
+/* --- Profile / settings sheet --- */
+function openSheet(){
+  const host=$("sheetHost");
+  host.innerHTML='<div class="sheetWrap" id="sheetWrap"><div class="sheet" role="dialog" aria-modal="true" aria-label="Profile and settings">'+
+    '<div class="row spread"><h2>Profile &amp; settings</h2><button type="button" class="link" id="sheetClose">Done</button></div>'+
+    '<form id="profileForm"><label><b>Your name</b><input name="name" value="'+esc(S.profile.name||"")+'" placeholder="Optional"></label>'+
+    '<label><b>Cash available for a new trade</b> (used for position sizing; 0 = use free brokerage cash)<input name="cash" type="number" inputmode="decimal" step="any" min="0" value="'+(S.profile.cash||0)+'"></label>'+
+    '<label><b>Risk per trade (% of that cash)</b> — 1% is a common starting point<input name="riskPct" type="number" inputmode="decimal" step="any" min="0" max="10" value="'+(S.profile.riskPct||1)+'"></label>'+
+    '<button type="submit" class="primary wide">Save settings</button></form>'+
+    "<h3>Your data</h3><p class=\"muted\">Everything is stored only in this browser. Export a backup before clearing Safari data.</p>"+
+    '<div class="row"><button type="button" id="exportBtn" style="flex:1">Export backup</button>'+
+    '<button type="button" id="importBtn" style="flex:1">Import backup</button></div>'+
+    '<input id="importFile" type="file" accept=".json,application/json" hidden>'+
+    '<button type="button" class="wide" id="resetBtn" style="margin-top:14px;color:var(--coral)">Reset all local data</button>'+
+    "</div></div>";
+  const close=()=>{host.innerHTML="";};
+  $("sheetClose").addEventListener("click",close);
+  $("sheetWrap").addEventListener("click",e=>{if(e.target.id==="sheetWrap")close();});
+  $("profileForm").addEventListener("submit",e=>{
+    e.preventDefault();const fd=new FormData(e.target);
+    S.profile.name=fd.get("name");S.profile.cash=parseFloat(fd.get("cash"))||0;
+    S.profile.riskPct=parseFloat(fd.get("riskPct"))||1;save();
+    Object.keys(scanCache).forEach(k=>delete scanCache[k]);
+    close();setStatus("Settings saved.");go(view==="alerts"?"today":view);});
+  $("exportBtn").addEventListener("click",()=>{
+    const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="stockscope-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);});
+  $("importBtn").addEventListener("click",()=>$("importFile").click());
+  $("importFile").addEventListener("change",e=>{
+    const f=e.target.files[0];if(!f)return;
+    const reader=new FileReader();
+    reader.onload=()=>{try{
+      const data=JSON.parse(String(reader.result));
+      if(!data||typeof data!=="object"||!("watchlist" in data))throw new Error("Not a StockScope backup.");
+      S=Object.assign(defaultState(),data);save();close();updateBadge();go("today");
+      setStatus("Backup imported.");
+    }catch(err){setStatus("Import failed: "+err.message,true);}};
+    reader.readAsText(f);});
+  $("resetBtn").addEventListener("click",()=>{
+    if(confirm("Reset ALL StockScope data on this device? Watchlist, holdings, cash, plan and inbox will be erased.")){
+      S=defaultState();save();store.del("watch");store.del("inputs");
+      Object.keys(scanCache).forEach(k=>delete scanCache[k]);
+      close();updateBadge();go("today");setStatus("All local data reset.");}});
+  const first=host.querySelector("input");if(first)first.focus();
+}
+/* --- Init --- */
+$("bellBtn").addEventListener("click",()=>go("alerts"));
+$("profileBtn").addEventListener("click",openSheet);
+paydayEvent();save();updateBadge();renderTabs();renderToday();
 }
 </script>
 </body>
