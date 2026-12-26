@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import hmac
 import importlib.util
 import json
 import logging
@@ -17,16 +16,15 @@ from typing import Any, Literal
 
 import httpx
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import service as svc
+from . import coach, owners, money, monitor, setups, service as svc
 from .analysis import DEFAULT_THRESHOLDS, DEFAULT_WEIGHTS, DISCLAIMER, INDICATOR_EXPLAINERS
 from .backtest import run_backtest
-from .config import (GEMINI_API_KEY, GEMINI_MODEL, NVIDIA_API_KEY, NVIDIA_MODEL, API_KEY, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
+from .config import (GEMINI_API_KEY, GEMINI_MODEL, NVIDIA_API_KEY, NVIDIA_MODEL, DAILY_SCAN_UTC, DEFAULT_MARKET, ENABLE_DAILY_SCAN, FINNHUB_API_KEY,
                      FMP_API_KEY, FRED_API_KEY, NEWSAPI_API_KEY, RATE_LIMIT_PER_MIN)
 from .db import init_db, purge_expired_cache
 from .providers import DataUnavailable
@@ -36,7 +34,7 @@ from .command_center import build_command_center
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("stockscope.api")
-VERSION = "3.7.0"
+VERSION = "4.0.0"
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
@@ -107,29 +105,17 @@ class RateLimiter:
 limiter = RateLimiter(RATE_LIMIT_PER_MIN)
 # AI inference is billable, so apply a stricter per-device window in addition to the general API limiter.
 ai_chat_limiter = RateLimiter(10)
-DEVICE_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
-def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    return fwd or (request.client.host if request.client else "unknown")
-
-
-def auth(request: Request, x_api_key: str | None = Header(default=None), x_device_id: str | None = Header(default=None),
-         authorization: str | None = Header(default=None)) -> str:
-    # Some reverse proxies strip custom X-* headers named like credentials, so also accept "Authorization: Bearer <key>".
-    supplied = x_api_key or ""
-    if not supplied and authorization and authorization.lower().startswith("bearer "):
-        supplied = authorization[7:].strip()
-    if API_KEY and not hmac.compare_digest(supplied, API_KEY):
-        raise HTTPException(401, "Invalid or missing API key")
-    device = x_device_id or svc.DEFAULT_DEVICE
-    if device != svc.DEFAULT_DEVICE and not DEVICE_RE.match(device):
-        raise HTTPException(400, "Invalid X-Device-Id")
-    client = _client_ip(request)
-    if not limiter.allow(f"{client}:{device}"):
-        raise HTTPException(429, "Rate limit exceeded; slow down")
-    return device
+def auth(request: Request) -> str:
+    """Sole API auth path: the owner session cookie (see app.owners)."""
+    uid = owners.owner(request)
+    if not limiter.allow(uid):
+        raise HTTPException(429, "Slow down and try again shortly")
+    if (request.method in ("POST","DELETE") and request.url.path.rstrip("/") == "/api/portfolio"
+            or request.method == "DELETE" and request.url.path.startswith("/api/portfolio/")):
+        raise HTTPException(409, "Record the change in the ledger")
+    return uid
 
 
 def market_param(market: str) -> str:
@@ -152,10 +138,10 @@ def thresholds_q(strong_buy: float | None, buy: float | None, hold: float | None
 # ------------------------------------------------------------------ app
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    version = init_db()
+    version = init_db()  # includes money (v7) and monitor/setups/paper (v8)
     log.info("Database schema version %s", version)
-    if not API_KEY:
-        log.warning("STOCKSCOPE_API_KEY is not set: API authentication is DISABLED (development only)")
+    if not owners.durable():
+        log.warning("Private storage disabled until durable storage is configured")
     tasks = []
     if ENABLE_DAILY_SCAN:
         tasks.append(asyncio.create_task(daily_scan_loop()))
@@ -186,19 +172,26 @@ class SafeJSONResponse(JSONResponse):
 app = FastAPI(title="StockScope API", version=VERSION, lifespan=lifespan,
               default_response_class=SafeJSONResponse,
               description="Evidence-backed stock research signals. Educational only; not financial advice.")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-                   allow_methods=["*"], allow_headers=["*"])
+app.include_router(owners.router_for(RateLimiter(10)), prefix="/api")
+for module in (coach,money,monitor,setups):
+    app.include_router(module.router_for(auth),prefix="/api")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 @app.middleware("http")
 async def access_log(request: Request, call_next):
-    start = time.time()
     try:
         response = await call_next(request)
-    except Exception:
-        log.exception("Unhandled error on %s %s", request.method, request.url.path)
-        return JSONResponse({"detail": "Internal error"}, status_code=500)
-    log.info("%s %s -> %s (%.0f ms)", request.method, request.url.path, response.status_code, (time.time() - start) * 1000)
+    except Exception as exc:
+        log.error("Request failed (%s)", type(exc).__name__)
+        return JSONResponse({"detail":"Service unavailable. Please retry."}, status_code=503)
+    response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if not request.url.path.startswith("/docs"):
+        response.headers["Content-Security-Policy"] = ("default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                                       "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
     return response
 
 
@@ -219,7 +212,7 @@ def health():
     finally:
         conn.close()
     return {"status": "ok", "version": VERSION, "database": "sqlite", "schema_version": schema,
-            "auth_required": bool(API_KEY), "time_utc": datetime.now(timezone.utc).isoformat()}
+            "auth_required": True, "durable_configured": owners.durable(), "time_utc": datetime.now(timezone.utc).isoformat()}
 
 
 @app.get("/api/config")
@@ -314,7 +307,7 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
              fundamental: float | None = Query(None, ge=0, le=100), sentiment: float | None = Query(None, ge=0, le=100),
              risk: float | None = Query(None, ge=0, le=100), strong_buy: float | None = Query(None, ge=1, le=100),
              buy: float | None = Query(None, ge=1, le=100), hold: float | None = Query(None, ge=1, le=100),
-             fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
+             filings: bool = True, fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
              device: str = Depends(auth)):
     try:
         selected_market = market_param(market)
@@ -323,6 +316,8 @@ def analysis(symbol: str, market: str = "US", technical: float | None = Query(No
 
         # SEC Form 13F is quarterly, delayed and incomplete. Keep it as separate
         # ownership context; it must not change the core score, verdict or weights.
+        if not filings:
+            return result
         smart_money = get_smart_money(symbol, selected_market, result.get("name"))
         smart_money["context_only"] = True
         smart_money["score_influence"] = False
@@ -401,14 +396,21 @@ def _saved_position_context(device: str, symbol: str, market: str, current_price
         return None
 
 
+def _deterministic_chat(item, context, position, note=None):
+    answer = coach.deterministic_answer(item.messages[-1].content, context)
+    reply = answer.get("answer") if isinstance(answer, dict) else str(answer)
+    if note:
+        reply = note + "\n\n" + reply
+    return {"reply": reply, "provider": "StockScope rules", "model": None,
+            "position_context": position, "deterministic": True}
+
+
 @app.post("/api/chat/stock")
 def stock_chat(item: StockChatInput, device: str = Depends(auth)):
     """Context-aware AI chat; NVIDIA NIM is preferred, with Gemini as an optional fallback."""
     if not ai_chat_limiter.allow(device):
         raise HTTPException(429, "AI chat limit reached. Please wait a minute before sending another message.")
     provider = "NVIDIA NIM" if NVIDIA_API_KEY else ("Google Gemini" if GEMINI_API_KEY else None)
-    if provider is None:
-        raise HTTPException(503, "AI chat is not enabled. Configure NVIDIA_API_KEY for NVIDIA NIM or GEMINI_API_KEY for Gemini in Render.")
     try:
         market = market_param(item.market)
         normalized = svc.normalize_symbol(item.symbol, market)
@@ -417,7 +419,17 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
     if item.messages[-1].role != "user":
         raise HTTPException(422, "The last chat message must be from the user.")
 
-    context = _bounded_context(item.stock_context)
+    if device.startswith("o_"):
+        # Never send a browser-supplied snapshot, payroll or bill records to a model.
+        snapshot = next((x for x in svc.latest_snapshots(market, max_age_days=1)
+                         if svc.normalize_symbol(x["symbol"],market) == normalized), {})
+        context = {k:snapshot.get(k) for k in ("symbol","price","currency","score","verdict",
+                    "data_coverage","indicators","fundamentals","sources","eligibility")}
+        if any(re.search(r"(?i)\b(pay(?:check|day|cheque|roll)?|salary|tips|rent|bills?|wages?|mortgage|bank|debt|income)\b",
+                         msg.content) for msg in item.messages):
+            raise HTTPException(400,"Keep pay and bills in Plan. Ask about the stock here.")
+    else:
+        context = _bounded_context(item.stock_context)
     if not isinstance(context, dict):
         context = {}
     quote = context.get("quote") if isinstance(context.get("quote"), dict) else {}
@@ -427,13 +439,18 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
     except (TypeError, ValueError):
         current_price = None
     position = _saved_position_context(device, item.symbol, market, current_price)
+    # Personal finance (position size/cost, pay, bills) never goes to a model;
+    # only the whitelist market context does. Position stays in the response
+    # to its owner for local display.
     context_json = json.dumps({
-        "selected_stock_analysis": context,
-        "saved_portfolio_position": position,
+        "selected_stock_analysis": coach.model_safe_context(context),
     }, ensure_ascii=False, separators=(",", ":"), default=str)
     if len(context_json) > 14000:
         context_json = context_json[:14000] + " [context truncated]"
 
+    if provider is None:
+        return _deterministic_chat(item, context, position,
+                                   "Cloud AI is not configured, so here is the rules-based answer from the current assessment.")
     system_prompt = (
         "You are StockScope AI, an educational stock-research assistant. Answer in clear, practical plain English. "
         "The user is asking about the selected listed security only. Use the supplied StockScope analysis and any saved "
@@ -504,6 +521,11 @@ def stock_chat(item: StockChatInput, device: str = Depends(auth)):
                 reply = "\n".join(str(part.get("text", "")) for part in parts if isinstance(part, dict)).strip()
         if not reply:
             raise ValueError(f"{provider} returned an empty answer.")
+        verdict = coach.validate_model_claims(reply, context)
+        if not verdict.get("ok", True):
+            log.warning("Model reply failed claim validation: %s", verdict.get("issues"))
+            return _deterministic_chat(item, context, position,
+                                       "The model reply did not pass claim validation, so here is the rules-based answer.")
         model_name = NVIDIA_MODEL if NVIDIA_API_KEY else GEMINI_MODEL
         return {"reply": reply, "provider": provider, "model": model_name, "position_context": position}
     except httpx.HTTPStatusError as exc:
@@ -584,9 +606,9 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
             return {
                 "market": selected, "status": "scanning", "daily_date_utc": datetime.now(timezone.utc).date().isoformat(),
                 "last_scan_utc": datetime.fromtimestamp(last_scan, timezone.utc).isoformat() if last_scan else None,
-                "next_refresh_utc": next_refresh.isoformat(),
+                "next_refresh_utc": next_refresh.isoformat() if ENABLE_DAILY_SCAN else None,
                 "picks": [], "watch": [], "removed": [], "scans": scans,
-                "note": f"The {label} scan is running. Refresh this page in about a minute to load its results.",
+                "note": f"The {label} scan is running. Results will update while this page is open.",
             }
     summarized = [svc.summarize(row) for row in current_rows]
     buy_rows = [
@@ -603,49 +625,26 @@ def daily_picks(market: str = "US", device: str = Depends(auth)):
     ]
     watch_rows.sort(key=lambda row: float(row.get("score") or 0), reverse=True)
 
-    # Compare with snapshots from the previous 24-hour window.
-    previous_start, previous_end = now - 48 * 3600, now - 24 * 3600
-    with svc.db_session() as conn:
-        previous_rows = conn.execute(
-            "SELECT s.payload, s.created_at FROM analysis_snapshots s JOIN "
-            "(SELECT symbol, market, MAX(id) AS mid FROM analysis_snapshots "
-            "WHERE created_at>=? AND created_at<? AND market=? GROUP BY symbol, market) p ON s.id=p.mid",
-            (previous_start, previous_end, selected),
-        ).fetchall()
-
-    previous = []
-    for row in previous_rows:
-        try:
-            payload = json.loads(row["payload"])
-            payload["snapshot_at"] = row["created_at"]
-            previous.append(svc.summarize(payload))
-        except (ValueError, TypeError):
-            continue
-
-    previous_buy = {
-        row["symbol"]: row for row in previous
-        if row.get("signal_valid") and row.get("verdict") in ("Strong Buy", "Buy")
-    }
-    current_symbols = {row["symbol"] for row in buy_rows}
-    for row in buy_rows:
-        row["change"] = "NEW" if row["symbol"] not in previous_buy else "CONTINUES"
-    removed = [
-        row for symbol, row in previous_buy.items()
-        if symbol not in current_symbols
-    ]
-    removed.sort(key=lambda row: float(row.get("score") or 0), reverse=True)
-
+    session_date, edition, retained = coach.edition(selected,buy_rows,scans,fresh,now)
+    buy_rows, removed = edition["picks"],edition["removed"]
+    if retained:
+        fresh = False
+    pinned = {svc.listing_id(x["symbol"],selected) for x in svc.get_watchlist(device, selected)}
+    for item in buy_rows:
+        item.update(decision="Research only", eligibility={"eligible":False,"reason":"Check a saved setup before acting."})
+    buy_rows.sort(key=lambda x:x["listing_id"] in pinned, reverse=True)
     iso = lambda value: datetime.fromtimestamp(value, timezone.utc).isoformat() if value else None
     note = "Daily scan candidates only. Signals are not guarantees and are not orders."
     if not fresh:
         note = "Using latest cached analysis (daily scans not fresh). " + note
 
     return {
-        "market": selected,
+        "market": selected, "session_date":session_date, "retained":retained,
+        "ranking":"Pinned names first, then research score × confidence. Coverage is not odds of profit.",
         "status": "fresh" if fresh else "using_cached_data",
-        "daily_date_utc": datetime.now(timezone.utc).date().isoformat(),
-        "last_scan_utc": iso(last_scan),
-        "next_refresh_utc": next_refresh.isoformat(),
+        "daily_date_utc": session_date,
+        "last_scan_utc": iso(edition.get("scan") or last_scan),
+        "next_refresh_utc": next_refresh.isoformat() if ENABLE_DAILY_SCAN else None,
         "picks": buy_rows[:15],
         "watch": watch_rows[:8],
         "removed": removed[:15],
@@ -679,8 +678,8 @@ def command_center(ticker: str = Query("AAPL", min_length=1, max_length=20),
     except DataUnavailable as exc:
         raise HTTPException(503, f"Command Center market data unavailable: {exc}") from exc
     except Exception as exc:
-        log.exception("Command Center failed for %s", ticker)
-        raise HTTPException(503, f"Command Center could not assemble a complete snapshot: {str(exc)[:180]}") from exc
+        log.warning("Command Center unavailable")
+        raise HTTPException(503, "Command Center could not assemble a complete snapshot") from exc
 
 
 @app.get("/api/portfolio")
@@ -696,7 +695,7 @@ def portfolio_review(technical: float | None = Query(None, ge=0, le=100),
                      strong_buy: float | None = Query(None, ge=1, le=100),
                      buy: float | None = Query(None, ge=1, le=100),
                      hold: float | None = Query(None, ge=1, le=100),
-                     fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
+                     filings: bool = True, fresh: bool = Query(False, description="Bypass StockScope analysis cache and refresh provider data"),
                      device: str = Depends(auth)):
     """Run the same evidence-based stock analysis and scoring settings across saved holdings."""
     try:

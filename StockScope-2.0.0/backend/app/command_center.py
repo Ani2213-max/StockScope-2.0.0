@@ -4,12 +4,13 @@ No synthetic holdings, prices, returns, win rates, or agent-completion claims ar
 """
 from __future__ import annotations
 
+from decimal import Decimal
 import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from . import service as svc
+from . import service as svc, eligibility, money
 from .config import NVIDIA_API_KEY, GEMINI_API_KEY
 
 
@@ -76,7 +77,7 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     confidence = (float(confidence_pct) / 100.0) if isinstance(confidence_pct, (int, float)) else 0.0
     valid = bool(analysis.get("signal_valid")) and score is not None
     verdict = str(analysis.get("verdict") or "Insufficient data")
-    is_buy = verdict in ("Buy", "Strong Buy") and valid
+    policy = eligibility.assess(dict(analysis,market=market))
     currency = analysis.get("currency") or ("CAD" if market == "CA" else "USD")
 
     signal_status = "complete" if valid else "idle"
@@ -87,7 +88,9 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "provider_symbol": normalized,
         "market": market,
         "currency": currency,
-        "direction": "long" if is_buy else "neutral",
+        "listing_id": svc.listing_id(ticker,market),
+        "eligibility": policy,
+        "direction": "neutral",
         "verdict": verdict,
         "score": score,
         "confidence_pct": confidence_pct,
@@ -103,8 +106,21 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "weights_used": analysis.get("weights_used") or analysis.get("weights") or {},
         "quote_as_of": quote.get("as_of_utc"),
         "day_change_pct": _num(quote.get("change_pct")),
+        "day_change_label": ("Current session" if quote.get("data_status") in ("realtime", "delayed")
+                             and quote.get("market_session") == "Open"
+                             else f"As of quote status: {quote.get('data_status') or 'unknown'}"),
         "timeframe": "position" if "month" in str(analysis.get("horizon") or "").lower() else "swing",
-        "signal_state": "active" if valid else None,
+        # Levels are research structure only.  Nothing here is an actionable
+        # entry: that requires a saved paper setup confirmed on an eligible
+        # feed through setups/swing, and the strategy is unvalidated.
+        "actionable": False,
+        "strategy_label": eligibility.STRATEGY_LABEL,
+        "risk_warnings": eligibility.risk_warnings(analysis),
+        "levels_label": ("Research levels only — confirm a saved paper setup before acting."
+                         if policy["eligible"] and valid else
+                         f"Research levels only — not actionable: "
+                         f"{policy['reason'] or 'signal not validated.'}"),
+        "signal_state": ("watch" if policy["eligible"] else "research_only") if valid else None,
         "reasoning": analysis.get("summary"),
         "signal_valid": valid,
         "quote": quote,
@@ -252,8 +268,9 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     }
 
     # Portfolio and watchlist are scoped to the authenticated device; never use mock holdings.
+    cash = money.summary(device)
     portfolio_raw = svc.portfolio_view(device)
-    positions = _safe_list(portfolio_raw.get("positions"), 40)
+    positions = portfolio_raw.get("positions") or []
     watch_rows = svc.watchlist_with_quotes(device)
     alert_rows = svc.get_alerts(device)
 
@@ -268,15 +285,29 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         fx = None
 
     fx_rate = fx.get("cad_per_usd") if fx else None
-    holdings_usd = 0.0
+    holdings_usd = Decimal(0)
+    day_usd = Decimal(0)
+    day_complete = bool(positions)
     positions_out = []
     for row in positions:
         cur = str(row.get("currency") or ("CAD" if row.get("market") == "CA" else "USD")).upper()
-        qty = float(row.get("quantity") or 0)
+        qty = Decimal(str(row.get("quantity") or 0))
         avg_cost = float(row.get("avg_cost") or 0)
         current = row.get("last_price")
-        value_native = qty * float(current) if isinstance(current, (int, float)) else None
-        value_usd = (value_native if cur == "USD" else value_native / fx_rate) if value_native is not None and (cur == "USD" or fx_rate) else None
+        value_native = qty * Decimal(str(current)) if isinstance(current, (int, float)) else None
+        rate = Decimal(1) if cur == "USD" else Decimal(str(fx_rate)) if fx_rate else None
+        value_usd = value_native / rate if value_native is not None and rate else None
+        quote_row = eligibility.refresh_quote(row.get("quote") or {})
+        previous = _num(quote_row.get("previous_close"))
+        # Day change only from a current-session quote; last-close, stale,
+        # extended-hours or unknown-delay quotes make it incomplete rather
+        # than silently mixing sessions.
+        if previous and previous > 0 and value_native is not None and rate \
+                and quote_row.get("data_status") in ("realtime", "delayed") \
+                and quote_row.get("market_session") == "Open":
+            day_usd += (value_native - qty*Decimal(str(previous))) / rate
+        else:
+            day_complete = False
         pnl_native = row.get("unrealized_pl")
         pnl_usd = (pnl_native if cur == "USD" else float(pnl_native) / fx_rate) if pnl_native is not None and (cur == "USD" or fx_rate) else None
         if value_usd is not None:
@@ -284,20 +315,20 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         positions_out.append({
             **row,
             "ticker": row.get("symbol"),
-            "qty": qty,
+            "qty": float(qty),
             "avg_cost": f"{avg_cost:.4f}",
             "current": f"{float(current):.4f}" if isinstance(current, (int, float)) else None,
             "pnl_usd": f"{pnl_usd:.2f}" if pnl_usd is not None else None,
             "weight": None,
             "_value_usd": value_usd,
         })
-    unconverted_cad = any(
-        str(position.get("currency") or "").upper() == "CAD" and position.get("_value_usd") is None
+    incomplete = any(
+        position.get("_value_usd") is None
         for position in positions_out
     )
-    if not unconverted_cad and holdings_usd > 0:
+    if not incomplete and holdings_usd > 0:
         for position in positions_out:
-            position["weight"] = round((position["_value_usd"] or 0) / holdings_usd, 6) if position["_value_usd"] is not None else None
+            position["weight"] = round(float(position["_value_usd"] / holdings_usd), 6) if position["_value_usd"] is not None else None
     for position in positions_out:
         position.pop("_value_usd", None)
 
@@ -314,7 +345,21 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
             snapshots_by_market[pos_market] = {
                 str(row.get("symbol", "")).upper(): row for row in rows if isinstance(row, dict)
             }
-        snap = snapshots_by_market[pos_market].get(str(position.get("ticker") or "").upper()) or {}
+        symbol = svc.display_symbol(position["ticker"],pos_market)
+        snap = snapshots_by_market[pos_market].get(symbol) or {}
+        if refresh:
+            try:
+                snap = svc.analyze_stock(symbol, pos_market, persist=False, use_cache=False,
+                                         scheduled=True, peer_universe_fallback=False)
+            except Exception:
+                position["refresh_failed"] = True
+        at = eligibility.timestamp(snap.get("generated_at_utc") or snap.get("snapshot_at"))
+        position["review_age_seconds"] = round(time.time() - at) if at else None
+        position["review_as_of"] = at or None
+        position["review_only"] = True
+        position["actionable"] = False
+        position["review_stale"] = not at or not 0 <= time.time() - at <= eligibility.MAX_AGE
+        position["risk_warnings"] = eligibility.risk_warnings(snap)
         snap_verdict = snap.get("verdict")
         position["verdict"] = snap_verdict
         position["score"] = _num(snap.get("score"))
@@ -346,7 +391,7 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
                   / sum(weight for _, weight in weighted_scores), 1)
             if weighted_scores else None
         ),
-        "note": "Verdicts come from each holding's most recent saved StockScope analysis (up to 14 days old); run Portfolio review for a fresh analysis of every holding.",
+        "note": "Review only. Check analysis times and refresh holdings before acting.",
     }
 
     portfolio_alerts = []
@@ -362,18 +407,21 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
                     None if positions else "No saved holdings. Add positions in StockScope Portfolio to populate this panel."),
         "fx_rate": fx_rate,
         "fx_as_of": (fx.get("quote") or {}).get("as_of_utc") if fx else None,
-        "total_usd": f"{holdings_usd:.2f}" if not unconverted_cad and holdings_usd > 0 else None,
-        "total_cad": f"{holdings_usd * fx_rate:.2f}" if fx_rate and not unconverted_cad and holdings_usd > 0 else None,
-        "cash": {"USD": None, "CAD": None},
+        "total_usd": f"{holdings_usd:.2f}" if not incomplete and holdings_usd > 0 else None,
+        "total_cad": f"{holdings_usd * Decimal(str(fx_rate)):.2f}" if fx_rate and not incomplete and holdings_usd > 0 else None,
+        "cash": {"USD": cash["settled_usd"], "CAD": cash["settled_cad"]} if cash["configured"] else {"USD": None, "CAD": None},
+        "free_cad": cash["free_cad"] if cash["configured"] else None,
+        "reserved_cad": cash["reserved_cad"] if cash["configured"] else None,
+        "incomplete": incomplete,
         "cash_weight": None,
-        "day_change_pct": None,
-        "day_change_usd": None,
+        "day_change_pct": round(float(100 * day_usd/(holdings_usd-day_usd)),2) if day_complete and holdings_usd>day_usd else None,
+        "day_change_usd": f"{day_usd:.2f}" if day_complete else None,
         "positions": positions_out,
         "health": portfolio_health,
         "alerts": portfolio_alerts,
         "totals_by_currency": portfolio_raw.get("totals") or {},
-        "notes": _safe_list(portfolio_raw.get("notes"), 6) + ["Cash balances and day P/L are not tracked; totals represent priced saved holdings only."],
-        "cash_tracking": False,
+        "notes": _safe_list(portfolio_raw.get("notes"), 6) + ["Totals exclude cash. Day change uses current quantities and constant FX. Conversion is indicative only."],
+        "cash_tracking": bool(cash["configured"]),
         "portfolio_scope": "saved StockScope positions only; brokerage accounts are not connected",
     }
     watch_verdicts = [str(row.get("verdict") or "") for row in watch_rows if isinstance(row, dict)]
@@ -392,7 +440,7 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
     }
 
     quote_available = isinstance(quote.get("price"), (int, float)) and float(quote.get("price")) > 0
-    stale = bool(sources.get("stale")) or quote.get("data_status") in ("stale", "last_close")
+    stale = not policy["eligible"] or bool(sources.get("stale")) or quote.get("data_status") in ("stale", "last_close")
     worker_outputs = [signal, research, peer_lab, regime, portfolio, watchlist]
     agents = []
     for output in worker_outputs:
@@ -437,7 +485,14 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
             {"from": "watchlist", "to": "signal", "kind": "data"},
         ],
         "data_latency_ms": round((time.perf_counter() - started) * 1000),
-        "market_feed": "down" if not quote_available else "delayed",
+        # Never rename delayed/stale data "live", and never call a verified
+        # realtime eligible quote merely "delayed".
+        "market_feed": ("down" if not quote_available
+                        else "realtime" if policy["eligible"]
+                        and quote.get("data_status") == "realtime"
+                        else "stale" if quote.get("data_status") in
+                        ("stale", "last_close", "unknown", "unavailable", "extended_hours")
+                        else "delayed"),
         "risk_engine": "ok" if valid and regime_label != "Unknown" else "degraded",
         "environment": "prod",
         "data_stale": stale,
@@ -445,20 +500,14 @@ def build_command_center(ticker: str, market: str, device: str, refresh: bool = 
         "generated_at": generated,
     }
 
-    # This compact context is used by the existing user-triggered AI chat, not sent automatically.
-    ai_context = {
-        "symbol": analysis.get("symbol"), "market": market, "name": analysis.get("name"),
-        "quote": quote, "score": score, "verdict": verdict, "confidence": confidence_pct,
-        "risk_level": analysis.get("risk_level"), "dimensions": analysis.get("dimensions"),
-        "indicators": {k: v for k, v in indicators.items() if k in (
-            "rsi_14", "macd", "macd_signal", "adx_14", "atr_14", "sma_20", "sma_50",
-            "sma_200", "volume_ratio", "relative_strength_3m", "support_20", "resistance_20"
-        )},
-        "fundamentals": fundamentals, "sentiment": analysis.get("sentiment"),
-        "news": news, "key_risks": analysis.get("key_risks"), "bull_case": analysis.get("bull_case"),
-        "bear_case": analysis.get("bear_case"), "trade_plan": plan, "summary": analysis.get("summary"),
-        "sources": sources,
-    }
+    # Model-bound context is whitelist-only (coach.model_safe_context):
+    # no cash, reserves, position size, pay, bills or balances, and no
+    # untrusted news/summary free text.  It is not sent automatically.
+    from . import coach
+    ai_context = coach.model_safe_context(
+        dict(analysis, market=market, eligibility=policy,
+             quote=eligibility.refresh_quote(quote)))
+    ai_context["name"] = analysis.get("name")
     return {
         "schema_version": "1.0.0",
         "generated_at": generated,

@@ -5,12 +5,33 @@ import app.main as main
 from app.main import app
 from app.providers import DataUnavailable
 
+def _stub_auth(request: main.Request):
+    """Test-only stand-in for the owner-cookie dependency.
+
+    Production auth is solely the owner session cookie (app.owners); the
+    shared-key legacy_auth was removed. This stub keeps the v3 contract
+    suite exercising per-device data isolation via X-Device-Id without
+    reintroducing any credential path in app code.
+    """
+    from fastapi import HTTPException
+    device = request.headers.get("x-device-id") or "local"
+    if not main.limiter.allow(device):
+        raise HTTPException(429, "Rate limit exceeded; slow down")
+    return device
+
+
+@pytest.fixture(autouse=True)
+def stubbed_auth():
+    app.dependency_overrides[main.auth] = _stub_auth
+    yield
+    app.dependency_overrides.pop(main.auth, None)
+
+
 H = {"X-Device-Id": "device-aaaa1111"}
 
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(main, "API_KEY", "")
     monkeypatch.setattr(main, "get_smart_money", lambda *args: {"available": False, "status": "test_stub", "score": None, "activity": [], "note": "Test stub"})
     main.limiter.hits.clear()
     main.ai_chat_limiter.hits.clear()
@@ -23,10 +44,10 @@ def test_public_endpoints(client):
     assert root.status_code == 200 and "text/html" in root.headers.get("content-type", "")
     assert "StockScope" in root.text
     assert "text/javascript" in client.get("/app.js").headers.get("content-type", "")
-    app_js = client.get("/app.js").text
+    app_js = "\n".join(client.get("/"+name+".js").text for name in ("app","research","chart","command-center"))
     assert "renderChart" in app_js and "data-chart-range" in app_js
     assert "renderTechnical" in app_js and "renderNews" in app_js
-    assert "renderChat" in app_js and "/api/chat/stock" in app_js
+    assert "renderChat" in app_js and "/chat/stock" in app_js and 'fetch("/api"+path' in app_js
     assert "Detailed technical analysis" in app_js and "Company news and potential catalysts" in app_js
     assert 'id="picks-sort"' in app_js and "Lowest share price first" in app_js
     assert "not a measured historical win rate" in app_js
@@ -45,19 +66,23 @@ def test_public_endpoints(client):
     assert "rsi_14" in client.get("/api/indicators/explain").json()["explanations"]
 
 
-def test_auth_required_when_key_set(monkeypatch):
-    monkeypatch.setattr(main, "API_KEY", "secret-key-123")
+def test_owner_cookie_is_sole_auth_path():
+    # Real dependency, no stub: device-id / shared-key headers never
+    # authenticate; only the owner session cookie does.
+    assert not hasattr(main, "legacy_auth")
+    from app import config
+    assert not hasattr(config, "API_KEY")
+    app.dependency_overrides.pop(main.auth)
     main.limiter.hits.clear()
     with TestClient(app) as c:
-        assert c.get("/api/health").status_code == 200                       # health stays open for uptime checks
+        assert c.get("/api/health").status_code == 200  # health stays open for uptime checks
         assert c.get("/api/watchlist").status_code == 401
-        assert c.get("/api/watchlist", headers={"X-API-Key": "wrong"}).status_code == 401
-        assert c.get("/api/watchlist", headers={"X-API-Key": "secret-key-123", **H}).status_code == 200
-        assert c.get("/api/watchlist", headers={"X-API-Key": "secret-key-123", "X-Device-Id": "bad id!"}).status_code == 400
+        assert c.get("/api/watchlist", headers=H).status_code == 401
+        assert c.get("/api/watchlist", headers={"X-API-Key": "secret-key-123", **H}).status_code == 401
+        assert c.get("/api/watchlist", headers={"Authorization": "Bearer secret-key-123", **H}).status_code == 401
 
 
 def test_rate_limit(monkeypatch):
-    monkeypatch.setattr(main, "API_KEY", "")
     monkeypatch.setattr(main, "limiter", main.RateLimiter(5))
     with TestClient(app) as c:
         codes = [c.get("/api/watchlist", headers=H).status_code for _ in range(8)]
@@ -96,15 +121,16 @@ def test_position_size_endpoint(client):
 
 
 
-def test_stock_ai_chat_explains_when_gemini_is_not_configured(client, monkeypatch):
+def test_stock_ai_chat_rules_fallback_when_gemini_is_not_configured(client, monkeypatch):
     monkeypatch.setattr(main, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(main, "NVIDIA_API_KEY", "")
     response = client.post("/api/chat/stock", json={
         "symbol": "AAPL", "market": "US",
         "messages": [{"role": "user", "content": "Give me a detailed stock analysis."}],
         "stock_context": {"symbol": "AAPL", "news": []},
     }, headers=H)
-    assert response.status_code == 503
-    assert "NVIDIA_API_KEY" in response.json()["detail"] and "GEMINI_API_KEY" in response.json()["detail"]
+    assert response.status_code == 200
+    assert response.json()["provider"] == "StockScope rules"
 
 
 def test_analysis_endpoint_and_threshold_params(client, fake_hub):
@@ -254,30 +280,31 @@ def test_alert_flow_and_device_registration(client, fake_hub):
     assert r.status_code == 200
     assert client.post("/api/devices", json={"fcm_token": "tok"}, headers=H).json()["registered"] is True
     fired = client.post("/api/alerts/check", headers=H).json()["triggered"]
-    assert len(fired) == 1
-    assert len(client.get("/api/notifications", headers=H).json()["items"]) == 1
+    assert fired == []  # closed quote in fake_hub cannot trigger
+    assert client.get("/api/notifications", headers=H).json()["items"] == []
 
 
-def test_bearer_authorization_accepted(monkeypatch):
+def test_shared_key_headers_do_not_authenticate():
     import app.main as m
-    monkeypatch.setattr(m, "API_KEY", "secret-key-123")
-    from fastapi.testclient import TestClient
+    app.dependency_overrides.pop(main.auth)
     c = TestClient(m.app)
     assert c.get("/api/config").status_code == 401
-    assert c.get("/api/config", headers={"Authorization": "Bearer secret-key-123"}).status_code == 200
-    assert c.get("/api/config", headers={"X-API-Key": "secret-key-123"}).status_code == 200
-    assert c.get("/api/config", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert c.get("/api/config", headers={"Authorization": "Bearer secret-key-123"}).status_code == 401
+    assert c.get("/api/config", headers={"X-API-Key": "secret-key-123"}).status_code == 401
+    assert c.get("/api/config", headers=H).status_code == 401
 
 
-def test_stock_chat_requires_server_ai_configuration(client, monkeypatch):
+def test_stock_chat_rules_answer_without_server_ai(client, monkeypatch):
     monkeypatch.setattr(main, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(main, "NVIDIA_API_KEY", "")
     r = client.post("/api/chat/stock", json={
         "symbol": "AAPL", "market": "US",
-        "messages": [{"role": "user", "content": "I own 3 shares. Review my position."}],
+        "messages": [{"role": "user", "content": "Why wait?"}],
         "stock_context": {"score": 75, "verdict": "Buy"},
     }, headers=H)
-    assert r.status_code == 503
-    assert "NVIDIA_API_KEY" in r.json()["detail"] and "GEMINI_API_KEY" in r.json()["detail"]
+    assert r.status_code == 200
+    assert r.json()["provider"] == "StockScope rules" and r.json()["deterministic"] is True
+    assert "rules-based" in r.json()["reply"]
 
 
 def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
@@ -331,7 +358,7 @@ def test_stock_chat_uses_stock_context_and_saved_position(client, monkeypatch):
     assert captured["headers"]["x-goog-api-key"] == "test-server-only-key"
     system_text = captured["body"]["systemInstruction"]["parts"][0]["text"]
     assert "stockscope" in system_text.lower()
-    assert "saved_portfolio_position" in system_text
+    assert "saved_portfolio_position" not in system_text  # personal finance never goes to a model
 
 
 def test_stock_chat_validates_last_message_role(client, monkeypatch):

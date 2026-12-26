@@ -1,6 +1,5 @@
 # ---- Security (required in production) ----
-# Shared key the Android app sends as X-API-Key. Generate: python -c "import secrets;print(secrets.token_urlsafe(32))"
-STOCKSCOPE_API_KEY=
+# Owner sign-in is by invitation + session cookie; there is no shared API key.
 RATE_LIMIT_PER_MIN=120
 
 # ---- Optional data providers (everything works without them) ----
@@ -25,3 +24,14 @@ DAILY_SCAN_UTC=12:00
 
 # ---- Optional Firebase push: paste the service-account JSON on one line ----
 FCM_SERVICE_ACCOUNT_JSON=
+
+# ---- Production / Fly.io (set as Fly secrets, never commit values) ----
+# PORT=8080
+# STOCKSCOPE_DB=/data/stockscope.db
+# STOCKSCOPE_DURABLE=true
+# STOCKSCOPE_JOB_SECRET=
+# STOCKSCOPE_ORIGIN=https://stockscope-ani.fly.dev
+# STOCKSCOPE_PUSH_KEY=
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_SUBJECT=mailto:you@example.com

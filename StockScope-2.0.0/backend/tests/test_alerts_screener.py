@@ -14,7 +14,8 @@ def al(kind, th=None, verdict="Buy"):
     return {"kind": kind, "threshold": th, "verdict": verdict}
 
 
-def test_alert_rules():
+def test_alert_rules(monkeypatch):
+    monkeypatch.setattr(svc.eligibility,"assess",lambda _: {"eligible": True})
     a = base()
     assert svc.evaluate_alert(al("verdict"), a)
     assert svc.evaluate_alert(al("verdict", verdict="Strong Buy"), base(verdict="Buy")) is None
@@ -29,7 +30,8 @@ def test_alert_rules():
     assert svc.evaluate_alert(al("news"), a) and svc.evaluate_alert(al("earnings", 7), a) is None
 
 
-def test_alert_creation_validation_and_cooldown(fake_hub):
+def test_alert_creation_validation_and_rearm(fake_hub, monkeypatch):
+    monkeypatch.setattr(svc.eligibility,"assess",lambda _: {"eligible": True})
     import pytest
     with pytest.raises(ValueError):
         svc.create_alert("AAPL", "US", "price_above")                  # threshold required
@@ -40,9 +42,11 @@ def test_alert_creation_validation_and_cooldown(fake_hub):
     a = svc.create_alert("TEST", "US", "price_above", 0.01, device_id="dev-aaaa1111")   # always true
     fired = svc.check_alerts("dev-aaaa1111")
     assert len(fired) == 1 and "TEST" in fired[0]["title"]
-    assert svc.check_alerts("dev-aaaa1111") == []                       # cooldown prevents repeat
+    assert svc.check_alerts("dev-aaaa1111") == []
     notes = svc.list_notifications("dev-aaaa1111")
     assert len(notes) == 1 and svc.list_notifications("dev-bbbb2222") == []
+    svc.evaluate_alerts_for("TEST", "US", base(symbol="TEST",quote={"price":0.001}))
+    assert len(svc.check_alerts("dev-aaaa1111")) == 1
 
 
 def snap(sym, score, verdict, conf, risk="Medium", sector="Tech", price=50, cap=5e10, rg=0.1, vol=1e6, tech=60, fund=60, market="US"):

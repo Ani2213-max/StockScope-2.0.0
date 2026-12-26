@@ -317,32 +317,30 @@ def classify(score: float, th: dict[str, float]) -> str:
 
 
 def compute_trade_plan(price: float | None, atr: float | None, ind: dict[str, Any], verdict: str) -> dict[str, Any] | None:
-    """ATR-based plan. Every level carries its formula so the user can audit it."""
-    if not price or not atr or atr <= 0:
+    """A research reference. Entry eligibility requires separate, dated evidence."""
+    support = _num(ind.get("support_20"))
+    resistance = _num(ind.get("resistance_20")) or _num(ind.get("resistance_60"))
+    if not price or not atr or atr <= 0 or not support or not resistance or resistance <= support:
         return None
-    entry_lo = round(max(0.01, price - 0.35 * atr), 4)
-    entry_hi = round(price + 0.15 * atr, 4)
-    entry_mid = (entry_lo + entry_hi) / 2
-    stop = round(max(0.0, entry_mid - 1.5 * atr), 4)
-    risk = entry_mid - stop
-    t1, t2, t3 = (round(entry_mid + m * risk, 4) for m in (1.5, 2.5, 4.0))
-    res60 = _num(ind.get("resistance_60"))
-    sup20 = _num(ind.get("support_20"))
-    explain = [
-        f"ATR(14) = {atr:.2f} ({atr / price * 100:.1f}% of price): the typical daily range.",
-        f"Entry range = price - 0.35 x ATR to price + 0.15 x ATR = {entry_lo:.2f} to {entry_hi:.2f}. It favours a small pullback rather than chasing.",
-        f"Stop-loss = entry midpoint {entry_mid:.2f} - 1.5 x ATR = {stop:.2f}. Risk per share is {risk:.2f}. Gaps can fill below the stop.",
-        f"Target 1 = entry + 1.5 x risk = {t1:.2f} (1.5R). Target 2 = entry + 2.5R = {t2:.2f}. Target 3 = entry + 4R = {t3:.2f}.",
-        f"Risk/reward at Target 1 / 2 / 3 = 1.5 / 2.5 / 4.0 by construction; real outcomes depend on whether targets are reached before the stop.",
-    ]
-    if res60:
-        explain.append(f"Nearest 60-day resistance is {res60:.2f}" + ("; Target 1 sits beyond it, so expect supply there." if t1 > res60 else "."))
-    if sup20:
-        explain.append(f"20-day support is {sup20:.2f}" + ("; the stop is below it." if stop < sup20 else "; the stop is above it, so a normal pullback could trigger it."))
-    return {"entry_range": [entry_lo, entry_hi], "stop_loss": stop, "target_1": t1, "target_2": t2, "target_3": t3,
-            "risk_per_share": round(risk, 4), "risk_reward": {"t1": 1.5, "t2": 2.5, "t3": 4.0},
-            "explanations": explain, "actionable": verdict in ("Strong Buy", "Buy"),
-            "note": None if verdict in ("Strong Buy", "Buy") else "Reference levels only. The verdict is not Buy, so this is not a trade suggestion."}
+    entry_lo = round(support, 4)
+    entry_hi = round(support + min(atr / 2, (resistance - support) / 4), 4)
+    midpoint = (entry_lo + entry_hi) / 2
+    stop = round(max(0, support - atr / 2), 4)
+    risk = midpoint - stop
+    targets = [round(midpoint + f * (resistance - midpoint), 4) for f in (0.5, 0.75, 1)]
+    if risk <= 0 or not midpoint < targets[0] < targets[1] < targets[2]:
+        return None
+    return {"entry_range": [entry_lo, entry_hi], "stop_loss": stop,
+            **{f"target_{i}": t for i, t in enumerate(targets, 1)},
+            "risk_per_share": round(risk, 4),
+            "risk_reward": {f"t{i}": round((t-midpoint)/risk, 2) for i, t in enumerate(targets, 1)},
+            "explanations": [
+                f"ATR(14) is {atr:.2f}, the recent typical daily range.",
+                f"Anchor at 20-session support {support:.2f}.",
+                "Watch up to half an ATR above support, capped at one quarter of the range.",
+                f"Stop reference {stop:.2f} is half an ATR below support. Gaps can cost more.",
+                f"Mark 50%, 75% and 100% of the distance from the midpoint to resistance {resistance:.2f}.",
+            ], "actionable": False, "note": "Illustrative price levels before costs. Wait for a confirmed setup."}
 
 
 def build_analysis(symbol: str, market: str, history, fundamentals: dict[str, Any],
@@ -516,6 +514,17 @@ def build_analysis(symbol: str, market: str, history, fundamentals: dict[str, An
             "ema20": _num(row.get("EMA_20")), "bbUpper": _num(row.get("BB_UPPER")), "bbLower": _num(row.get("BB_LOWER")),
             "rsi": _num(row.get("RSI_14")), "macd": _num(row.get("MACD")), "macdSignal": _num(row.get("MACD_SIGNAL")),
         })
+    from .eligibility import session
+    last = session(market)["last_session"]
+    completed = [row for row in rows if last and row["date"] <= last]
+    if len(completed) >= 21:
+        recent = completed[-21:-1]
+        result["completed_bar"] = dict(completed[-1], avg_volume=sum(x["volume"] or 0 for x in recent)/20
+                                      if all(x["volume"] is not None for x in recent) else None)
+        high = max((row["high"] or 0 for row in completed[-252:]), default=0)
+        ind["high_52w"] = high if len(completed) >= 250 and high else None
+        ind["below_high_pct"] = round((1-price/high)*100, 2) if ind["high_52w"] and price else None
+        ind["extension_atr"] = round((price - ind["sma_20"])/atr, 2) if price and atr and ind.get("sma_20") else None
     result["chart"] = rows
     return result
 

@@ -1,0 +1,13 @@
+# Root build context: only StockScope-2.0.0/backend is needed.
+.git
+.github
+*.apk
+*.zip
+StockScope-changed-files1
+StockScope-2.0.0/backend/.venv
+StockScope-2.0.0/backend/tests
+StockScope-2.0.0/backend/**/__pycache__
+StockScope-2.0.0/backend/.env
+StockScope-2.0.0/backend/*.db
+StockScope-2.0.0/backend/*.db-wal
+StockScope-2.0.0/backend/*.db-shm

@@ -119,9 +119,6 @@ def label_quote(price: float, previous: float | None, as_of: float | None, sessi
     now = time.time()
     age_min = (now - as_of) / 60 if as_of else None
     details = extra or {}
-    exchange = str(details.get("exchange") or "").lower()
-    canadian_exchange = any(name in exchange for name in ("toronto", "tsx", "canadian securities", "tsx venture", "cboe canada"))
-    nasdaq_exchange = "nasdaq" in exchange
     extended_hours_price = bool(details.get("extended_hours_price"))
     if session == "Unknown" or as_of is None:
         status, label = "unknown", "Timestamp unavailable: treat as delayed or stale"
@@ -133,8 +130,8 @@ def label_quote(price: float, previous: float | None, as_of: float | None, sessi
         status, label = "extended_hours", "Extended-hours price supplied by Yahoo; spreads and liquidity can be thinner"
     elif session in ("Pre-market", "After-hours"):
         status, label = "extended_unavailable", "Extended session active, but no extended-hours price was supplied; showing regular-session price"
-    elif session == "Open" and (canadian_exchange or nasdaq_exchange):
-        status, label = "realtime", "Yahoo lists this exchange as a real-time venue; timestamp is the last reported trade, not a streaming feed"
+    elif session == "Open" and details.get("delay_seconds") == 0 and 0 <= age_min <= 5:
+        status, label = "realtime", "Provider reports zero delay. Last trade only, not a streaming feed"
     else:
         status, label = "delayed", "Real-time status is not confirmed for this exchange; potentially delayed"
     change = (price - previous) if previous else None
@@ -167,7 +164,9 @@ def quote_from_chart(symbol: str) -> dict[str, Any]:
     session = session_status(meta)
     return label_quote(price, prev, as_of, session, meta.get("currency"),
                        "Yahoo Finance (chart API)",
-                       {"day_high": meta.get("regularMarketDayHigh"), "day_low": meta.get("regularMarketDayLow"),
+                       {"delay_seconds": meta.get("exchangeDataDelayedBy"),
+                        "bid": meta.get("bid"), "ask": meta.get("ask"),
+                        "day_high": meta.get("regularMarketDayHigh"), "day_low": meta.get("regularMarketDayLow"),
                         "volume": meta.get("regularMarketVolume"), "exchange": meta.get("fullExchangeName"),
                         "name": meta.get("longName") or meta.get("shortName"),
                         "market_state": market_state, "extended_hours_price": use_extended_price})

@@ -30,7 +30,7 @@ def _stats(trades: list[dict]) -> dict:
     r = np.array([t["return_pct"] for t in trades], dtype=float)
     wins, losses = r[r > 0].sum(), -r[r < 0].sum()
     return {"trade_count": len(trades), "win_rate_pct": round(float((r > 0).mean() * 100), 1),
-            "avg_return_pct": round(float(r.mean()), 2), "median_return_pct": round(float(np.median(r)), 2),
+            "avg_return_pct": round(float(r.mean()), 2), "expectancy_pct": round(float(r.mean()), 2), "median_return_pct": round(float(np.median(r)), 2),
             "best_return_pct": round(float(r.max()), 2), "worst_return_pct": round(float(r.min()), 2),
             "profit_factor": round(float(wins / losses), 2) if losses > 0 else None,
             "profit_factor_note": "no losing trades" if losses == 0 and wins > 0 else None,
@@ -69,25 +69,25 @@ def run_backtest(history: pd.DataFrame, horizon_days: int = 20, signal_threshold
             i += 1
             continue
         eb = frame.iloc[i + 1]
-        raw_open = float(eb["Open"]) if pd.notna(eb["Open"]) else float(eb["Close"])
+        raw_open = float(eb["Open"]) if pd.notna(eb["Open"]) else 0.0
         if raw_open <= 0:
             i += 1
             continue
         entry = raw_open * (1 + slippage_bps / 10000)
         stop, target = entry - stop_atr * atr, entry + target_atr * atr
-        exit_idx = min(i + 1 + horizon_days, len(frame) - 1)
+        exit_idx = min(i + horizon_days, len(frame) - 1)
         exit_price, outcome = float(frame.iloc[exit_idx]["Close"]), "time"
         for j in range(i + 1, exit_idx + 1):
             bar = frame.iloc[j]
-            o = float(bar["Open"]) if pd.notna(bar["Open"]) else float(bar["Close"])
+            o = float(bar["Open"]) if pd.notna(bar["Open"]) else None
             lo = float(bar["Low"]) if pd.notna(bar["Low"]) else float(bar["Close"])
             hi = float(bar["High"]) if pd.notna(bar["High"]) else float(bar["Close"])
-            if j > i + 1 and o <= stop:
+            if j > i + 1 and o is not None and o <= stop:
                 exit_price, outcome, exit_idx = o, "stop (gap)", j; break
+            if j > i + 1 and o is not None and o >= target:
+                exit_price, outcome, exit_idx = o, "target (gap)", j; break
             if lo <= stop:
                 exit_price, outcome, exit_idx = stop, "stop", j; break
-            if j > i + 1 and o >= target:
-                exit_price, outcome, exit_idx = o, "target (gap)", j; break
             if hi >= target:
                 exit_price, outcome, exit_idx = target, "target", j; break
         exit_net = exit_price * (1 - side_cost)
@@ -96,6 +96,7 @@ def run_backtest(history: pd.DataFrame, horizon_days: int = 20, signal_threshold
         trades.append({"signal_date": str(frame.index[i])[:10], "entry_date": str(frame.index[i + 1])[:10],
                        "exit_date": str(frame.index[exit_idx])[:10], "entry": round(entry, 4), "exit": round(exit_price, 4),
                        "stop": round(stop, 4), "target": round(target, 4), "return_pct": round(ret, 2),
+                       "truncated": outcome == "time" and exit_idx < i + horizon_days,
                        "outcome": outcome, "days_held": int(exit_idx - i), "signal_score": round(score, 1)})
         i = exit_idx + 1       # no overlapping trades; next signal only after exit
         if len(trades) >= max_trades:
@@ -110,7 +111,9 @@ def run_backtest(history: pd.DataFrame, horizon_days: int = 20, signal_threshold
               "test_window": [str(frame.index[start])[:10], str(frame.index[-1])[:10]],
               "in_sample": _stats(trades[:split]) if len(trades) >= 10 else None,
               "out_of_sample": _stats(trades[split:]) if len(trades) >= 10 else None,
-              "trades": trades[-60:], "methodology": METHOD,
+              "trades": trades, "cash_return_pct": 0,
+              "time_in_market_pct": round(100 * sum(t["days_held"] for t in trades) / (len(frame)-start-1), 2),
+              "track": "Technical only · paper", "methodology": METHOD,
               "warnings": (["Fewer than 20 trades: results are statistically weak."] if len(trades) < 20 else [])}
     if not trades:
         result["warnings"].append("No signals fired in the test window at this threshold.")

@@ -88,15 +88,14 @@ def test_weights_change_composite(history):
 def test_trade_plan_math_is_auditable():
     p = compute_trade_plan(100.0, 2.0, {"resistance_60": 110, "support_20": 95}, "Buy")
     lo, hi = p["entry_range"]
-    assert (lo, hi) == (99.3, 100.3)
+    assert (lo, hi) == (95, 96)
     mid = (lo + hi) / 2
-    assert p["stop_loss"] == pytest.approx(mid - 3.0, abs=1e-3)
-    risk = mid - p["stop_loss"]
-    assert p["target_1"] == pytest.approx(mid + 1.5 * risk, abs=1e-3)
-    assert p["target_2"] == pytest.approx(mid + 2.5 * risk, abs=1e-3)
-    assert p["target_3"] == pytest.approx(mid + 4.0 * risk, abs=1e-3)
-    assert len(p["explanations"]) >= 5 and p["actionable"] is True
-    assert compute_trade_plan(100, 2, {}, "Avoid")["actionable"] is False
+    assert p["stop_loss"] == pytest.approx(94, abs=1e-3)
+    assert p["target_1"] == pytest.approx(mid + 0.5 * (110-mid), abs=1e-3)
+    assert p["target_2"] == pytest.approx(mid + 0.75 * (110-mid), abs=1e-3)
+    assert p["target_3"] == pytest.approx(mid + 1 * (110-mid), abs=1e-3)
+    assert len(p["explanations"]) >= 5 and p["actionable"] is False
+    assert compute_trade_plan(100, 2, {}, "Avoid") is None
     assert compute_trade_plan(100, None, {}, "Buy") is None
 
 

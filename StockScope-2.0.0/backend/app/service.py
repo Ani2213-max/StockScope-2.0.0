@@ -13,6 +13,7 @@ from typing import Any
 
 import pandas as pd
 
+from . import eligibility
 from .analysis import build_analysis, normalize_thresholds, normalize_weights
 from .config import CACHE_TTL_SECONDS, SCAN_THROTTLE_SECONDS
 from .db import cache_get, cache_set, db_session, save_snapshot
@@ -46,7 +47,15 @@ def normalize_symbol(symbol: str, market: str = "US") -> str:
 
 def display_symbol(symbol: str, market: str) -> str:
     value = symbol.upper()
-    return value[:-3] if market.upper() == "CA" and value.endswith((".TO", ".NE")) else value
+    return value[:-3] if market.upper() == "CA" and value.endswith(".TO") else value
+
+
+def listing_id(symbol: str, market: str) -> str:
+    return f"{market.upper()}:{normalize_symbol(symbol, market)}"
+
+
+def _listing(row):
+    return dict(row, symbol=display_symbol(row["symbol"],row["market"]), listing_id=listing_id(row["symbol"], row["market"]))
 
 
 def provider_symbol(symbol: str, market: str) -> str:
@@ -72,17 +81,17 @@ def _weights_key(weights, thresholds) -> str:
 
 def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | None = None,
                   persist: bool = True, thresholds: dict[str, float] | None = None,
-                  use_cache: bool = True, peer_universe_fallback: bool = True) -> dict[str, Any]:
+                  use_cache: bool = True, peer_universe_fallback: bool = True, scheduled: bool = False) -> dict[str, Any]:
     market = market.upper()
     normalized = normalize_symbol(symbol, market)
     normalize_weights(weights)           # validates numeric input
     normalize_thresholds(thresholds)     # raises ValueError on bad config
     peer_mode = "universe" if peer_universe_fallback else "provider"
-    ckey = f"analysis:{market}:{normalized}:{_weights_key(weights, thresholds)}:{peer_mode}"
+    ckey = f"analysis:v4:{market}:{normalized}:{_weights_key(weights, thresholds)}:{peer_mode}"
     if use_cache:
         cached = cache_get(ckey)
         if cached:
-            return cached
+            return _decision(cached)
     history, price_source, stale = HUB.get_history(normalized, "2y")
     if history is None or history.empty:
         raise DataUnavailable(f"Price history not available for {normalized}")
@@ -96,7 +105,8 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     quote = HUB.get_quote(normalized, history)
     fundamentals, fundamental_sources = HUB.get_fundamentals(normalized)
     news, news_sources = HUB.get_news(normalized)
-    sentiment = HUB.sentiment_summary(normalized, news)
+    from .sentiment import keyword_sentiment
+    sentiment = keyword_sentiment(news)
     context = cache_get("market-context-v2")
     if context is None:
         context = HUB.market_context()
@@ -114,26 +124,49 @@ def analyze_stock(symbol: str, market: str = "US", weights: dict[str, float] | N
     result = build_analysis(display_symbol(normalized, market), market, history, fundamentals, news, sentiment,
                             context, weights, sources, quote=quote, thresholds=thresholds, benchmark_history=benchmark)
     result["provider_symbol"] = normalized
+    result["listing_id"] = listing_id(normalized, market)
     result["quote"] = quote
     result["generated_at_utc"] = datetime.now(timezone.utc).isoformat()
-    result["peer_comparison"] = peer_comparison(result, normalized, allow_universe_fallback=peer_universe_fallback)
-    summary = HUB.write_research_summary(result)
+    _decision(result)
+    result["peer_comparison"] = [] if scheduled else peer_comparison(result, normalized, allow_universe_fallback=peer_universe_fallback)
+    summary = None if scheduled else HUB.write_research_summary(result)
     if summary:
         result["summary"], result["summary_method"] = summary, "Claude-generated from supplied research data"
     else:
         result["summary_method"] = "Rule-based (optional Claude summary not configured)"
     cache_set(ckey, result, 120)
-    if persist and result.get("score") is not None and math.isfinite(float(result["score"])):
+    if persist and not weights and not thresholds and result.get("score") is not None and math.isfinite(float(result["score"])):
         # The snapshots schema requires a numeric score. Keep valid analyses usable
         # even when a provider returns insufficient data for a composite score.
         save_snapshot(result["symbol"], market, _compact(result))
         evaluate_alerts_for(result["symbol"], market, result)
+        if not stale:
+            from .paper import capture
+            capture(result,benchmark)
     return result
+
+
+def _decision(a):
+    """Display decision: research rating is never an actionable entry.
+
+    Only a saved paper setup confirmed through setups/swing may become
+    actionable; a Buy verdict on an eligible feed still waits for that
+    confirmation, and an ineligible feed cannot produce an entry at all.
+    Risk warnings are preserved regardless of eligibility.
+    """
+    a["quote"] = eligibility.refresh_quote(a.get("quote") or {})
+    a["eligibility"] = eligibility.assess(a)
+    a["actionable"] = False
+    a["strategy_label"] = eligibility.STRATEGY_LABEL
+    a["risk_warnings"] = eligibility.risk_warnings(a)
+    a["decision"] = ("Insufficient data" if not a.get("signal_valid") else
+                     "Avoid" if a.get("verdict") == "Avoid" else "Wait for dip")
+    return a
 
 
 def _compact(a: dict[str, Any]) -> dict[str, Any]:
     """Snapshots keep everything except the heavy chart/news payloads."""
-    return {k: v for k, v in a.items() if k not in ("chart", "news")}
+    return {**{k: v for k, v in a.items() if k not in ("chart", "news")}, "bars": (a.get("chart") or [])[-61:]}
 
 
 def peer_comparison(result: dict[str, Any], normalized: str, limit: int = 4, allow_universe_fallback: bool = True) -> list[dict[str, Any]]:
@@ -204,7 +237,7 @@ def get_watchlist(device_id: str = DEFAULT_DEVICE, market: str | None = None) ->
         else:
             rows = conn.execute("SELECT symbol,market,added_at FROM watchlist WHERE device_id=? ORDER BY market,added_at",
                                 (device_id,)).fetchall()
-    return [dict(r) for r in rows]
+    return [_listing(r) for r in rows]
 
 
 def add_watchlist(symbol: str, market: str = "US", device_id: str = DEFAULT_DEVICE) -> dict[str, Any]:
@@ -215,14 +248,15 @@ def add_watchlist(symbol: str, market: str = "US", device_id: str = DEFAULT_DEVI
         if n >= 100:
             raise ValueError("Watchlist limit (100) reached")
         conn.execute("INSERT OR IGNORE INTO watchlist(device_id,symbol,market,added_at) VALUES(?,?,?,?)",
-                     (device_id, sym, market, time.time()))
+                     (device_id, normalize_symbol(sym, market), market, time.time()))
     return {"symbol": sym, "market": market}
 
 
 def remove_watchlist(symbol: str, market: str = "US", device_id: str = DEFAULT_DEVICE) -> bool:
     sym = display_symbol(normalize_symbol(symbol, market), market.upper())
     with db_session() as conn:
-        cur = conn.execute("DELETE FROM watchlist WHERE device_id=? AND symbol=? AND market=?", (device_id, sym, market.upper()))
+        cur = conn.execute("DELETE FROM watchlist WHERE device_id=? AND symbol IN (?,?) AND market=?",
+                           (device_id, sym, normalize_symbol(sym, market), market.upper()))
     return cur.rowcount > 0
 
 
@@ -232,9 +266,11 @@ def watchlist_with_quotes(device_id: str, market: str | None = None) -> list[dic
     for item in get_watchlist(device_id, market):
         row = dict(item)
         try:
-            row["quote"] = HUB.get_quote(normalize_symbol(item["symbol"], item["market"]))
+            row["quote"] = eligibility.refresh_quote(
+                HUB.get_quote(normalize_symbol(item["symbol"], item["market"])))
         except Exception as exc:
-            row["quote"] = {"price": None, "delay_label": "Quote unavailable", "error": str(exc)[:100]}
+            row["quote"] = {"price": None, "data_status": "unavailable",
+                            "delay_label": "Quote unavailable", "error": str(exc)[:100]}
         snap = snaps.get((item["symbol"], item["market"]))
         if snap:
             row.update({"score": snap.get("score"), "verdict": snap.get("verdict"), "confidence": snap.get("confidence"),
@@ -256,8 +292,8 @@ def latest_snapshots(market: str | None = None, max_age_days: float = 14) -> lis
         try:
             p = json.loads(r["payload"])
             p["snapshot_at"] = r["created_at"]
-            out.append(p)
-        except json.JSONDecodeError:
+            out.append(_decision(p))
+        except (json.JSONDecodeError, TypeError, AttributeError):
             continue
     return out
 
@@ -278,14 +314,24 @@ def _cap_band(cap: float | None) -> str | None:
 
 
 def summarize(a: dict[str, Any]) -> dict[str, Any]:
-    q, ind, f = a.get("quote") or {}, a.get("indicators") or {}, a.get("fundamentals") or {}
-    return {"symbol": a["symbol"], "market": a["market"], "name": a.get("name"), "sector": a.get("sector"),
+    # Re-assess and re-age the quote at display time: a snapshot that was
+    # eligible when saved must not keep presenting as eligible later.
+    q = eligibility.refresh_quote(a.get("quote") or {})
+    ind, f = a.get("indicators") or {}, a.get("fundamentals") or {}
+    return {"symbol": a["symbol"], "market": a["market"], "eligibility": eligibility.assess(a),
+            "actionable": False, "strategy_label": eligibility.STRATEGY_LABEL,
+            "risk_warnings": eligibility.risk_warnings(a),
+            "decision": a.get("decision"), "listing_id": listing_id(a["symbol"], a["market"]), "name": a.get("name"), "sector": a.get("sector"),
             "price": a.get("price"), "currency": a.get("currency"), "change_pct": q.get("change_pct"),
             "score": a.get("score"), "verdict": a.get("verdict"), "confidence": a.get("confidence"),
+            "data_coverage": a.get("data_coverage"),
             "risk_level": a.get("risk_level"), "horizon": a.get("horizon"), "dimensions": a.get("dimensions"),
             "market_cap": f.get("market_cap"), "cap_band": _cap_band(f.get("market_cap")),
             "volume": ind.get("volume"), "revenue_growth": f.get("revenue_growth"),
-            "data_status": q.get("data_status"), "snapshot_at": a.get("snapshot_at"), "signal_valid": a.get("signal_valid")}
+            "data_status": q.get("data_status"), "delay_label": q.get("delay_label"),
+            "quote_as_of": q.get("as_of_utc"),
+            "snapshot_at": a.get("snapshot_at"), "original_snapshot_at": a.get("snapshot_at"),
+            "signal_valid": a.get("signal_valid")}
 
 
 def screen(filters: dict[str, Any]) -> dict[str, Any]:
@@ -326,10 +372,17 @@ def screen(filters: dict[str, Any]) -> dict[str, Any]:
     fn = SORTS.get(key, SORTS["score"])
     out.sort(key=lambda s: fn(s), reverse=True)
     sectors = sorted({(a.get("sector") or "") for a in rows if a.get("sector")})
+    shown = out[: int(filters.get("limit", 100))]
     return {"market": market, "count": len(out), "universe_size": len(rows), "sectors": sectors,
-            "sort": key, "results": out[: int(filters.get("limit", 100))],
+            "coverage": {"snapshots_considered": len(rows), "matched": len(out),
+                         "shown": len(shown),
+                         "coverage_pct": round(100 * len(out) / len(rows), 1) if rows else None,
+                         "note": "Coverage is snapshot/match counts, not odds of profit."},
+            "strategy_label": eligibility.STRATEGY_LABEL,
+            "sort": key, "results": shown,
             "note": ("Results come from StockScope's latest scans (up to 14 days old). Run or wait for a scan to refresh. "
-                     "Stocks missing a field are excluded when you filter on that field.")}
+                     "Stocks missing a field are excluded when you filter on that field. "
+                     "Research only; check a saved paper setup before acting.")}
 
 
 # ---------------------------------------------------------------- scans
@@ -346,7 +399,7 @@ def scan_symbols(symbols: list[str], market: str, weights: dict[str, float] | No
         try:
             if throttle:
                 time.sleep(throttle)
-            return analyze_stock(sym, market, weights, use_cache=False), None
+            return analyze_stock(sym, market, weights, use_cache=False, scheduled=True), None
         except Exception as exc:
             log.warning("Scan failed for %s (%s): %s", sym, market, exc)
             return None, {"symbol": sym, "error": str(exc)[:200]}
@@ -355,7 +408,12 @@ def scan_symbols(symbols: list[str], market: str, weights: dict[str, float] | No
         for res, err in ex.map(one, uniq):
             (results if res else errors).append(res or err)
     results.sort(key=lambda x: x["score"] if x["score"] is not None else -1, reverse=True)
-    return {"market": market, "scanned": len(results), "failed": len(errors), "results": results, "errors": errors}
+    requested = len(uniq)
+    return {"market": market, "requested": requested, "scanned": len(results),
+            "failed": len(errors), "results": results, "errors": errors,
+            "coverage_pct": round(100 * len(results) / requested, 1) if requested else None,
+            "progress_pct": round(100 * (len(results) + len(errors)) / requested, 1)
+                            if requested else None}
 
 
 def run_scan(universe: str, device_id: str | None = None) -> dict[str, Any]:
@@ -374,23 +432,31 @@ def run_scan(universe: str, device_id: str | None = None) -> dict[str, Any]:
     summaries = []
     for market, syms in jobs:
         label = key if key != "WATCHLIST" else f"WATCHLIST:{market}"
+        # Requested must match what scan_symbols will actually attempt
+        # (deduplicated, capped), or coverage would never reach 100%.
+        requested = len(list(dict.fromkeys(syms))[:600])
         with db_session() as conn:
             conn.execute("INSERT INTO scan_runs(universe,market,status,started_at,requested) VALUES(?,?,?,?,?)",
-                         (label, market, "running", time.time(), len(syms)))
+                         (label, market, "running", time.time(), requested))
             run_id = conn.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
         try:
             res = scan_symbols(syms, market, throttle=SCAN_THROTTLE_SECONDS)
-            complete = res["failed"] == 0 and res["scanned"] > 0
+            complete = res["failed"] == 0 and res["scanned"] > 0 and res["scanned"] == requested
             note = source_note + (f"; {res['failed']} failed: " + ", ".join(e["symbol"] for e in res["errors"][:8]) if res["failed"] else "")
             status = "complete" if complete else ("partial" if res["scanned"] else "failed")
             with db_session() as conn:
                 conn.execute("UPDATE scan_runs SET status=?,finished_at=?,succeeded=?,failed=?,complete=?,note=? WHERE id=?",
                              (status, time.time(), res["scanned"], res["failed"], 1 if complete else 0, note, run_id))
-            summaries.append({"universe": label, "status": status, "succeeded": res["scanned"], "failed": res["failed"]})
+            summaries.append({"universe": label, "status": status, "requested": requested,
+                              "succeeded": res["scanned"], "failed": res["failed"],
+                              "coverage_pct": res["coverage_pct"],
+                              "progress_pct": res["progress_pct"]})
         except Exception as exc:
             with db_session() as conn:
                 conn.execute("UPDATE scan_runs SET status='failed',finished_at=?,note=? WHERE id=?", (time.time(), str(exc)[:300], run_id))
-            summaries.append({"universe": label, "status": "failed", "error": str(exc)[:200]})
+            summaries.append({"universe": label, "status": "failed", "requested": requested,
+                              "coverage_pct": 0.0, "progress_pct": None,
+                              "error": str(exc)[:200]})
     prune_snapshots()
     return {"runs": summaries}
 
@@ -415,9 +481,34 @@ def start_scan_background(universe: str, device_id: str | None = None) -> bool:
 
 
 def scan_status() -> dict[str, Any]:
+    """Latest run per universe with real coverage and progress data.
+
+    coverage_pct = succeeded/requested and progress_pct counts finished
+    attempts; a running scan reports elapsed time and its requested total
+    instead of a fabricated percentage.
+    """
+    now = time.time()
     with db_session() as conn:
         latest = conn.execute("SELECT * FROM scan_runs WHERE id IN (SELECT MAX(id) FROM scan_runs GROUP BY universe) ORDER BY started_at DESC").fetchall()
-    return {"runs": [dict(r) for r in latest], "running": sorted(_running.keys())}
+    runs = []
+    for row in latest:
+        if row["universe"].startswith("WATCHLIST"):
+            continue
+        run = dict(row)
+        requested = run.get("requested") or 0
+        succeeded, failed = run.get("succeeded") or 0, run.get("failed") or 0
+        run["coverage_pct"] = round(100 * succeeded / requested, 1) if requested else None
+        run["progress_pct"] = round(min(100.0, 100 * (succeeded + failed) / requested), 1) \
+            if requested and run.get("status") != "running" else None
+        run["age_seconds"] = round(now - run["finished_at"]) if run.get("finished_at") else None
+        run["elapsed_seconds"] = round(now - run["started_at"]) \
+            if run.get("status") == "running" and run.get("started_at") else None
+        runs.append(run)
+    running = sorted(key for key in _running if not key.startswith("WATCHLIST"))
+    return {"runs": runs, "running": running,
+            "running_detail": [{"universe": key, "started_at": _running[key],
+                                "elapsed_seconds": round(now - _running[key])}
+                               for key in running]}
 
 
 def prune_snapshots(days: int = 30) -> None:
@@ -429,7 +520,7 @@ def prune_snapshots(days: int = 30) -> None:
 def get_portfolio(device_id: str = DEFAULT_DEVICE) -> list[dict[str, Any]]:
     with db_session() as conn:
         rows = conn.execute("SELECT * FROM portfolio_positions WHERE device_id=? ORDER BY created_at DESC", (device_id,)).fetchall()
-    return [dict(r) for r in rows]
+    return [_listing(r) for r in rows]
 
 
 def add_position(symbol: str, market: str, quantity: float, avg_cost: float, currency: str | None = None,
@@ -501,16 +592,17 @@ def portfolio_metrics(positions: list[dict[str, Any]]) -> dict[str, Any]:
 
 def portfolio_view(device_id: str = DEFAULT_DEVICE) -> dict[str, Any]:
     positions = get_portfolio(device_id)
-    snaps = {(s["symbol"], s["market"]): s for s in latest_snapshots(None, 60)}
+    snaps = {(display_symbol(s["symbol"],s["market"]), s["market"]): s for s in latest_snapshots(None, 60)}
     enriched = []
     for p in positions:
         row = dict(p)
         try:
-            q = HUB.get_quote(normalize_symbol(p["symbol"], p["market"]))
+            q = eligibility.refresh_quote(HUB.get_quote(normalize_symbol(p["symbol"], p["market"])))
         except Exception:
-            q = {}
+            q = {"data_status": "unavailable", "delay_label": "Quote unavailable"}
         row["quote"] = q
-        row["last_price"] = q.get("price")
+        price = q.get("price")
+        row["last_price"] = price if eligibility.finite(price) and price > 0 else None
         row["cost_basis"] = round(p["quantity"] * p["avg_cost"], 2)
         sector = (snaps.get((p["symbol"], p["market"])) or {}).get("sector")
         if not sector:
@@ -576,14 +668,14 @@ def create_alert(symbol: str, market: str, kind: str = "verdict", threshold: flo
         if n >= 200:
             raise ValueError("Alert limit reached")
         conn.execute("INSERT INTO alerts(device_id,symbol,market,kind,threshold,verdict,created_at) VALUES(?,?,?,?,?,?,?)",
-                     (device_id, sym, market, kind, threshold, verdict, time.time()))
+                     (device_id, normalize_symbol(sym, market), market, kind, threshold, verdict, time.time()))
         row = conn.execute("SELECT * FROM alerts WHERE id=last_insert_rowid()").fetchone()
     return dict(row)
 
 
 def get_alerts(device_id: str = DEFAULT_DEVICE) -> list[dict[str, Any]]:
     with db_session() as conn:
-        return [dict(r) for r in conn.execute("SELECT * FROM alerts WHERE device_id=? ORDER BY created_at DESC", (device_id,)).fetchall()]
+        return [_listing(r) for r in conn.execute("SELECT * FROM alerts WHERE device_id=? ORDER BY created_at DESC", (device_id,)).fetchall()]
 
 
 def remove_alert(alert_id: int, device_id: str = DEFAULT_DEVICE) -> bool:
@@ -591,25 +683,55 @@ def remove_alert(alert_id: int, device_id: str = DEFAULT_DEVICE) -> bool:
         return conn.execute("DELETE FROM alerts WHERE id=? AND device_id=?", (alert_id, device_id)).rowcount > 0
 
 
+def _informational_evidence_ok(a: dict[str, Any], max_age: float = 86400) -> bool:
+    """News/earnings are watch-only information, not entries, so they do not
+    need an open eligible feed — but positively stale evidence (stale
+    sources, an old or future-dated snapshot) must not alert as current.
+    Production snapshots always carry generated_at_utc and sources.stale.
+    """
+    sources = a.get("sources")
+    if isinstance(sources, dict) and sources.get("stale") is True:
+        return False
+    now = time.time()
+    for key in ("snapshot_at", "generated_at_utc"):
+        if key in a and not 0 <= now - eligibility.timestamp(a[key]) <= max_age:
+            return False
+    return True
+
+
 def evaluate_alert(alert: dict[str, Any], a: dict[str, Any]) -> str | None:
-    """Return a human message if the alert condition holds right now, else None. Pure function."""
+    """Return a human message if the alert condition holds right now, else None. Pure function.
+
+    Every price/indicator/verdict kind requires an eligible feed at
+    evaluation time (open exchange, verified zero-delay fresh quote,
+    dated analysis, completed-session liquidity).  News/earnings are
+    informational and instead require non-stale evidence; earnings also
+    requires a verified calendar date.
+    """
     kind, th = alert["kind"], alert.get("threshold")
+    if kind in ("news", "earnings"):
+        if not _informational_evidence_ok(a):
+            return None
+    elif not eligibility.assess(a)["eligible"]:
+        return None
     ind, q = a.get("indicators") or {}, a.get("quote") or {}
-    price = q.get("price") or a.get("price")
+    price = q.get("price") if eligibility.finite(q.get("price")) else None
     sym = a["symbol"]
     if kind == "verdict":
         v = a.get("verdict")
-        if a.get("signal_valid") and (v == "Strong Buy" or (alert["verdict"] == "Buy" and v == "Buy")):
-            return f"{sym} is now {v} (score {a['score']:.0f}, confidence {a['confidence']:.0f}%)."
+        if a.get("signal_valid") is True and eligibility.finite(a.get("score")) and eligibility.finite(a.get("confidence")) and (v == "Strong Buy" or (alert.get("verdict") == "Buy" and v == "Buy")):
+            return (f"{sym} research rating is {v}. Score {a['score']:.0f}, data coverage "
+                    f"{a['confidence']:.0f}% (not odds of profit). Review timing separately; "
+                    f"this is not an entry. {eligibility.STRATEGY_LABEL}")
         return None
-    if kind == "price_above" and price is not None and price >= th:
+    if kind == "price_above" and price is not None and eligibility.finite(th) and price >= th:
         return f"{sym} is at {price:.2f}, at or above your level {th:.2f}."
-    if kind == "price_below" and price is not None and price <= th:
+    if kind == "price_below" and price is not None and eligibility.finite(th) and price <= th:
         return f"{sym} is at {price:.2f}, at or below your level {th:.2f}."
     rsi = ind.get("rsi_14")
-    if kind == "rsi_above" and rsi is not None and rsi >= th:
+    if kind == "rsi_above" and eligibility.finite(rsi) and eligibility.finite(th) and rsi >= th:
         return f"{sym} RSI is {rsi:.0f} (above {th:.0f})."
-    if kind == "rsi_below" and rsi is not None and rsi <= th:
+    if kind == "rsi_below" and eligibility.finite(rsi) and eligibility.finite(th) and rsi <= th:
         return f"{sym} RSI is {rsi:.0f} (below {th:.0f})."
     if kind == "macd_cross_up" and ind.get("macd_cross_up"):
         return f"{sym} MACD crossed above its signal line recently."
@@ -631,30 +753,41 @@ def evaluate_alert(alert: dict[str, Any], a: dict[str, Any]) -> str | None:
         return f"{sym} Supertrend (10,3) is bullish."
     if kind == "unusual_volume":
         vr = ind.get("volume_ratio")
-        if vr is not None and vr >= (th or 2.0):
+        threshold = th if eligibility.finite(th) and th > 0 else 2.0
+        if eligibility.finite(vr) and vr >= threshold:
             return f"{sym} volume is {vr:.1f}x its 20-day average."
     if kind == "news":
-        big = [d for d in (a.get("sentiment") or {}).get("drivers", []) if abs(d.get("impact", 0)) >= 1.5]
+        drivers = (a.get("sentiment") or {}).get("drivers", [])
+        big = [d for d in drivers if isinstance(d, dict) and d.get("title")
+               and eligibility.finite(d.get("impact")) and abs(d["impact"]) >= 1.5]
         if big:
-            return f"{sym}: {big[0]['title'][:140]}"
+            return f"{sym}: {str(big[0]['title'])[:140]}"
     if kind == "earnings":
-        ne = (a.get("fundamentals") or {}).get("next_earnings")
-        if ne:
+        fundamentals = a.get("fundamentals") or {}
+        ne = fundamentals.get("next_earnings")
+        # Hide unverified earnings countdowns entirely.
+        if isinstance(ne, str) and fundamentals.get("earnings_verified") is True:
             try:
-                days = (datetime.fromisoformat(ne).date() - datetime.now(timezone.utc).date()).days
-                if 0 <= days <= (th or 7):
-                    return f"{sym} reports earnings on {ne} ({days} day(s))."
+                earnings_day = datetime.fromisoformat(ne.strip()).date()
             except ValueError:
-                pass
+                return None
+            # Planning calendar is Toronto time, not UTC.
+            days = (earnings_day - datetime.now(eligibility.EAST).date()).days
+            window = th if eligibility.finite(th) and th >= 0 else 7
+            if 0 <= days <= window:
+                return f"{sym} reports earnings on {earnings_day.isoformat()} ({days} day(s))."
     return None
 
 
 def _notify(device_id: str, alert: dict[str, Any], message: str) -> dict[str, Any]:
     title = f"StockScope alert: {alert['symbol']}"
     with db_session() as conn:
+        # A persisted latch re-arms only after an observed exit from the condition.
+        if not conn.execute("UPDATE alerts SET last_triggered=? WHERE id=? AND last_triggered IS NULL AND enabled=1",
+                            (time.time(), alert["id"])).rowcount:
+            return None
         conn.execute("INSERT INTO notifications(device_id,alert_id,title,body,symbol,market,created_at) VALUES(?,?,?,?,?,?,?)",
                      (device_id, alert["id"], title, message, alert["symbol"], alert["market"], time.time()))
-        conn.execute("UPDATE alerts SET last_triggered=? WHERE id=?", (time.time(), alert["id"]))
         token = conn.execute("SELECT fcm_token FROM devices WHERE device_id=?", (device_id,)).fetchone()
     try:
         from .fcm import send_push
@@ -665,16 +798,26 @@ def _notify(device_id: str, alert: dict[str, Any], message: str) -> dict[str, An
     return {"alert_id": alert["id"], "title": title, "body": message, "symbol": alert["symbol"]}
 
 
+def _transition(al, analysis, fired):
+    msg = evaluate_alert(al, analysis)
+    if msg:
+        result = _notify(al["device_id"], al, msg)
+        if result:
+            fired.append(result)
+    elif al["last_triggered"] and (
+            _informational_evidence_ok(analysis) if al["kind"] in ("news", "earnings")
+            else eligibility.assess(analysis)["eligible"]):
+        with db_session() as conn:
+            conn.execute("UPDATE alerts SET last_triggered=NULL WHERE id=? AND last_triggered=?",
+                         (al["id"], al["last_triggered"]))
+
+
 def evaluate_alerts_for(symbol: str, market: str, analysis: dict[str, Any], cooldown_s: float = 12 * 3600) -> list[dict[str, Any]]:
     triggered = []
     with db_session() as conn:
-        rows = [dict(r) for r in conn.execute("SELECT * FROM alerts WHERE symbol=? AND market=? AND enabled=1", (symbol, market)).fetchall()]
+        rows = [dict(r) for r in conn.execute("SELECT * FROM alerts WHERE symbol IN (?,?) AND market=? AND enabled=1", (symbol, normalize_symbol(symbol, market), market)).fetchall()]
     for al in rows:
-        if al["last_triggered"] and time.time() - al["last_triggered"] < cooldown_s:
-            continue
-        msg = evaluate_alert(al, analysis)
-        if msg:
-            triggered.append(_notify(al["device_id"], al, msg))
+        _transition(al, analysis, triggered)
     return triggered
 
 
@@ -683,15 +826,13 @@ def check_alerts(device_id: str) -> list[dict[str, Any]]:
     fired = []
     seen: dict[tuple[str, str], dict[str, Any]] = {}
     for al in get_alerts(device_id):
-        if not al["enabled"] or (al["last_triggered"] and time.time() - al["last_triggered"] < 12 * 3600):
+        if not al["enabled"]:
             continue
         key = (al["symbol"], al["market"])
         try:
             if key not in seen:
                 seen[key] = analyze_stock(al["symbol"] if al["market"] == "US" else al["symbol"], al["market"], persist=False)
-            msg = evaluate_alert(al, seen[key])
-            if msg:
-                fired.append(_notify(device_id, al, msg))
+            _transition(al, seen[key], fired)
         except Exception as exc:
             log.info("Alert check failed for %s: %s", key, exc)
     return fired
@@ -722,14 +863,19 @@ def home_view(market: str, device_id: str) -> dict[str, Any]:
     indices = []
     for sym, label in idx_syms:
         try:
-            q = HUB.get_quote(sym)
+            q = eligibility.refresh_quote(HUB.get_quote(sym))
             indices.append({"symbol": sym, "label": label, **{k: q.get(k) for k in (
                 "price", "change", "change_pct", "as_of_utc", "market_session", "delay_label", "data_status", "provider", "currency")}})
         except Exception as exc:
-            indices.append({"symbol": sym, "label": label, "price": None, "delay_label": "Unavailable", "error": str(exc)[:80]})
+            indices.append({"symbol": sym, "label": label, "price": None, "data_status": "unavailable",
+                            "delay_label": "Unavailable", "error": str(exc)[:80]})
     snaps = [summarize(s) for s in latest_snapshots(market, 7)]
-    opps = sorted([s for s in snaps if s["verdict"] in ("Strong Buy", "Buy") and s["signal_valid"]],
-                  key=lambda s: (s["score"] or 0) * (s["confidence"] or 0), reverse=True)[:8]
+    # A stale/closed/unverified Buy is research, never a top opportunity.
+    ranked = sorted([s for s in snaps if s["verdict"] in ("Strong Buy", "Buy") and s["signal_valid"]],
+                    key=lambda s: (s["score"] or 0) * (s["confidence"] or 0), reverse=True)
+    opps = [s for s in ranked if s["eligibility"]["eligible"]][:8]
+    research = [dict(s, decision="Research only") for s in ranked
+                if not s["eligibility"]["eligible"]][:8]
     with_chg = [s for s in snaps if s.get("change_pct") is not None]
     movers = {"gainers": sorted(with_chg, key=lambda s: s["change_pct"], reverse=True)[:5],
               "losers": sorted(with_chg, key=lambda s: s["change_pct"])[:5]}
@@ -741,7 +887,13 @@ def home_view(market: str, device_id: str) -> dict[str, Any]:
         except Exception:
             ctx = {}
     news = market_news(market)
-    return {"market": market, "indices": indices, "top_opportunities": opps, "movers": movers,
+    return {"market": market, "indices": indices, "top_opportunities": opps,
+            "research_candidates": research,
+            "coverage": {"snapshots_considered": len(snaps),
+                         "eligible_opportunities": len(opps),
+                         "research_candidates": len(research),
+                         "note": "Coverage is snapshot counts, not odds of profit."},
+            "strategy_label": eligibility.STRATEGY_LABEL, "movers": movers,
             "market_sentiment": {"regime": ctx.get("regime", "Unknown"), "vix": ctx.get("vix"), "risk_note": ctx.get("risk_note"),
                                  "breadth": ctx.get("breadth"), "macro_flags": ctx.get("macro_risk_flags", []),
                                  "headline_sentiment": news.get("sentiment")},

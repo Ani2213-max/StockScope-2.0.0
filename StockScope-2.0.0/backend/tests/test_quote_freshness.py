@@ -10,18 +10,18 @@ def _fresh_timestamp() -> float:
 def test_nasdaq_quote_is_labeled_realtime_when_timestamp_is_fresh():
     quote = label_quote(
         100.0, 99.0, _fresh_timestamp(), "Open", "USD",
-        "Yahoo Finance (chart API)", {"exchange": "NasdaqGS"},
+        "Yahoo Finance (chart API)", {"exchange": "NasdaqGS", "delay_seconds": 0},
     )
     assert quote["data_status"] == "realtime"
     assert "not a streaming feed" in quote["delay_label"]
 
 
-def test_canadian_exchange_quote_is_labeled_realtime_when_timestamp_is_fresh():
+def test_fresh_canadian_exchange_without_delay_metadata_is_unverified():
     quote = label_quote(
         50.0, 49.0, _fresh_timestamp(), "Open", "CAD",
         "Yahoo Finance (chart API)", {"exchange": "Toronto Stock Exchange"},
     )
-    assert quote["data_status"] == "realtime"
+    assert quote["data_status"] == "delayed"
 
 
 def test_unconfirmed_us_exchange_is_not_called_realtime():

@@ -24,14 +24,13 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
 NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b").strip()
 DEFAULT_MARKET = os.getenv("DEFAULT_MARKET", "US").upper()
-ENABLE_DAILY_SCAN = os.getenv("ENABLE_DAILY_SCAN", "true").lower() in {"1", "true", "yes"}
+ENABLE_DAILY_SCAN = os.getenv("ENABLE_DAILY_SCAN", "false").lower() in {"1", "true", "yes"}
 DAILY_SCAN_UTC = os.getenv("DAILY_SCAN_UTC", "12:00")
 DAILY_SCAN_UNIVERSE = os.getenv("DAILY_SCAN_UNIVERSE", "watchlist").upper()
 
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 # ---- v2 settings -----------------------------------------------------------
-API_KEY = os.getenv("STOCKSCOPE_API_KEY", "").strip()          # shared app key; empty = auth disabled (dev only)
 RATE_LIMIT_PER_MIN = max(10, int(os.getenv("RATE_LIMIT_PER_MIN", "120")))
 DEFAULT_WEIGHTS_ENV = os.getenv("SCORE_WEIGHTS", "technical=30,fundamental=35,sentiment=15,risk=20")
 VERDICT_THRESHOLDS_ENV = os.getenv("VERDICT_THRESHOLDS", "strong_buy=85,buy=70,hold=45")

@@ -135,7 +135,8 @@ class ProviderHub:
         cache_key = f"quote:{symbol}"
         cached = cache_get(cache_key)
         if cached is not None:
-            return cached
+            from .eligibility import refresh_quote
+            return refresh_quote(cached)
         try:  # Yahoo chart API gives a provider timestamp and exchange session periods
             quote = yahoo.quote_from_chart(symbol)
             cache_set(cache_key, quote, QUOTE_CACHE_TTL_SECONDS)
@@ -299,6 +300,8 @@ class ProviderHub:
         except (TypeError, ValueError, ZeroDivisionError):
             pass
         raw_fields = {
+            "asset": {"ETF":"etfs","EQUITY":"stocks"}.get(yh.get("quoteType")),
+            "earnings_verified": bool(yh.get("earningsTimestamp") and yh.get("isEarningsDateEstimate") is False),
             "name": self._first(profile, "companyName") or yh.get("longName"),
             "sector": self._first(profile, "sector") or yh.get("sector"),
             "industry": self._first(profile, "industry") or yh.get("industry"),
