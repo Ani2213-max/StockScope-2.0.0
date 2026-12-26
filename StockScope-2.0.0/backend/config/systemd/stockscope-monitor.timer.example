@@ -1,0 +1,25 @@
+# TEMPLATE ONLY — not installed anywhere. No hosted URL exists yet and
+# closed-app alerts are NOT working. See config/HOSTING.md for approvals.
+#
+# systemd timers understand timezones: OnCalendar with America/Toronto
+# stays at the right Toronto wall-clock time across DST, unlike UTC cron.
+[Unit]
+Description=Run StockScope monitor on a Toronto schedule
+
+[Timer]
+# Intraday: every 15 minutes during the Toronto session window.
+# (The job also self-guards; these bounds keep idle runs near zero.)
+OnCalendar=Mon..Fri *-*-* 09:30:00 America/Toronto
+OnCalendar=Mon..Fri *-*-* 09..15:00/15:00 America/Toronto
+# Morning briefing 08:00, after-close 16:15 Toronto, weekdays.
+OnCalendar=Mon..Fri *-*-* 08:00:00 America/Toronto
+OnCalendar=Mon..Fri *-*-* 16:15:00 America/Toronto
+# Weekly review Sunday 18:00 Toronto.
+OnCalendar=Sun *-*-* 18:00:00 America/Toronto
+# If the host was off, run once at boot; dedupe makes catch-up safe and
+# scheduler health records the missed runs honestly.
+Persistent=true
+Unit=stockscope-monitor.service
+
+[Install]
+WantedBy=timers.target

@@ -261,6 +261,18 @@ def home(market: str = "US", device: str = Depends(auth)):
     return svc.home_view(market_param(market), device)
 
 
+@app.get("/api/today")
+def today(market: str = "US", device: str = Depends(auth)):
+    """Daily Intelligence 20-second Today (one decision, one number)."""
+    return svc.today_view(device, market_param(market))
+
+
+@app.get("/api/feed")
+def feed(market: str = "US", limit: int = Query(30, ge=1, le=100), device: str = Depends(auth)):
+    """News & filings feed: merged, deduped, ranked before truncation."""
+    return svc.feed_view(device, market_param(market), limit=limit)
+
+
 @app.get("/api/quote/{symbol}")
 def quote(symbol: str, market: str = "US", device: str = Depends(auth)):
     try:

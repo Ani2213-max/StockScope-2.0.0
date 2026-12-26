@@ -1,0 +1,27 @@
+# TEMPLATE ONLY — not installed anywhere. No hosted URL exists yet and
+# closed-app alerts are NOT working. Deploy only after Ani approves a host
+# (see config/HOSTING.md) and a device test notification is received.
+# NOTE: `app.monitor_job --job all_due` is proposed wiring; that CLI does
+# not exist yet (parent-owned). Existing entry: `python -m app.schedule`
+# (POSTs to a hosted origin; needs a host first).
+[Unit]
+Description=StockScope monitor job (price scan + event discovery)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/stockscope/backend
+# Secrets via a root-owned EnvironmentFile outside the repo, never inline.
+EnvironmentFile=/etc/stockscope/monitor.env
+ExecStart=/opt/stockscope/backend/.venv/bin/python -m app.monitor_job --job all_due
+# The job itself guards on Toronto time and dedupes idempotently;
+# a missed or doubled timer fire must be harmless.
+TimeoutStartSec=600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/stockscope/backend/data
+
+[Install]
+WantedBy=multi-user.target

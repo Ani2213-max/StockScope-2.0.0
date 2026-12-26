@@ -1,0 +1,36 @@
+# StockScope monitor — cron example (TEMPLATE ONLY, not installed anywhere)
+#
+# Plain truth: no hosted URL exists yet and closed-app alerts are NOT
+# working. This file becomes real only after Ani approves a host, the app
+# is deployed there, and a test notification is received on his iPhone.
+#
+# Times below are UTC because cron on most hosts is UTC; Toronto is
+# EST (UTC-5) / EDT (UTC-4), so a fixed UTC cron drifts by an hour across
+# DST. Prefer the systemd timer (config/systemd/) or GitHub Actions
+# schedule with an in-job Toronto-time guard, both of which handle this.
+# If cron is used anyway, the job itself must check Toronto time and exit
+# quietly outside its window — see app.monitor_job wiring (parent-owned; --job CLI not yet present).
+#
+# Replace /opt/stockscope/backend and the python path after deployment
+# approval. NOTE: `app.monitor_job --job ...` is the proposed wiring;
+# that CLI does not exist yet (parent-owned). The existing external-cron
+# entry point is `python -m app.schedule`, which POSTs to a hosted
+# origin's /api/jobs/monitor — usable only once a host exists.
+# Secrets (VAPID keys etc.) come from the host's secret store / environment,
+# never from this file.
+
+# Morning briefing check 08:00 Toronto = 12:00 UTC (EDT) / 13:00 UTC (EST)
+# Run at both, job guards on Toronto time and dedupes by briefing kind/day.
+0 12,13 * * 1-5  cd /opt/stockscope/backend && .venv/bin/python -m app.monitor_job --job morning_briefing
+
+# Intraday price scan + event discovery every 15 min during market hours.
+# 09:30-16:00 Toronto = 13:30-20:00 UTC (EDT) / 14:30-21:00 UTC (EST);
+# the job exits immediately outside the Toronto session window.
+*/15 13-21 * * 1-5  cd /opt/stockscope/backend && .venv/bin/python -m app.monitor_job --job price_scan
+*/15 13-21 * * 1-5  cd /opt/stockscope/backend && .venv/bin/python -m app.monitor_job --job event_discovery
+
+# After-close digest 16:15 Toronto = 20:15 UTC (EDT) / 21:15 UTC (EST)
+15 20,21 * * 1-5  cd /opt/stockscope/backend && .venv/bin/python -m app.monitor_job --job after_close
+
+# Weekly review Sunday 18:00 Toronto = 22:00 UTC (EDT) / 23:00 UTC (EST)
+0 22,23 * * 0  cd /opt/stockscope/backend && .venv/bin/python -m app.monitor_job --job weekly_review

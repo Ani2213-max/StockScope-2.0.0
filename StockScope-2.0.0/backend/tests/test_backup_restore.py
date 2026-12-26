@@ -163,7 +163,7 @@ def _assert_v8_rows(conn):
 
 def test_fresh_database_gets_versioned_v8_schema(tmp_path):
     path = tmp_path/"fresh.db"
-    assert db.init_db(path) == db.LATEST_VERSION == 8
+    assert db.init_db(path) == db.LATEST_VERSION == 9
     conn = db.connect(path)
     assert V8_TABLES <= db._tables(conn)
     indexes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index'")}
@@ -181,15 +181,15 @@ def test_v7_database_with_unversioned_tables_adopts_at_v8(tmp_path):
             conn.execute("INSERT INTO schema_migrations VALUES(?,?,0)", (number, name))
     _unversioned_v8_tables(conn)
     conn.commit(); conn.close()
-    assert db.init_db(path) == 8
+    assert db.init_db(path) == 9
     # Verified pre-migration backup left beside it for rollback.
-    backup = tmp_path/"v7.db.pre-v8.bak"
+    backup = tmp_path/"v7.db.pre-v9.bak"
     assert backup.exists() and db.verify_db(backup)["integrity"] == "ok"
     conn = db.connect(path)
     _assert_v8_rows(conn)
     conn.close()
     # Idempotent rerun: no duplicate version record, rows untouched.
-    assert db.init_db(path) == 8
+    assert db.init_db(path) == 9
     conn = db.connect(path)
     assert conn.execute("SELECT COUNT(*) FROM schema_migrations WHERE version=8").fetchone()[0] == 1
     _assert_v8_rows(conn)
@@ -231,7 +231,7 @@ def test_partial_unversioned_tables_completed_at_v8(tmp_path):
         INSERT INTO setups VALUES(1,'o_test','CA:RY',1,'Confirmed',1,9999999999,100,'{}');
     """)
     conn.commit(); conn.close()
-    assert db.init_db(path) == 8
+    assert db.init_db(path) == 9
     conn = db.connect(path)
     assert V8_TABLES <= db._tables(conn)
     assert conn.execute("SELECT reserve_cents FROM setups WHERE id=1").fetchone()[0] == 100
