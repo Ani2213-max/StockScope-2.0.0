@@ -127,6 +127,13 @@ footer{margin:28px 0 8px;font-size:.8125rem;line-height:1.5}
 .ev:last-child{border-bottom:0}
 .ev a{font-weight:650;text-decoration:none}
 .ev small{display:block}
+.diGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+@media(max-width:400px){.diGrid{grid-template-columns:1fr}}
+.diBox{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.diBox small{display:block;text-transform:uppercase;letter-spacing:.05em;font-size:.75rem}
+.diBox b{display:block;margin:3px 0}
+.story{border-bottom:1px solid var(--line);padding:12px 0}.story:last-child{border-bottom:0}
+.story a{font-weight:650;text-decoration:none}
 @media(forced-colors:active){button,input,select,summary{border:1px solid ButtonText}}
 </style>
 </head>
@@ -148,7 +155,7 @@ footer{margin:28px 0 8px;font-size:.8125rem;line-height:1.5}
 </header>
 <div id="status" role="status" aria-live="polite"></div>
 <main id="view" tabindex="-1"></main>
-<footer>Paper / educational research only — not financial advice and not an order. Prices are delayed daily data fetched through public relays (Yahoo/Stooq), with news (RSS), StockTwits and SEC EDGAR linked research; verify with your broker before any real decision. Your watchlist, holdings and cash live only in this browser on this device.</footer>
+<footer>Paper / educational research only — not financial advice and not an order. Prices are delayed daily data fetched through public relays (Yahoo/Stooq), with news (RSS), StockTwits and SEC EDGAR linked research; verify with your broker before any real decision. Daily Intelligence checks run when you open the app — no server means no closed-app push. Your watchlist, holdings, journal and cash live only in this browser on this device.</footer>
 <nav id="tabs" aria-label="Main"></nav>
 <div id="sheetHost"></div>
 <script>
@@ -380,7 +387,19 @@ const ETF_SET=new Set(["SPY","QQQ","DIA","IWM","VOO","VTI","XLK","XLF","XLE","XL
 function isETF(sym){return ETF_SET.has((sym||"").toUpperCase());}
 const POS_WORDS=["beat","beats","surge","surges","soar","soars","rally","rallies","upgrade","upgraded","raises","raised","record","growth","profit","profits","strong","bullish","buy","buys","buying","accumulate","outperform","tops","exceeds","jump","jumps","gain","gains","win","wins","approval","approved","breakthrough","dividend increase","buyback","repurchase","partnership","contract","expansion","optimistic","momentum","all-time high","52-week high"];
 const NEG_WORDS=["miss","misses","plunge","plunges","drop","drops","fall","falls","downgrade","downgraded","cuts","cut","lawsuit","probe","investigation","recall","weak","bearish","sell","selling","underperform","warning","warns","layoff","layoffs","bankruptcy","default","fraud","decline","declines","loss","losses","slump","crash","halt","delist","offering","dilution","secondary offering","guidance cut","short seller","downgrades","price target cut"];
+function classifyHeadline(title){
+  const s=String(title||"").toLowerCase();
+  if(/\b(denies|denied|deny|denial|refutes|no plans to|not pursuing|rules out)\b/.test(s))return{kind:"denied",label:"Denied / correction"};
+  if(/\b(cancels|cancelled|canceled|cancellation|terminates|terminated|withdraws|withdrawn|abandons|scraps)\b/.test(s))return{kind:"cancelled",label:"Cancelled"};
+  if(/\b(rumor|rumour|reportedly|may |might |could |considering|exploring|in talks|speculation|unconfirmed)\b/.test(s))return{kind:"reported",label:"Reported — unverified"};
+  if(/\b(completes|completed|closes|closed|closing completed|issued .* shares|private placement closed)\b/.test(s))return{kind:"completed",label:"Completed"};
+  if(/\b(signs|signed|agreement|agrees to|definitive)\b/.test(s))return{kind:"agreement",label:"Agreement signed"};
+  return{kind:"reported",label:"Reported"};
+}
 function headlineSentiment(title){
+  const cls=classifyHeadline(title);
+  if(cls.kind==="denied")return -0.25; /* a denial is a correction, never bullish flow */
+  if(cls.kind==="cancelled")return -0.45;
   const t=" "+String(title||"").toLowerCase()+" ";let pos=0,neg=0;
   POS_WORDS.forEach(w=>{if(t.indexOf(w)>=0)pos++;});
   NEG_WORDS.forEach(w=>{if(t.indexOf(w)>=0)neg++;});
@@ -407,13 +426,28 @@ function dedupeNews(list){
   return out;
 }
 /* News score 0-100: recency-weighted lexical sentiment + attention volume. */
+function storyKey(title){return String(title||"").toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim().split(" ").slice(0,12).join(" ");}
+function dedupeStories(list){
+  const byKey=new Map();
+  (list||[]).forEach(n=>{
+    const k=storyKey(n.title);if(!k)return;
+    if(byKey.has(k)){const e=byKey.get(k);e.origins=(e.origins||1)+1;
+      if(n.source&&e.sources.indexOf(n.source)<0)e.sources.push(n.source);return;}
+    byKey.set(k,Object.assign({},n,{origins:1,sources:n.source?[n.source]:[]}));
+  });
+  return Array.from(byKey.values());
+}
 function scoreNews(items,nowMs){
   const now=nowMs||Date.now();
-  const scored=(items||[]).map(n=>{
-    const ts=Date.parse(n.date);const ageH=isFinite(ts)?Math.max(0,(now-ts)/3600000):72;
-    const w=Math.exp(-ageH/72);
-    return{title:n.title,link:n.link,date:n.date,source:n.source,sentiment:headlineSentiment(n.title),weight:w,ageH:ageH};
-  }).sort((a,b)=>b.weight-a.weight);
+  const scored=dedupeStories(items||[]).map(n=>{
+    const ts=Date.parse(n.date);
+    const fresh=isFinite(ts)&&ts<=now+3600000&&(now-ts)<14*86400000;
+    const ageH=isFinite(ts)?Math.max(0,(now-ts)/3600000):9999;
+    const w=fresh?Math.exp(-ageH/72):0; /* old/unknown/future cannot create a breaking signal */
+    const cls=classifyHeadline(n.title);
+    return{title:n.title,link:n.link,date:n.date,source:n.source,sources:n.sources,origins:n.origins||1,
+      kind:cls.kind,kindLabel:cls.label,fresh:fresh,sentiment:headlineSentiment(n.title),weight:w,ageH:ageH};
+  }).filter(x=>x.fresh).sort((a,b)=>b.weight-a.weight);
   if(!scored.length)return{score:null,items:[],bull:0,bear:0,attention:0};
   const wsum=scored.reduce((s,x)=>s+x.weight,0)||1;
   const avg=scored.reduce((s,x)=>s+x.sentiment*x.weight,0)/wsum;
@@ -515,7 +549,64 @@ function hedgedRace(tasks,staggerMs){
   });
 }
 
-if(typeof module!=="undefined"&&module.exports){module.exports={analyse:analyse,parseCSV:parseCSV,normalizeSymbol:normalizeSymbol,stooqSymbol:stooqSymbol,isCanadian:isCanadian,rsi:rsi,atr:atr,sma:sma,isETF:isETF,headlineSentiment:headlineSentiment,parseRSS:parseRSS,dedupeNews:dedupeNews,scoreNews:scoreNews,parseForm4:parseForm4,insiderScore:insiderScore,linkedComposite:linkedComposite,mapPool:mapPool,hedgedRace:hedgedRace};}
+/* Daily Intelligence states: evidence (what is known) is separate from
+   setup (what to do). A verified event never confirms an entry alone. */
+function evidenceStateFor(r){
+  if(!r||!r.linked)return{state:"Unverified",note:"Price only so far — linked news/SEC evidence has not landed yet."};
+  const L=r.linked,news=(L.components||[]).find(c=>c.key==="news");
+  const ev=news&&news.evidence||[];
+  if(ev.some(e=>/denied|cancelled/i.test(e.meta||"")))return{state:"Denied / corrected",note:"A denial or cancellation is in the evidence — treat the original claim as removed."};
+  if(L.coverage>=60)return{state:"Reported",note:"Linked coverage "+L.coverage+"% — sources linked below; filings beat headlines."};
+  if(L.coverage>0)return{state:"Reported — thin coverage",note:"Only "+L.coverage+"% linked coverage; missing data is labelled, never filled in."};
+  return{state:"Unverified",note:"No linked source answered — verdict is price-only."};
+}
+function setupStateFor(r){
+  if(!r||r.error)return{state:"Research only",note:"No usable price data."};
+  const p=r.plan;
+  if(r.holder&&(r.code==="SELL"||r.price<=p.stop))return{state:"Holder risk review",note:"Stop/thesis broken — exit decision, not a new entry."};
+  if(r.price<p.stop&&!r.holder)return{state:"Invalidated",note:"Below the stop level — the setup is cancelled until it rebuilds."};
+  if(r.code==="BUY_NOW"&&!r.stale)return{state:"Paper entry confirmed",note:"In the buy zone on delayed daily data — paper only, verify a live quote first."};
+  if(r.code==="BUY_NOW"&&r.stale)return{state:"Wait for confirmation",note:"Stale cache — refresh before treating this as an entry."};
+  if(r.code==="BUY_THE_DIP"){
+    if(r.price<=p.zoneHigh*1.03)return{state:"Approaching",note:"Within 3% of the buy zone top — watch for a qualifying close inside it."};
+    return{state:"Watch",note:"Above the buy zone — missed entry for now; a fresh watch, not a chase."};
+  }
+  if(r.code==="TRIM")return{state:"Holder risk review",note:"Trim into strength; keep the rest behind the stop."};
+  if(r.code==="SELL")return{state:"Research only",note:"No buy setup — stay out until trend/score rebuild."};
+  return{state:"Watch",note:"No edge yet — watch for the trigger below."};
+}
+function nextTriggerFor(r){
+  if(!r||r.error)return"Load a ticker first.";
+  const p=r.plan;
+  if(r.code==="BUY_NOW")return"Act only inside "+fmt(p.zoneLow)+"–"+fmt(p.zoneHigh)+"; a daily close below "+fmt(p.stop)+" cancels it.";
+  if(r.code==="BUY_THE_DIP")return"Trigger: price enters "+fmt(p.zoneLow)+"–"+fmt(p.zoneHigh)+" and holds. Cancel: score under 45 or close below "+fmt(p.stop)+".";
+  if(r.code==="SELL")return"Rebuild trigger: reclaim the 50-day average with score back at 58+. Until then, no entry.";
+  if(r.code==="TRIM")return"Trim now; re-add only on a pullback to the 50-day average that holds with score 58+.";
+  return"Upgrade trigger: score 58+ (buy the dip) or 68+ not stretched (buy now). Downgrade: score under 45.";
+}
+function priceMovedLine(r){
+  if(!r||!r.ind)return"";
+  const bits=[];
+  if(r.ind.r1m!==null&&r.ind.r1m!==undefined)bits.push(pct(r.ind.r1m)+" in 1 month");
+  if(r.ind.r3m!==null&&r.ind.r3m!==undefined)bits.push(pct(r.ind.r3m)+" in 3 months");
+  if(r.ind.distHi!==null&&r.ind.distHi!==undefined)bits.push(Math.abs(r.ind.distHi*100).toFixed(1)+"% from the 52-week high");
+  return bits.join(" · ");
+}
+/* Duplicate-safe import merge: pins/setups/holdings/journal union, never duplicates. */
+function mergeImport(current,incoming){
+  const out=JSON.parse(JSON.stringify(current||{}));
+  const inc=incoming||{};
+  const union=(a,b,key)=>{const seen=new Set((a||[]).map(key));const res=(a||[]).slice();
+    (b||[]).forEach(x=>{const k=key(x);if(k&&!seen.has(k)){seen.add(k);res.push(x);}});return res;};
+  out.watchlist=union(out.watchlist,inc.watchlist,x=>x);
+  out.setups=union(out.setups,inc.setups,x=>x&&x.sym);
+  out.holdings=union(out.holdings,inc.holdings,x=>x&&(x.id||x.sym));
+  out.journal=union(out.journal,inc.journal,x=>x&&(x.id||x.text));
+  out.inbox=union(out.inbox,inc.inbox,x=>x&&x.id).slice(0,80);
+  ["profile","portfolio","plan","screener"].forEach(k=>{if(inc[k])out[k]=Object.assign({},out[k],inc[k]);});
+  return out;
+}
+if(typeof module!=="undefined"&&module.exports){module.exports={analyse:analyse,parseCSV:parseCSV,normalizeSymbol:normalizeSymbol,stooqSymbol:stooqSymbol,isCanadian:isCanadian,rsi:rsi,atr:atr,sma:sma,isETF:isETF,headlineSentiment:headlineSentiment,parseRSS:parseRSS,dedupeNews:dedupeNews,scoreNews:scoreNews,parseForm4:parseForm4,insiderScore:insiderScore,linkedComposite:linkedComposite,mapPool:mapPool,hedgedRace:hedgedRace,classifyHeadline:classifyHeadline,dedupeStories:dedupeStories,evidenceStateFor:evidenceStateFor,setupStateFor:setupStateFor,nextTriggerFor:nextTriggerFor,mergeImport:mergeImport,storyKey:storyKey};}
 /* ================= App state (browser only) ================= */
 if(typeof document!=="undefined"){
 const $=id=>document.getElementById(id);
@@ -529,7 +620,7 @@ function defaultState(){return{
   portfolio:{settledCAD:0,settledUSD:0,reserved:0,tradeBudget:0,longBudget:0,lossBudget:0},
   holdings:[],watchlist:[],removed:[],setups:[],
   plan:{bank:0,bills:0,billsDay:1,protectedAmt:0,cap:0,payAmount:0,payFreq:"biweekly",nextPay:"",monthlyTarget:0},
-  inbox:[],lastVerdicts:{},lastVisit:null,lastCheck:null,market:"CA",order:"mine",
+  inbox:[],journal:[],mutedStories:[],lastVerdicts:{},lastVisit:null,lastCheck:null,market:"CA",order:"mine",
   screener:{minScore:0,verdict:"ANY",maxPrice:0}};}
 let S=Object.assign(defaultState(),store.get("state",{}));
 S.profile=Object.assign(defaultState().profile,S.profile);
@@ -842,6 +933,7 @@ function go(v,arg){
   else if(v==="portfolio")renderPortfolio();
   else if(v==="plan")renderPlan();
   else if(v==="alerts")renderAlerts();
+  else if(v==="feed")renderFeed();
 }
 function openResearch(sym){researchSym=sym;go("research",sym);}
 /* --- Chart (canvas, with text equivalent rendered beside it) --- */
@@ -969,7 +1061,15 @@ async function renderToday(){
   const changed=ok.filter(r=>{const p=prevVisit&&prevVisit[r.symbol];return p&&p.code!==r.code;});
   const atRisk=ok.filter(r=>holdingFor(r.symbol)&&(r.code==="SELL"||r.code==="TRIM"||r.price<=r.plan.stop*1.05));
   const opps=ok.filter(r=>r!==lead&&(r.code==="BUY_NOW"||r.code==="BUY_THE_DIP")).sort((a,b)=>rankScore(b)-rankScore(a)).slice(0,3);
-  let lists='<h2>Since your last visit</h2>';
+  let lists='<section class="panel" aria-label="Daily Intelligence"><div class="row spread"><h2 style="margin:0">Daily Intelligence — 20 seconds</h2><button type="button" class="link" id="toFeed">News &amp; filings →</button></div>'+
+    '<div class="diGrid">'+
+    '<div class="diBox"><small>What changed</small><b>'+(changed.length?changed.length+" verdict change(s) since your last visit":"No verdict changes")+'</b><span>'+(changed.length?esc(changed.map(r=>r.symbol+" now "+r.headline).join(" · ")):"Checked "+ok.length+" tracked name(s) just now; quiet is an answer too.")+'</span></div>'+
+    '<div class="diBox"><small>Who did what</small><b>'+(lead?esc(lead.symbol)+" leads":"—")+'</b><span>'+(lead?"Open News & filings for insider / 13D-G / 8-K evidence on your names. Social chatter never scores an entry by itself.":"Pin a name to track who is buying.")+'</span></div>'+
+    '<div class="diBox"><small>Price already moved?</small><b>'+(lead?esc(priceMovedLine(lead)||"—"):"—")+'</b><span>'+(lead?"Delayed daily bars to "+shortDate(lead.date)+".":"")+'</span></div>'+
+    '<div class="diBox"><small>Attention now</small><b>'+(atRisk.length?atRisk.length+" holding(s) at risk":opps.length?opps.length+" setup(s) in/near zone":"Nothing urgent")+'</b><span>'+(lead?esc(setupStateFor(lead).state+" — "+setupStateFor(lead).note):"")+'</span></div>'+
+    '</div><p><b>What would change the answer:</b> '+(lead?esc(nextTriggerFor(lead)):"—")+'</p>'+
+    '<p class="muted"><small>Checks run when you open the app — no server, so no alerts while closed. Delayed relay data; Canada insider/material filings are SEDAR+/SEDI manual links.</small></p></section>';
+  lists+='<h2>Since your last visit</h2>';
   lists+=changed.length?changed.map(r=>stockRow(r,"Was "+esc(prevVisit[r.symbol].headline||prevVisit[r.symbol].code)+" · now score "+r.score)).join("")
     :"<p class=\"muted\">No verdict changes since your last visit.</p>";
   lists+="<h2>Holdings at risk</h2>"+(atRisk.length?atRisk.map(r=>stockRow(r,"Stop "+money(r.plan.stop,curOf(r.symbol))+" · "+evidenceLine(r))).join("")
@@ -978,7 +1078,7 @@ async function renderToday(){
     :"<p class=\"muted\">No buy-now or buy-the-dip setups in your tracked names right now. Discover scans more.</p>");
   lists+="<h2>Pinned watchlist</h2>"+(S.watchlist.length?results.filter(r=>S.watchlist.includes(r.symbol)).map(r=>stockRow(r)).join("")
     :'<p class="muted">Nothing pinned. Open a stock in Research and tap Pin.</p>');
-  const host=$("todayLists");if(host){host.innerHTML=lists;bindOpenRows(host);}
+  const host=$("todayLists");if(host){host.innerHTML=lists;bindOpenRows(host);const tf=$("toFeed");if(tf)tf.addEventListener("click",()=>go("feed"));}
   const snap={};ok.forEach(r=>snap[r.symbol]={code:r.code,headline:r.headline,score:r.score});
   S.lastVisit=snap;save();
 }
@@ -996,6 +1096,7 @@ async function renderDiscover(){
     '<label><b>Verdict</b><select id="scrVerdict">'+["ANY","BUY_NOW","BUY_THE_DIP","HOLD","WAIT","TRIM","SELL"].map(v=>'<option value="'+v+'"'+(S.screener.verdict===v?" selected":"")+">"+(v==="ANY"?"Any verdict":v.replace(/_/g," "))+"</option>").join("")+"</select></label>"+
     '<label><b>Maximum price</b> (0 = no limit)<input id="scrPrice" type="number" inputmode="decimal" min="0" value="'+(S.screener.maxPrice||0)+'"></label>'+
     '<button type="button" class="primary wide" id="scrApply">Apply filters</button></details>'+
+    '<button type="button" class="wide" id="discFeed">News &amp; filings — who is buying? →</button>'+
     '<div class="row spread"><h2 style="margin-top:18px">Daily Picks</h2><button type="button" class="link" id="discRefresh">Refresh scan</button></div>'+
     '<label><b>Order</b><select id="discOrder"><option value="mine"'+(S.order==="mine"?" selected":"")+'>My ranking (pinned first, then best setup)</option><option value="score"'+(S.order==="score"?" selected":"")+">Score only</option></select></label>"+
     '<p class="muted"><small id="discNote">Scanning '+(mkt==="CA"?"Canadian":"US")+' names in parallel — picks appear as they land. Signals are not guarantees and are not orders.</small></p>'+
@@ -1003,6 +1104,7 @@ async function renderDiscover(){
     '<div id="discPicks"></div>'+
     '<p class="muted"><small>Watching '+S.watchlist.length+" pinned · "+S.removed.length+" removed earlier. Removed names stay out of your pinned list until you pin them again.</small></p>";
   $("view").querySelectorAll("[data-mkt]").forEach(b=>b.addEventListener("click",()=>{S.market=b.dataset.mkt;save();renderDiscover();}));
+  $("discFeed").addEventListener("click",()=>go("feed"));
   $("discOrder").addEventListener("change",e=>{S.order=e.target.value;save();paintPicks();});
   $("discRefresh").addEventListener("click",()=>{
     Object.keys(scanCache).forEach(k=>delete scanCache[k]);
@@ -1453,6 +1555,13 @@ function paintResearch(r){
     '<div class="chips2"><div class="chipbox"><small>Research rating — is it a good stock?</small><strong>'+ratingOf(r.score)+" ("+r.score+"/100)</strong></div>"+
     '<div class="chipbox timing"><small>Entry timing — act now or wait?</small><strong>'+esc(timingOf(r))+"</strong></div></div>"+
     "<p class=\"muted\" style=\"margin-top:0\"><small>Rating judges the stock; timing decides whether to act today. A strong stock can still be a bad buy at today's price.</small></p>"+
+    '<div class="diGrid"><div class="diBox"><small>Evidence state</small><b>'+esc(evidenceStateFor(r).state)+'</b><span>'+esc(evidenceStateFor(r).note)+'</span></div>'+
+    '<div class="diBox"><small>Setup state</small><b>'+esc(setupStateFor(r).state)+'</b><span>'+esc(setupStateFor(r).note)+'</span></div>'+
+    '<div class="diBox"><small>Price already moved?</small><b>'+esc(priceMovedLine(r)||"—")+'</b><span>Delayed daily bars to '+shortDate(r.date)+'.</span></div>'+
+    '<div class="diBox"><small>Next trigger / invalidation</small><b>'+esc(nextTriggerFor(r))+'</b><span>Stop '+money(r.plan.stop,cur)+' · Target 1 '+money(r.plan.target1,cur)+'</span></div></div>'+
+    '<details><summary>Ask StockScope about '+esc(r.symbol)+'</summary><div class="preset">'+
+    ["Who bought?","Why wait?","What would cancel it?","Is this old news?"].map(q=>'<button type="button" data-ask="'+q+'">'+q+'</button>').join("")+
+    '</div><p id="askOut" class="muted">Answers come only from the evidence on this page — no invented flow.</p></details>'+
     '<div class="row"><button type="button" class="primary" id="pinBtn" style="flex:1">'+(pinned?"Unpin stock":"Pin to watchlist")+"</button>"+
     '<button type="button" id="saveSetupBtn" style="flex:1">Save setup (alert me)</button></div>'+
     '<button type="button" class="wide" id="addHoldBtn" style="margin-top:10px">'+(h?"Edit my holding":"Add as holding")+"</button>"+
@@ -1497,6 +1606,14 @@ function paintResearch(r){
     if(S.watchlist.includes(r.symbol)){S.watchlist=S.watchlist.filter(s=>s!==r.symbol);if(!S.removed.includes(r.symbol))S.removed.push(r.symbol);setStatus(r.symbol+" unpinned.");}
     else{S.watchlist.push(r.symbol);S.removed=S.removed.filter(s=>s!==r.symbol);setStatus(r.symbol+" pinned — it will be checked on Today and Discover.");}
     save();paintResearch(r);});
+  out.querySelectorAll("[data-ask]").forEach(b=>b.addEventListener("click",()=>{
+    const q=b.dataset.ask,ao=$("askOut");if(!ao)return;
+    const ins=r.linked&&(r.linked.components||[]).find(c=>c.key==="insider");
+    if(q==="Who bought?")ao.textContent=ins?ins.status+" "+(ins.notes||[]).join(" "):"Linked SEC evidence has not landed yet — wait for the panel above, or check EDGAR/SEDI manually. Anonymous volume is never attributed to a named buyer.";
+    else if(q==="Why wait?")ao.textContent=setupStateFor(r).state+" — "+setupStateFor(r).note+" "+nextTriggerFor(r);
+    else if(q==="What would cancel it?")ao.textContent="A daily close below "+money(r.plan.stop,cur)+", a score under 45, or thesis-breaking news/filing. "+(r.changes[0]||"");
+    else ao.textContent="Price bars are delayed daily data to "+shortDate(r.date)+". News older than 14 days, undated, or future-dated is quarantined and cannot create a signal; denials are shown as corrections.";
+  }));
   $("saveSetupBtn").addEventListener("click",()=>{
     S.setups=S.setups.filter(x=>x.sym!==r.symbol);
     S.setups.push({sym:r.symbol,code:r.code,zoneLow:r.plan.zoneLow,zoneHigh:r.plan.zoneHigh,stop:r.plan.stop,target1:r.plan.target1,ts:Date.now()});
@@ -1644,6 +1761,10 @@ function renderPlan(){
     '<label><b>Monthly profit goal (CAD, optional)</b><input name="monthlyTarget" type="number" inputmode="decimal" step="any" min="0" value="'+(p.monthlyTarget||0)+'"></label>'+
     '<button type="submit" class="primary wide">Save plan</button></form>'+
     (goalNote?'<p class="warn">'+esc(goalNote)+"</p>":"")+"</section>"+
+    '<section class="panel"><h2 style="margin-top:0">Journal</h2>'+
+    '<label><b>Note</b> (decision, reason, what would change your mind)<textarea id="journalText" rows="3" placeholder="e.g. Watching SHOP.TO dip; cancel below stop"></textarea></label>'+
+    '<button type="button" class="wide" id="journalAdd">Add journal entry</button>'+
+    ((S.journal||[]).length?S.journal.slice(0,10).map(j=>'<div class="line"><span><b>'+esc(timeOf(j.ts))+'</b><small>'+esc(j.text)+'</small></span></div>').join(""):'<p class="muted">No journal entries yet. Paper decisions count — write the reason before the outcome.</p>')+"</section>"+
     "<h2>Next 90 days</h2><p class=\"muted\">Toronto · "+writtenDate(new Date())+" onward. Forecast includes future pay; the suggestion above uses confirmed money only.</p>"+
     '<div class="kv"><span>Lowest projected bank balance</span><b>'+money(cal.lowest,"CAD")+"</b></div>"+
     '<div class="kv"><span>Lowest if pay stopped</span><b>'+money(cal.lowestNoPay,"CAD")+"</b></div>"+
@@ -1651,6 +1772,10 @@ function renderPlan(){
       "<small>Projected balance "+money(e.balance,"CAD")+"</small></span>"+
       '<span class="end"><b class="'+(e.amount>=0?"pos":"neg")+'">'+(e.amount>=0?"+":"−")+money(Math.abs(e.amount),"CAD")+"</b></span></div>").join("")
       :'<p class="muted">Add your pay amount and next pay date above and your 90-day calendar appears here.</p>');
+  $("journalAdd").addEventListener("click",()=>{
+    const txt=$("journalText").value.trim();if(!txt){setStatus("Write the note first.",true);return;}
+    S.journal.unshift({id:Date.now()+"",ts:Date.now(),text:txt});S.journal=S.journal.slice(0,100);
+    save();setStatus("Journal entry saved on this phone.");renderPlan();});
   $("planForm").addEventListener("submit",e=>{
     e.preventDefault();const fd=new FormData(e.target);
     ["bank","bills","billsDay","protectedAmt","cap","payAmount","monthlyTarget"].forEach(k=>p[k]=parseFloat(fd.get(k))||0);
@@ -1661,6 +1786,49 @@ function renderPlan(){
     S.portfolio.settledCAD=(+S.portfolio.settledCAD||0)+suggested;
     p.bank=Math.max(0,(+p.bank||0)-suggested);save();
     setStatus(money(suggested,"CAD")+" added to brokerage cash on paper. Move the real money in your bank app yourself.");renderPlan();});
+}
+/* --- NEWS & FILINGS FEED (Daily Intelligence, on-open) --- */
+let feedToken=0;
+async function renderFeed(){
+  const token=++feedToken;
+  const tracked=[...new Set(S.watchlist.concat(S.holdings.map(h=>h.sym),S.setups.map(x=>x.sym)))].slice(0,6);
+  const syms=tracked.length?tracked:["AAPL","NVDA","SHOP.TO","RY.TO"];
+  $("view").innerHTML="<h1>News &amp; filings</h1>"+
+    "<p class=\"muted\">Who is buying, what changed, and what is only a rumour — for "+(tracked.length?"your tracked names":"a starter set (pin names to make this yours)")+
+    ". One story counts once, however many outlets copy it. Denials are corrections. Checks run when you open the app; no closed-app alerts without a server.</p>"+
+    '<div id="feedOut"><section class="panel"><p><span class="spin" aria-hidden="true"></span>Pulling news, StockTwits and SEC filings in parallel…</p></section></div>';
+  const stories=[];const who=[];
+  await mapPool(syms,3,async sym=>{
+    const L=await fetchLinked(sym);
+    if(token!==feedToken||view!=="feed")return;
+    const ins=(L.components||[]).find(c=>c.key==="insider");
+    who.push({sym:sym,status:ins?ins.status:"No insider evidence",score:ins?ins.score:null});
+    (L.components||[]).forEach(c=>{(c.evidence||[]).forEach(e=>{
+      stories.push({sym:sym,title:e.title,link:e.url,meta:(e.meta||"")+" · "+c.label,source:c.label});
+    });});
+    paintFeed(stories,who,syms);
+  });
+  if(token===feedToken&&view==="feed")paintFeed(stories,who,syms,true);
+}
+function paintFeed(stories,who,syms,done){
+  const host=$("feedOut");if(!host)return;
+  const deduped=dedupeStories(stories).filter(s=>!S.mutedStories.includes(storyKey(s.title)));
+  const whoHtml=who.length?'<section class="panel"><h2 style="margin-top:0">Who is buying?</h2>'+
+    who.map(w=>'<div class="line"><span><b>'+esc(w.sym)+'</b><small>'+esc(w.status)+'</small></span>'+
+      '<span class="end"><b>'+(w.score===null||w.score===undefined?"n/a":w.score+"/100")+'</b><small>insider/big-buying</small></span></div>').join("")+
+    '<p class="muted"><small>SEC Form 4 / 13D-G for US names; 13F is quarterly-lagged context only. Canadian names: SEDI/SEDAR+ manual check. Anonymous blocks are never attributed to a named buyer.</small></p></section>':"";
+  const storyHtml='<section class="panel"><h2 style="margin-top:0">Stories'+(done?"":" — loading…")+'</h2>'+
+    (deduped.length?deduped.slice(0,30).map(s=>{
+      const cls=classifyHeadline(s.title);
+      return '<div class="story"><span class="pill"><b>'+esc(s.sym)+'</b> · '+esc(cls.label)+(s.origins>1?" · "+s.origins+" copies counted once":"")+'</span>'+
+      '<p style="margin:6px 0"><a href="'+esc(s.link)+'" target="_blank" rel="noopener noreferrer">'+esc(s.title)+'</a></p>'+
+      '<small>'+esc(s.meta||"")+'</small> <button type="button" class="link" data-mute="'+esc(storyKey(s.title))+'">Mute story</button> '+
+      '<button type="button" class="link" data-open="'+esc(s.sym)+'">Open '+esc(s.sym)+' →</button></div>';
+    }).join(""):'<p class="muted">'+(done?"No stories answered from the free relays. That is missing coverage, not a negative finding — retry, or check the source links in Research.":"Pulling evidence…")+"</p>")+"</section>";
+  host.innerHTML=whoHtml+storyHtml;
+  bindOpenRows(host);
+  host.querySelectorAll("[data-mute]").forEach(b=>b.addEventListener("click",()=>{
+    S.mutedStories.push(b.dataset.mute);save();paintFeed(stories,who,syms,done);}));
 }
 /* --- ALERTS --- */
 function renderAlerts(){
@@ -1730,8 +1898,13 @@ function openSheet(){
     reader.onload=()=>{try{
       const data=JSON.parse(String(reader.result));
       if(!data||typeof data!=="object"||!("watchlist" in data))throw new Error("Not a StockScope backup.");
-      S=Object.assign(defaultState(),data);save();close();updateBadge();go("today");
-      setStatus("Backup imported.");
+      const merged=mergeImport(S,data);
+      const added=(merged.watchlist.length-S.watchlist.length)+" new pin(s), "+
+        (merged.holdings.length-S.holdings.length)+" new holding(s), "+
+        (merged.setups.length-S.setups.length)+" new setup(s). Duplicates are skipped; nothing on this phone is deleted.";
+      if(!confirm("Import preview: "+added+" Continue?")){setStatus("Import cancelled — nothing changed.");return;}
+      S=Object.assign(defaultState(),merged);save();close();updateBadge();go("today");
+      setStatus("Backup merged. "+added);
     }catch(err){setStatus("Import failed: "+err.message,true);}};
     reader.readAsText(f);});
   $("resetBtn").addEventListener("click",()=>{
