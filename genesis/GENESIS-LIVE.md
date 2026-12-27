@@ -1,5 +1,25 @@
 # StockScope GENESIS — live publish record & rollback
 
+## GENESIS live-3 · Discover signals · 2026-12-27
+
+[US Discover](https://ani2213-max.github.io/StockScope-2.0.0/#discover-us) and
+[Canadian Discover](https://ani2213-max.github.io/StockScope-2.0.0/#discover-ca) combine GENESIS and OMEGA Command Centre on each result.
+The previous stand-alone pages are still available.
+
+- Tap **Entry**, **Watch**, **Risk** or **Blocked** to narrow the results. **All** includes stocks awaiting evidence. Filter by ticker or company, use the daily screener, or open the pinned watchlist.
+- Tap **Signal details** for the dated price, evidence coverage, GENESIS votes, Command Centre analysis, model zone, stop and target. Source links appear when available. Tap the ticker for the chart.
+- **Check next** prioritizes one stock. **Recheck** refreshes its research. **Rescan** requests daily data again. Two companies can be checked at once. The queue backs off after repeated source failures and pauses when hidden.
+- A paper entry needs a GENESIS candidate (at least 70% weighted coverage and 60/100 evidence score), no SENTINEL veto, a valid daily plan, favorable Command Centre timing inside the zone and fewer than three opposing agents. Saved stops and holding warnings take precedence over entries. A missing source never counts as support.
+- Signals use dated daily history and research. A streamed trade updates the quote separately. Research checks expire after 10 minutes and daily price fetches after 25 minutes. Individual sources may use longer caches, with dates in the details. Missing or stale data can leave an entire market without a paper entry.
+
+This release is experimental and paper only. Investment performance remains untested. There is no order submission.
+
+### Verification and rollback
+
+Run `node --test tests/*.cjs`, `node genesis/tests/genesis.test.js`, `python3 -m unittest discover -s genesis/tests`
+and `cmp docs/index.html StockScope-Safari.html`. The service worker cache is `stockscope-genesis-live-3-discover-1`.
+To restore the previous web app, restore both HTML files and `docs/sw.js` together from `7e27e238`.
+
 ## GENESIS live-2 · price charts · 2026-12-27
 
 [Open StockScope Research](https://ani2213-max.github.io/StockScope-2.0.0/#research) and select a listing.

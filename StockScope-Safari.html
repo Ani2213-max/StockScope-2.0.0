@@ -265,6 +265,62 @@ html[data-genesis-theme="light"] #status.err{background:#FFE6E6}
 html[data-genesis-theme="light"] .lead{background:var(--panel)}
 @media(max-width:390px){header.top .brand{font-size:1.03rem;gap:5px}header.top .brand svg{width:23px}}
 @media(max-width:354px){header.top .brand svg{display:none}.market{padding:12px 9px}.actions{gap:0}}
+
+/* Discover · shared daily signals */
+.discTitle h1{margin:0}
+.discBoard,.discCard{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:13px 14px}
+.discBoard{background:linear-gradient(145deg,rgba(61,220,151,.09),transparent 62%),var(--panel)}
+.discEngine{display:flex;align-items:center;gap:7px;color:var(--mint);font-weight:750;font-size:.76rem;letter-spacing:.055em;text-transform:uppercase}
+.discEngine svg{flex:none}
+.discHeadline{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px}
+#discWhy{flex:none;padding:6px 0 6px 6px;font-size:.83rem}
+#discLead{margin:6px 0;font-size:1.16rem;line-height:1.3;letter-spacing:-.018em;overflow-wrap:anywhere}
+#discGroups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:13px -5px 8px}
+.discTone{--tone:var(--muted)}
+.discTone[data-kind="entry"]{--tone:var(--mint)}
+.discTone[data-kind="watch"]{--tone:var(--amber)}
+.discTone[data-kind="risk"]{--tone:var(--coral)}
+#discGroups button{background:transparent;font-weight:500;font-size:.75rem;color:var(--muted);padding:7px 0;border:1px solid transparent;overflow-wrap:anywhere}
+#discGroups b{font-size:1.22rem;display:block;line-height:1.24;color:var(--tone,var(--ink));font-variant-numeric:tabular-nums}
+#discGroups [aria-pressed=true]{background:var(--panel2);border-color:var(--mint);color:var(--ink)}
+.discStatus{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--line);padding-top:6px}
+.discBoard small,.discCard small{font-size:.8rem;line-height:1.42;display:block}
+.discStatus .link{font-size:.84rem;padding:6px;flex:none}
+#discProg{height:5px;margin:6px 0 0;background:var(--line);border:0}
+#discRetry{margin-top:8px}
+.discTools{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:12px 0}
+.discTools input{margin:0}
+.discTools button{font-size:.91rem}
+.discCard{padding:10px 14px 2px;margin-bottom:10px;overflow-wrap:anywhere}
+.discCard .line{border:0;padding:0;align-items:start}
+.discCard .line b{font-size:1.075rem;letter-spacing:-.012em}
+.discCard .line small{font-size:.76rem}
+.discCard .line .end{font-variant-numeric:tabular-nums;max-width:49%}
+.discTag{display:inline-block;border-radius:7px;padding:3px 8px;font-size:.8rem;font-weight:750;color:var(--tone);background:var(--panel2);background:color-mix(in srgb,var(--tone) 12%,transparent)}
+.discFacts{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:9px 0 6px}
+.discReason{font-size:.94rem;margin:4px 0 10px}
+.discSetup{margin:-4px 0 8px}
+.discFooter{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--line)}
+.discFooter .link{font-size:.86rem;padding:8px 1px}
+.discFooter .link+button{color:var(--ink)}
+#discDialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:22px 22px 0 0;max-width:610px;width:100%;max-height:88vh;max-height:88dvh;margin:auto auto 0;padding:0 18px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain;overflow-wrap:anywhere}
+#discDialog::backdrop{background:rgba(0,8,6,.65)}
+body:has(#discDialog[open]){overflow:hidden}
+#discDialog .discTitle{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:2;padding:6px 0}
+#discTitle{margin:0}
+#discBody h3{margin:20px 0 4px}
+#discBody .gen-row{font-size:.85rem;display:block}
+#discBody .gen-row>b{display:block;color:var(--amber)}
+.discPlan{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.discPlan div{padding:10px;background:var(--panel2);border-radius:10px}
+.discPlan small{display:block}
+.discSource{padding:9px 0;border-top:1px solid var(--line)}
+.discSource a,.discSource small{display:block;margin:5px 0}
+.discActions{margin:14px 0;display:flex;gap:6px;flex-wrap:wrap}
+.discActions button{flex:auto;font-size:.88rem;padding:10px}
+@media(max-width:355px){.discBoard{padding:11px 8px}#discGroups{gap:0}#discGroups button{font-size:.7rem}}
+@media(min-width:620px){#discPicks,#discPinned{display:grid;grid-template-columns:1fr 1fr;gap:12px}#discPicks>p,#discPinned>p{grid-column:1/-1}.discCard{display:flex;flex-direction:column;margin-bottom:0}.discFooter{margin-top:auto}#discDialog{margin:auto;border-radius:22px}}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon.svg">
@@ -1111,6 +1167,14 @@ function recordVerdict(sym,r){
     zoneLow:r.plan.zoneLow,zoneHigh:r.plan.zoneHigh,stop:r.plan.stop,target1:r.plan.target1,ts:Date.now()};
   S.lastCheck=Date.now();save();updateBadge();
 }
+function analyseDaily(sym,bars,bench,L){
+  const h=holdingFor(sym),benchSym=isCanadian(sym)?"XIU.TO":"SPY";
+  return analyse(bars,{symbol:sym,benchBars:bench,benchLabel:benchSym,
+    holding:h?{qty:+h.qty,avg:!h.currency||h.currency===curOf(sym)?+h.avg:0}:{qty:0,avg:0},cash:sizingCash(sym),riskPct:+S.profile.riskPct||0,
+    linkedScore:L?L.composite:null,linkedCoverage:L?L.coverage:0,
+    qualityScore:L?L.qualityScore:null,
+    linkedBull:L?L.bull:[],linkedBear:L?L.bear:[],linkedSellRules:L?L.sellRules:[]});
+}
 async function analyseSymbol(sym,opts){
   opts=opts||{};
   const cached=scanCache[sym];
@@ -1126,16 +1190,11 @@ async function analyseSymbol(sym,opts){
   if(opts.signal?.aborted)throw new Error("superseded");
   const bench=benchmark?await Promise.race([benchmark,new Promise(resolve=>setTimeout(()=>resolve(null),900))]):null;
   if(opts.signal?.aborted)throw new Error("superseded");
-  const h=holdingFor(sym),L=opts.linked||null;
-  const r=analyse(data.bars,{symbol:sym,benchBars:bench,benchLabel:benchSym,
-    holding:h?{qty:+h.qty,avg:!h.currency||h.currency===curOf(sym)?+h.avg:0}:{qty:0,avg:0},cash:sizingCash(sym),riskPct:+S.profile.riskPct||0,
-    linkedScore:L?L.composite:null,linkedCoverage:L?L.coverage:0,
-    qualityScore:L?L.qualityScore:null,
-    linkedBull:L?L.bull:[],linkedBear:L?L.bear:[],linkedSellRules:L?L.sellRules:[]});
+  const L=opts.linked||null,r=analyseDaily(sym,data.bars,bench,L);
   if(r.error)throw new Error(r.error);
   r.benchBars=bench;r.imported=!!opts.imported;
   r.range=range;r.currency=data.currency||curOf(sym);r.source=data.source;r.stale=!!data.stale;
-  r.fetchedAt=new Date();r.cachedAt=Date.now();r.linked=L;
+  r.fetchedAt=new Date();r.cachedAt=Date.now();r.historyAt=data.historyAt??opts.historyAt??r.cachedAt;r.linked=L;
   if(!r.stale&&!r.imported){
     scanCache[sym]=r;
     recordVerdict(sym,r);
@@ -1150,7 +1209,7 @@ async function scanMany(syms,opts){
   await mapPool(syms,opts.concurrency||2,async sym=>{
     if(opts.isCancelled&&opts.isCancelled())return{symbol:sym,error:"cancelled"};
     if(opts.onProgress)opts.onProgress(sym);
-    try{return await analyseSymbol(sym,{range:opts.range||"1y",force:opts.force});}
+    try{return await analyseSymbol(sym,{range:opts.range||"1y",force:opts.force,signal:opts.signal});}
     catch(e){return{symbol:sym,error:e.message};}
   },(res,i,done,total)=>{
     results[i]=res;
@@ -1327,7 +1386,7 @@ async function fetchBarsInner(sym,range,opts){
   const usable=Array.isArray(cached?.bars)&&cached.bars.length>=30&&
     (!cached.currency||cached.currency===curOf(sym));
   const fromCache=stale=>({bars:range==="1y"?cached.bars.slice(-260):cached.bars,
-    currency:curOf(sym),source:(stale?"Saved history":"Cached")+" · "+(cached.source||"daily bars")+
+    currency:curOf(sym),historyAt:cached.ts,source:(stale?"Saved history":"Cached")+" · "+(cached.source||"daily bars")+
       " · "+(cached.savedAt||"earlier"),stale});
   if(usable&&typeof navigator!=="undefined"&&navigator.onLine===false)return fromCache(true);
   if(!opts.force&&usable&&Date.now()-cached.ts<25*60000&&recentHistory(cached.bars)&&
@@ -2226,85 +2285,348 @@ async function searchSymbols(q,signal){
 }
 
 /* --- DISCOVER --- */
-let discoverSector="ALL";
+/* Discover runs both existing engines on the same dated bars. Streamed quotes
+   are rendered separately, never substituted for a completed daily setup. */
+const DISC_EVIDENCE_MS=10*60000,DISC_PRICE_MS=25*60000;
+const DISC_GROUPS={all:"All",entry:"Entry",watch:"Watch",risk:"Risk",blocked:"Blocked"};
+const DISC_SETUP={BUY_NOW:"In zone",BUY_THE_DIP:"Pullback",HOLD:"Hold / watch",WAIT:"Wait",SELL:"Weak trend",TRIM:"Trim review"};
+const discFresh=(date,ttl,now)=>date!=null&&Number.isFinite(+date)&&+date<=now&&now-(+date)<ttl;
+function discPriceFresh(raw,now){
+  return !raw.stale&&discFresh(raw.historyAt??raw.cachedAt,DISC_PRICE_MS,now)&&recentHistory(raw.barsData);
+}
+function discoverEvidence(r,now){
+  if(OM.demo||GEN.demo)return null;
+  const linked=OM.linked[r.symbol]||r.linked;
+  return linked&&discFresh(linked.fetchedAt,DISC_EVIDENCE_MS,now)?linked:null;
+}
+function discoverSignal(raw,evidence,phase,now=Date.now()){
+  const sym=raw.symbol,cur=curOf(sym),demo=OM.demo||GEN.demo;
+  const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
+  const old=offline||(!raw.error&&!discPriceFresh(raw,now));
+  const reason=raw.error||(!positive(raw.price)||!raw.plan?"Price history unavailable":
+    raw.imported||demo?"Demo or imported history":null);
+  const linked=!old&&!reason&&evidence&&discFresh(evidence.fetchedAt,DISC_EVIDENCE_MS,now)?evidence:null;
+  if(evidence&&!linked&&phase==="done")phase="expired";
+  // Recompute from bars in memory, without rewriting the daily alerts or blending a score twice.
+  const base=raw.barsData?.length&&!reason&&(raw.linked!==linked||raw.holder!==(+holdingFor(sym)?.qty>0))?
+    {...raw,...analyseDaily(sym,raw.barsData,raw.benchBars,linked)}:raw;
+  const r={...base,stale:!!old,linked,error:reason||base.error};
+  const c=gCandidateFromLive(r,linked,GEN.vault);
+  c.killSwitch=!!GEN.control.killSwitch;
+  c.drawdownPct=gNum(raw.drawdownPct);
+  if(phase==="failed"&&!c.error)c.error="Linked sources unavailable";
+  const decision=gDecision(c),report=omegaReport(r,linked,omProfileFor(sym));
+  const item={sym,r,c,decision,report,phase,linked,canCheck:false};
+  const signal=(kind,label,why)=>({...item,kind,label,why});
+  if(c.killSwitch)return signal("blocked","Paused","The GENESIS kill switch is on.");
+  if(reason||!report.ok)return signal("blocked","No data",reason||report.reason);
+  if(old)return signal("blocked",offline?"Offline":"Stale prices","Refresh daily history to check this setup.");
+  if(decision.vetoCodes.includes("BARS"))return signal("blocked","Short history",r.bars+" of 60 daily bars available.");
+  if(decision.vetoCodes.some(code=>!["COVERAGE","DATA_ERROR"].includes(code)))
+    return signal("blocked","Risk limit",decision.reasons.join(" "));
+  const p=r.plan,price=r.price,zone=money(p.zoneLow,cur)+" – "+money(p.zoneHigh,cur);
+  if(![p.zoneLow,p.zoneHigh,p.entryRef,p.stop,p.target1].every(positive)||
+     p.zoneLow>p.zoneHigh||p.stop>=p.entryRef||p.target1<=p.entryRef)
+    return signal("blocked","Invalid plan","The entry, stop or target needs a fresh calculation.");
+  item.canCheck=true;
+  const saved=S.setups.find(x=>x.sym===sym);
+  const stop=positive(saved?.stop)?saved.stop:p.stop;
+  item.stop=stop;item.savedStop=stop!==p.stop;
+  // Existing position warnings survive missing evidence, but never become entry signals.
+  if(price<=stop)return signal("risk",r.holder?"Review stop":"Invalidated","Daily price at or below "+money(stop,cur)+".");
+  if(r.holder&&(price<=stop*1.05||r.code==="SELL"||r.code==="TRIM"))
+    return signal("risk",r.code==="TRIM"?"Review trim":"Review holding",
+      price<=stop*1.05?"Within 5% of the stop at "+money(stop,cur)+".":"Command Centre flags risk in this holding.");
+  if(phase==="waiting"||phase==="checking"){
+    const setup={BUY_NOW:"Daily price in zone",BUY_THE_DIP:"Watch for a pullback",HOLD:"Sideways setup",
+      WAIT:"Wait for confirmation",SELL:"Weak daily trend",TRIM:"Review position"}[r.code]||"Price only";
+    return signal("pending",phase==="checking"?"Checking":"In queue",setup+" · evidence pending");
+  }
+  if(phase==="failed"||!linked)return signal("blocked",phase==="expired"?"Check expired":"No evidence","Retry news and filings before considering an entry.");
+  if(decision.vetoed){
+    const labels={news:"news",social:"social",insider:"insiders",events:"filings",fundamentals:"fundamentals"};
+    const missing=(linked.components||[]).filter(x=>x.applicable!==false&&!Number.isFinite(x.score))
+      .map(x=>labels[x.key]||x.label).filter(Boolean);
+    return signal("blocked","Blocked",c.coverage===null?"Coverage unknown.":
+      "Below 50% coverage"+(missing.length?" · missing "+missing.join(", "):"."));
+  }
+  if(report.code==="SELL")return signal("risk","Avoid","Weak daily trend. Wait for a recovery.");
+  if(decision.verdict!=="PAPER CANDIDATE — UNTESTED")
+    return signal("watch","Watch",c.coverage<70?c.coverage+"% coverage · 70% needed for a candidate":
+      c.linkedScore===null?"Waiting for scored evidence.":"Evidence "+c.linkedScore+"/100 · 60 needed");
+  if(!["strong","reported"].includes(report.gate.level))return signal("blocked","Blocked",report.gate.reason);
+  if(r.stretched||report.code==="WAIT")return signal("watch","Wait","Stretched · watch for a pullback to "+zone+".");
+  if(report.code==="HOLD")return signal("watch",r.holder?"Hold":"Watch","GENESIS passed. Daily timing is still mixed.");
+  if(report.agents.against>=3)return signal("watch","Mixed signals",
+    report.agents.against+" Command Centre agents flag risks. Review the evidence.");
+  if(!["BUY_NOW","BUY_THE_DIP"].includes(report.code)||price<report.entry.zoneLow||price>report.entry.zoneHigh)
+    return signal("watch","Watch dip","Watch the daily zone at "+zone+".");
+  return signal("entry",r.holder?"Paper add":"Paper entry","In zone · stop "+money(p.stop,cur)+" · target "+money(p.target1,cur));
+}
+function sortSignals(a,b){
+  const rank={entry:0,risk:1,watch:2,pending:3,blocked:4};
+  // The legacy score is never the ranking input for combined signals.
+  return rank[a.kind]-rank[b.kind]||(b.c.coverage??-1)-(a.c.coverage??-1)||
+    (b.c.linkedScore??-1)-(a.c.linkedScore??-1)||a.sym.localeCompare(b.sym);
+}
+function currentDiscover(scan){
+  return view==="discover"&&discoverResults===scan&&!scan.controller.signal.aborted;
+}
+function closeDiscover(){
+  const scan=discoverResults;
+  if(!scan)return;
+  clearTimeout(scan.timer);cancelAnimationFrame(scan.frame);
+  scan.controller.abort();
+  for(const ctl of scan.running.values())ctl.abort();
+  scan.running.clear();
+  $("discDialog")?.close?.();
+}
+function paintSoon(scan){
+  if(currentDiscover(scan)&&!scan.frame)scan.frame=requestAnimationFrame(()=>{
+    scan.frame=0;if(currentDiscover(scan))paintPicks();
+  });
+}
+function setDiscoverRow(scan,raw,linked,phase){
+  const model=discoverSignal(raw,linked,phase);
+  scan.rows.set(raw.symbol,raw);
+  scan.signals.set(raw.symbol,model);
+  if(!model.r.error&&!OM.demo&&!GEN.demo){
+    OM.results[raw.symbol]=model.r;
+    if(model.linked)OM.linked[raw.symbol]=model.linked;
+  }
+  return model;
+}
+function acceptDaily(scan,r){
+  const linked=scan.mode==="refresh"?null:discoverEvidence(r,Date.now());
+  if(!r.error&&!r.stale&&!linked&&!GEN.demo&&!OM.demo)delete OM.linked[r.symbol];
+  setDiscoverRow(scan,r,linked,linked?"done":"waiting");
+}
+function queueDiscover(scan){
+  if(!currentDiscover(scan)||document.hidden||scan.paused||scan.running.size>=2||
+    (typeof navigator!=="undefined"&&navigator.onLine===false))return;
+  const pending=[...scan.signals.values()].filter(x=>x.canCheck&&x.phase==="waiting");
+  if(!pending.length)return;
+  const priority=m=>scan.next===m.sym?0:holdingFor(m.sym)?1:S.watchlist.includes(m.sym)?2:
+    S.setups.some(s=>s.sym===m.sym)?3:4;
+  const m=pending.sort((a,b)=>priority(a)-priority(b))[0];
+  const wait=Math.max(scan.after,scan.cooldown)-Date.now();
+  if(wait>0){
+    if(!scan.timer)scan.timer=setTimeout(()=>{scan.timer=0;queueDiscover(scan);},wait);
+    return;
+  }
+  const sym=m.sym,ctl=new AbortController();
+  if(scan.next===sym)scan.next="";
+  scan.running.set(sym,ctl);scan.after=Date.now()+1500;
+  setDiscoverRow(scan,scan.rows.get(sym),null,"checking");paintSoon(scan);
+  // Yield between issuers. Price scans keep progressing during slow or failed research.
+  checkDiscoverEvidence(scan,sym,ctl);
+  if(pending.length>1)queueDiscover(scan);
+}
+async function checkDiscoverEvidence(scan,sym,ctl){
+  let linked=null;
+  try{linked=await fetchLinked(sym,ctl.signal,scan.force.delete(sym));}catch{}
+  if(!currentDiscover(scan)||ctl.signal.aborted||scan.running.get(sym)!==ctl)return;
+  scan.running.delete(sym);
+  setDiscoverRow(scan,scan.rows.get(sym),linked,linked?"done":"failed");
+  if(!linked?.coverage){
+    if(++scan.misses>=3){scan.cooldown=Date.now()+60000;scan.misses=0;}
+  }else scan.misses=0;
+  paintSoon(scan);queueDiscover(scan);
+}
+function requestDiscoverCheck(scan,sym,force){
+  const m=scan.signals.get(sym);
+  if(!m?.canCheck||scan.running.has(sym))return;
+  if(force){
+    scan.force.add(sym);
+    // A failed manual recheck must not restore an earlier positive on returning to Discover.
+    const raw=scan.rows.get(sym);
+    if(raw.linked){
+      const daily=discoverSignal(raw,null,"waiting").r;
+      if(scanCache[sym]?.cachedAt===raw.cachedAt)scanCache[sym]=daily;
+      scan.rows.set(sym,daily);
+    }
+    delete OM.linked[sym];
+  }
+  scan.next=sym;scan.paused=false;scan.cooldown=0;
+  clearTimeout(scan.timer);scan.timer=0;
+  setDiscoverRow(scan,scan.rows.get(sym),null,"waiting");
+  paintSoon(scan);queueDiscover(scan);
+}
+function pauseDiscover(scan){
+  clearTimeout(scan.timer);scan.timer=0;
+  for(const [sym,ctl] of scan.running){
+    ctl.abort();setDiscoverRow(scan,scan.rows.get(sym),null,"waiting");
+  }
+  scan.running.clear();paintSoon(scan);
+}
+function checkDiscoverAge(){
+  const scan=discoverResults;
+  if(!scan||!currentDiscover(scan))return;
+  if(document.hidden){pauseDiscover(scan);return;}
+  const now=Date.now(),offline=typeof navigator!=="undefined"&&navigator.onLine===false;
+  if(offline)pauseDiscover(scan);
+  let changed=false;
+  for(const [sym,m] of scan.signals){
+    const raw=scan.rows.get(sym);
+    if(raw.error||raw.stale)continue;
+    const old=!discPriceFresh(raw,now)||offline;
+    if(m.r.stale!==old||(m.linked&&!discFresh(m.linked.fetchedAt,DISC_EVIDENCE_MS,now))){
+      if(m.linked&&OM.linked[sym]===m.linked)delete OM.linked[sym];
+      const linked=old?null:discoverEvidence(raw,now);
+      setDiscoverRow(scan,raw,linked,linked?"done":m.linked?"expired":m.phase);changed=true;
+    }
+  }
+  if(changed)paintSoon(scan);
+  queueDiscover(scan);
+}
+
+let discoverSector="ALL",discoverGroup="all",discoverSearch="";
 function renderDiscover(){
   const mkt=S.market==="US"?"US":"CA";
-  $("view").innerHTML="<h1>Discover</h1>"+
-    '<div class="seg" role="group" aria-label="Market">'+
-    '<button type="button" data-mkt="CA" aria-pressed="'+(mkt==="CA")+'">Canada · CAD</button>'+
-    '<button type="button" data-mkt="US" aria-pressed="'+(mkt==="US")+'">US · USD</button></div>'+
-    '<p class="muted"><small id="discNote"></small></p>'+
-    '<div class="prog" id="discProg" role="progressbar" aria-label="Scan progress" aria-valuemin="0"><div style="width:0%"></div></div>'+
-    '<button type="button" class="wide" id="discRetry" hidden>Retry missing prices</button>'+
-    "<h2>Pinned watchlist</h2><div id=\"discPinned\"><p class=\"muted\">"+(S.watchlist.length?"Checking…":"Nothing pinned yet. Daily Picks below is a good place to start.")+"</p></div>"+
-    '<details id="screener"><summary>Screener — narrow the picks</summary>'+
-    '<label><b>Minimum score</b> (0–100)<input id="scrScore" type="number" inputmode="numeric" min="0" max="100" value="'+(S.screener.minScore||0)+'"></label>'+
-    '<label><b>Verdict</b><select id="scrVerdict">'+["ANY","BUY_NOW","BUY_THE_DIP","HOLD","WAIT","TRIM","SELL"].map(v=>'<option value="'+v+'"'+(S.screener.verdict===v?" selected":"")+">"+(v==="ANY"?"Any verdict":v.replace(/_/g," "))+"</option>").join("")+"</select></label>"+
-    '<label><b>Maximum price</b> (0 = no limit)<input id="scrPrice" type="number" inputmode="decimal" min="0" value="'+(S.screener.maxPrice||0)+'"></label>'+
-    '<button type="button" class="primary wide" id="scrApply">Apply filters</button></details>'+
-    '<button type="button" class="wide" id="discFeed">News &amp; filings — who is buying? →</button>'+
-    '<div class="row spread"><h2 style="margin-top:18px">Daily Picks</h2><button type="button" class="link" id="discRefresh">Refresh scan</button></div>'+
-    '<label><b>Order</b><select id="discOrder"><option value="mine"'+(S.order==="mine"?" selected":"")+'>My ranking (pinned first, then best setup)</option><option value="score"'+(S.order==="score"?" selected":"")+">Score only</option></select></label>"+
-    '<label><b>Sector</b><select id="discSector">'+["ALL","Tech","Banks","Finance","Energy","Consumer","Health","Crypto","Materials","Industrials","Transport","Telecom","Utilities","Insurance","ETF"].map(s=>'<option value="'+s+'"'+(discoverSector===s?" selected":"")+">"+(s==="ALL"?"All sectors":s)+"</option>").join("")+"</select></label>"+
-    '<div id="discFilters" class="row spread" hidden><small id="discMatches"></small>'+
-    '<button type="button" id="discClear" class="link">Clear filters</button></div>'+
-    '<div id="discPicks"></div>'+
-    '<p class="muted"><small>Watching '+S.watchlist.length+" pinned · "+S.removed.length+" removed earlier. Removed names stay out of your pinned list until you pin them again.</small></p>";
+  discoverGroup="all";discoverSearch="";
+  $("view").innerHTML=`
+    <div class="row spread discTitle"><h1>Discover</h1><button type="button" class="link" id="discRefresh">Rescan</button></div>
+    <div class="seg" role="group" aria-label="Market">
+      <button type="button" data-mkt="CA" aria-pressed="${mkt==="CA"}">Canada · CAD</button>
+      <button type="button" data-mkt="US" aria-pressed="${mkt==="US"}">US · USD</button>
+    </div>
+    <section class="discBoard" aria-label="Paper signals">
+      <div class="discEngine"><svg aria-hidden="true" width="23" height="17" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M0 10h6l4-8 4 14 4-9 2 3h4"/></svg>GENESIS + Command Centre</div>
+      <div class="discHeadline">
+        <h2 id="discLead" aria-live="polite"></h2>
+        <button type="button" class="link" id="discWhy" aria-haspopup="dialog" hidden>Details →</button>
+      </div>
+      <small id="discLeadWhy"></small>
+      <div id="discGroups" role="group" aria-label="Filter by daily signal">
+        ${Object.entries(DISC_GROUPS).map(([k,label])=>`<button type="button" class="discTone" data-kind="${k}" aria-pressed="${k==="all"}"><b id="discCount-${k}">0</b>${label}</button>`).join("")}
+      </div>
+      <div class="discStatus"><small id="discChecks"></small><button type="button" id="discPause" class="link">Pause</button></div>
+      <small id="discNote"></small>
+      <div class="prog" id="discProg" role="progressbar" aria-label="Scan progress" aria-valuemin="0"><div style="width:0%"></div></div>
+      <button type="button" class="wide" id="discRetry" hidden>Retry missing prices</button>
+    </section>
+    <div class="discTools">
+      <input type="search" id="discFind" aria-label="Filter scanned stocks by ticker or name" placeholder="Ticker or company" autocomplete="off" spellcheck="false">
+      <button type="button" aria-controls="screener" aria-expanded="false" id="discTools">Filters</button>
+    </div>
+    <div id="screener" hidden>
+    <label><b>Order</b><select id="discOrder">
+      <option value="mine" ${S.order==="mine"?"selected":""}>Pinned first, then signals</option>
+      <option value="score" ${S.order==="score"?"selected":""}>Daily score only</option></select></label>
+    <label><b>Sector</b><select id="discSector">
+      ${["ALL","Tech","Banks","Finance","Energy","Consumer","Health","Crypto","Materials","Industrials","Transport","Telecom","Utilities","Insurance","ETF"].map(s=>
+        `<option value="${s}" ${discoverSector===s?"selected":""}>${s==="ALL"?"All sectors":s}</option>`).join("")}</select></label>
+    <label><b>Minimum daily score</b> (0–100)<input id="scrScore" type="number" inputmode="numeric" min="0" max="100" value="${+S.screener.minScore||0}"></label>
+    <label><b>Daily setup</b><select id="scrVerdict">
+      ${["ANY",...Object.keys(DISC_SETUP)].map(v=>`<option value="${v}" ${S.screener.verdict===v?"selected":""}>${DISC_SETUP[v]||"Any setup"}</option>`).join("")}</select></label>
+    <label><b>Maximum price</b> (0 = no limit)<input id="scrPrice" type="number" inputmode="decimal" min="0" value="${+S.screener.maxPrice||0}"></label>
+    <button type="button" class="primary wide" id="scrApply">Apply filters</button>
+    </div>
+    <div id="discFilters" class="row spread" hidden><small id="discMatches"></small>
+      <button type="button" id="discClear" class="link">Clear filters</button></div>
+    <div id="discPicks"></div>
+    <details id="discPins"><summary>Pinned watchlist</summary><div id="discPinned"></div></details>
+    <details><summary>How these signals work</summary>
+      <p>GENESIS checks the evidence. A paper candidate needs at least 70% coverage, an evidence score of 60/100 or more and no risk veto. Coverage measures the weight of sources with usable data.</p>
+      <p>Command Centre checks the daily setup, price zone and risk. A paper entry needs both checks to pass. Watch means wait for evidence or timing. Risk flags weakness or a stop to review. Blocked means a safety check failed. All includes stocks waiting for research.</p>
+      <p>Quoted prices may move separately. Daily signals use the dated bars in Signal details. Results are experimental and never place orders.</p>
+    </details>
+    <button type="button" class="wide" id="discFeed">News &amp; filings →</button>
+    <dialog id="discDialog" aria-labelledby="discTitle">
+      <div class="row spread discTitle"><h2 id="discTitle">Signal details</h2><button type="button" class="link" id="discClose" autofocus>Close</button></div>
+      <div id="discBody"></div>
+    </dialog>`;
   $("view").querySelectorAll("[data-mkt]").forEach(b=>b.addEventListener("click",()=>{
     if(b.dataset.mkt===mkt)return;
     S.market=b.dataset.mkt;save();renderDiscover();
   }));
+  $("discGroups").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    discoverGroup=b.dataset.kind;paintPicks();
+  }));
+  $("discFind").addEventListener("input",e=>{discoverSearch=e.target.value.trim().toUpperCase();paintPicks();});
+  $("discTools").addEventListener("click",toggleDiscTools);
+  $("discPause").addEventListener("click",()=>{
+    const scan=discoverResults;
+    scan.paused=!scan.paused;
+    if(scan.paused)pauseDiscover(scan);
+    else {checkDiscoverAge();queueDiscover(scan);}
+    paintPicks();
+  });
+  for(const root of ["discPicks","discPinned","discBody","discWhy"]){
+    $(root).addEventListener("click",e=>{
+      const b=e.target.closest("button");if(!b)return;
+      const {why,check,chart,genesis,report}=b.dataset,scan=discoverResults;
+      if(why){
+        checkDiscoverAge();
+        const d=$("discDialog");scan.selected=why;
+        paintDiscoverDetails(scan);d.showModal();d.scrollTop=0;
+      }
+      if(check)requestDiscoverCheck(scan,check,b.hasAttribute("data-force"));
+      if(chart)openResearch(chart);
+      if(genesis){GEN.sym=genesis;go("genesis");}
+      if(report){OM.lastSym=report;go("omega-report",report);}
+    });
+  }
+  $("discClose").addEventListener("click",()=>$("discDialog").close());
+  $("discDialog").addEventListener("close",()=>{discoverResults.selected="";});
   $("discFeed").addEventListener("click",()=>go("feed"));
   $("discOrder").addEventListener("change",e=>{S.order=e.target.value;save();paintPicks();});
   $("discSector").addEventListener("change",e=>{discoverSector=e.target.value;paintPicks();});
   $("discRefresh").addEventListener("click",()=>scanDiscover(mkt,"refresh"));
   $("discRetry").addEventListener("click",()=>scanDiscover(mkt,"retry"));
   $("scrApply").addEventListener("click",()=>{
-    S.screener={minScore:+$("scrScore").value||0,verdict:$("scrVerdict").value,maxPrice:+$("scrPrice").value||0};save();paintPicks();});
+    S.screener={minScore:+$("scrScore").value||0,verdict:$("scrVerdict").value,maxPrice:+$("scrPrice").value||0};
+    save();toggleDiscTools();paintPicks();
+  });
   $("discClear").addEventListener("click",()=>{
-    S.screener=defaultState().screener;discoverSector="ALL";
-    $("scrScore").value=0;$("scrVerdict").value="ANY";$("scrPrice").value=0;$("discSector").value="ALL";
+    S.screener=defaultState().screener;discoverSector="ALL";discoverGroup="all";discoverSearch="";
+    $("discFind").value="";$("scrScore").value=0;$("scrVerdict").value="ANY";$("scrPrice").value=0;$("discSector").value="ALL";
     save();paintPicks();
   });
   return scanDiscover(mkt);
 }
-
+function toggleDiscTools(){
+  const panel=$("screener");
+  panel.hidden=!panel.hidden;
+  $("discTools").setAttribute("aria-expanded",String(!panel.hidden));
+}
 async function scanDiscover(mkt,mode="resume"){
-  // The market list defines the total. A partial set of replies is never a completed scan.
-  const pins=S.watchlist.filter(sym=>isCanadian(sym)===(mkt==="CA"));
-  const symbols=[...new Set(pins.concat(PRESETS[mkt]))];
-  const rows=new Map(),pending=[],now=Date.now();
+  closeDiscover();
+  const tracked=omTracked().filter(sym=>isCanadian(sym)===(mkt==="CA"));
+  const symbols=[...new Set(tracked.concat(PRESETS[mkt]))];
+  const pending=[],now=Date.now();
+  const scan={mkt,total:symbols.length,mode,rows:new Map(),signals:new Map(),running:new Map(),
+    controller:new AbortController(),force:new Set(),frame:0,timer:0,after:0,cooldown:0,misses:0,paused:false,next:"",selected:""};
   for(const sym of symbols){
     if(mode==="refresh")delete scanCache[sym];
     const cached=scanCache[sym];
     const previous=mode==="retry"&&discoverResults?.mkt===mkt?discoverResults.rows.get(sym):null;
     const r=previous||(cached&&now-cached.cachedAt<5*60000?cached:null);
-    if(r&&!r.error&&!r.stale)rows.set(sym,r);
+    if(r&&!r.error&&discPriceFresh(r,now))acceptDaily(scan,r);
     else pending.push(sym);
   }
-  const scan={mkt,rows,total:symbols.length};
   discoverResults=scan;
-  const cancelled=()=>view!=="discover"||discoverResults!==scan;
-  paintPicks();
+  const cancelled=()=>!currentDiscover(scan);
+  paintPicks();queueDiscover(scan);
   if(!pending.length)return;
-  let frame=0;
-  await scanMany(pending,{concurrency:4,range:"1y",force:mode!=="resume",isCancelled:cancelled,
+  await scanMany(pending,{concurrency:4,range:"1y",force:mode!=="resume",isCancelled:cancelled,signal:scan.controller.signal,
     onResult:(result,index)=>{
       if(cancelled())return;
-      rows.set(pending[index],result);
-      // Coalesce simultaneous replies, especially when restoring browser-cached prices.
-      if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(!cancelled())paintPicks();});
+      acceptDaily(scan,{...result,symbol:pending[index]});
+      queueDiscover(scan);paintSoon(scan);
     }});
-  if(frame)cancelAnimationFrame(frame);
-  if(!cancelled())paintPicks();
+  if(cancelled())return;
+  if(scan.frame)cancelAnimationFrame(scan.frame);
+  scan.frame=0;paintPicks();queueDiscover(scan);
 }
 
 function paintPicks(){
-  const host=$("discPicks");if(!host||!discoverResults)return;
-  const {mkt,total,rows:bySymbol}=discoverResults;
-  const all=Array.from(bySymbol.values()),done=all.length,partial=done<total;
-  const failed=all.filter(r=>r.error);
-  const saved=all.filter(r=>r.stale).length;
+  const host=$("discPicks"),scan=discoverResults;
+  if(!host||!scan||!currentDiscover(scan))return;
+  const {mkt,total,signals}=scan;
+  const all=[...signals.values()],done=all.length,partial=done<total;
+  const failed=all.filter(m=>m.r.error);
+  const saved=all.filter(m=>m.r.stale&&!m.r.error).length;
   const loaded=done-failed.length-saved;
   const market=mkt==="CA"?"Canadian":"US";
   $("discNote").textContent=(partial?"Scanning ":"Scanned ")+done+" of "+total+" "+market+" symbols · "+
@@ -2316,29 +2638,148 @@ function paintPicks(){
   bar.firstElementChild.style.width=(total?Math.round(done/total*100):100)+"%";
   $("discRetry").hidden=partial||(!failed.length&&!saved);
   $("discRetry").textContent="Retry missing or stale prices ("+(failed.length+saved)+")";
-  const pinned=all.filter(r=>S.watchlist.includes(r.symbol));
-  const ph=$("discPinned");
-  if(pinned.length){ph.innerHTML=pinned.map(r=>stockRow(r)).join("");bindOpenRows(ph);}
-  else if(S.watchlist.length)ph.innerHTML=partial?'<p class="muted">Checking pins…</p>':
-    '<p class="muted">Your pinned names are in the other market. Switch markets above.</p>';
   const {minScore,verdict,maxPrice}=S.screener;
-  const rows=all.filter(r=>!r.error&&(discoverSector==="ALL"||SECTOR_OF[r.symbol]===discoverSector)&&
-    r.score>=(minScore||0)&&(verdict==="ANY"||r.code===verdict)&&(!maxPrice||r.price<=maxPrice));
-  $("discFilters").hidden=!(discoverSector!=="ALL"||minScore||maxPrice||verdict!=="ANY");
-  $("discMatches").textContent=rows.length+" of "+(done-failed.length)+" match your filters";
-  rows.sort((a,b)=>{
-    if(S.order==="mine"){const pa=S.watchlist.includes(a.symbol)?0:1,pb=S.watchlist.includes(b.symbol)?0:1;if(pa!==pb)return pa-pb;return rankScore(b)-rankScore(a);}
-    return (b.score||0)-(a.score||0);});
-  host.innerHTML=(rows.length?rows.map((r,i)=>
-    '<button type="button" class="line" data-open="'+esc(r.symbol)+'" aria-label="Rank '+(i+1)+", "+esc(r.symbol)+", verdict "+esc(r.headline)+'">'+
-    "<span><b>"+(i+1)+". "+esc(r.symbol)+"</b>"+(NAME_OF[r.symbol]?" <small>"+esc(NAME_OF[r.symbol])+"</small>":"")+(S.watchlist.includes(r.symbol)?' <span class="pill">Pinned</span>':"")+
-    (r.stale?' <span class="badge">stale cache</span>':"")+
-    "<small>"+esc(scoreLine(r))+"</small></span>"+
-    '<span class="end">'+verdictTag(r)+quoteSlot(r)+"</span></button>").join("")
-    :'<p class="muted">'+(partial?"Checking prices…":failed.length===total?"No prices available.":"No results match your filters.")+"</p>")+
-    (failed.length?'<details><summary>'+failed.length+' unavailable</summary>'+failed.map(r=>stockRow(r)).join("")+"</details>":"");
-  bindOpenRows(host);
+  const matches=all.filter(({r,sym})=>
+    (!discoverSearch||(sym+" "+(NAME_OF[sym]||"")).toUpperCase().includes(discoverSearch))&&
+    (discoverSector==="ALL"||SECTOR_OF[sym]===discoverSector)&&
+    (!minScore||r.score>=minScore)&&(verdict==="ANY"||r.code===verdict)&&(!maxPrice||r.price<=maxPrice));
+  const filtered=!!(discoverSearch||discoverSector!=="ALL"||minScore||maxPrice||verdict!=="ANY");
+  const rows=matches.filter(m=>discoverGroup==="all"||m.kind===discoverGroup);
+  $("discFilters").hidden=!filtered&&discoverGroup==="all";
+  $("discMatches").textContent=rows.length+" of "+done+" match your filters";
+  const count={all:matches.length,entry:0,watch:0,risk:0,blocked:0,pending:0};
+  for(const m of matches)count[m.kind]++;
+  for(const k in DISC_GROUPS)$("discCount-"+k).textContent=count[k];
+  $("discGroups").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.kind===discoverGroup)));
+  const lead=rows.slice().sort(sortSignals)[0],eligible=all.filter(m=>m.canCheck);
+  const waiting=eligible.filter(m=>["waiting","checking"].includes(m.phase)).length;
+  const cooling=scan.cooldown>Date.now(),busy=partial||count.pending>0;
+  const showLead=lead&&lead.kind!=="pending";
+  const title=showLead?lead.sym+" · "+lead.label:
+    !rows.length?(discoverGroup==="entry"?"No paper entries":partial?"Scanning "+market+" stocks…":"No matches"):
+    scan.paused&&waiting?"Research paused":busy?"Checking daily setups…":"No paper entries";
+  if($("discLead").textContent!==title)$("discLead").textContent=title;
+  const why=$("discWhy");
+  why.hidden=!lead||lead.kind==="pending";
+  why.setAttribute("data-why",lead?.sym||"");
+  $("discLeadWhy").textContent=showLead?lead.why:
+    GEN.control.killSwitch?"The GENESIS kill switch is on.":
+    !rows.length&&(filtered||discoverGroup!=="all")?"Try All or clear your filters.":
+    "Signals use daily prices. Quotes update separately.";
+  $("discChecks").textContent=!eligible.length?(partial?"Waiting for daily prices":"No stocks eligible for research"):"Research "+(eligible.length-waiting)+"/"+eligible.length+
+    (scan.paused?" · Paused":waiting&&cooling?" · Retrying in a minute":waiting?" · "+waiting+" pending":
+    partial?" · Scanning":" · Finished");
+  $("discPause").hidden=!waiting&&!partial;
+  $("discPause").textContent=scan.paused?"Resume":"Pause";
+  const pinned=m=>S.watchlist.includes(m.sym);
+  rows.sort((a,b)=>S.order==="score"?(b.r.score??-1)-(a.r.score??-1)||sortSignals(a,b):
+    Number(pinned(b))-Number(pinned(a))||sortSignals(a,b));
+  paintSignalList(host,rows,partial?"Checking prices…":discoverGroup==="entry"?
+    (busy?"No confirmed paper entries yet.":"No paper entries match."):"No results match your filters.");
+  $("discPins").hidden=!S.watchlist.length;
+  paintSignalList($("discPinned"),all.filter(pinned).sort(sortSignals),partial?"Checking pins…":"No pins in this market.");
+  if(scan.selected)paintDiscoverDetails(scan);
+  if(pricesBooted)paintPrices();
 }
+function signalBadge(m){
+  return `<span class="discTag discTone" data-kind="${m.kind}">${esc(m.label)}</span>`;
+}
+function checkButton(m){
+  if(!m.canCheck||m.phase==="checking")return "";
+  const waiting=m.phase==="waiting";
+  return `<button type="button" class="link" data-check="${esc(m.sym)}" ${waiting?"":"data-force"}>${waiting?"Check next":m.linked?.coverage?"Recheck":"Retry research"}</button>`;
+}
+function signalCard(m){
+  const {r,sym,c,phase}=m;
+  const name=NAME_OF[sym]||m.linked?.company||SECTOR_OF[sym]||curOf(sym);
+  const tag=r.holder?"Held · ":S.watchlist.includes(sym)?"Pinned · ":"";
+  const setup=r.stretched?"Stretched":DISC_SETUP[r.code];
+  const coverage=c.coverage!==null?c.coverage+"% coverage":phase==="checking"?"Research in progress":
+    m.canCheck&&phase==="waiting"?"Awaiting research":"No coverage";
+  return `<button type="button" class="line" data-open="${esc(sym)}" aria-label="Open ${esc(sym)} chart and research">
+      <span><b>${esc(sym)}</b><small>${esc(tag+name)}</small></span>
+      <span class="end">${quoteSlot(r)}</span>
+    </button>
+    <div class="discFacts">${signalBadge(m)}<small>${esc(coverage)}</small></div>
+    <p class="discReason">${esc(m.why)}</p>
+    ${!r.stale&&setup&&m.kind!=="pending"?`<small class="discSetup">Daily · ${esc(m.kind==="entry"?quotePrice(r.price,curOf(sym)):setup)} · ${esc(r.date)}</small>`:""}
+    <div class="discFooter"><button type="button" class="link" data-why="${esc(sym)}" aria-haspopup="dialog">Signal details →</button>
+    ${checkButton(m)}</div>`;
+}
+// Patch only updated symbols. Keep other cards, focus and streaming quote nodes intact.
+function paintSignalList(root,rows,empty){
+  if(!rows.length){root.innerHTML=`<p class="muted">${esc(empty)}</p>`;return;}
+  if(!root.children){
+    root.innerHTML=rows.map(signalCard).join("");return;
+  }
+  const old=new Map([...root.children].map(card=>[card.dataset.sym,card]));
+  let cursor=root.firstElementChild;
+  for(const m of rows){
+    let card=old.get(m.sym);
+    if(!card){card=document.createElement("article");card.className="discCard";card.dataset.sym=m.sym;}
+    if(card._signal!==m){
+      card.innerHTML=signalCard(m);card._signal=m;bindOpenRows(card);
+    }
+    if(card!==cursor)root.insertBefore(card,cursor);
+    cursor=card.nextElementSibling;
+    old.delete(m.sym);
+  }
+  for(const node of old.values())node.remove();
+}
+function discoverSources(linked){
+  if(!linked)return "";
+  const stamp="Checked "+timeOf(linked.fetchedAt)+" ET"+(linked.cachedAt?" · includes data cached "+timeOf(linked.cachedAt)+" ET":"");
+  return `<details><summary>Research sources</summary><small>${esc(stamp)}</small>
+    ${(linked.components||[]).map(source=>{
+      const score=Number.isFinite(source.score)?source.score+"/100":"Unscored";
+      return `<div class="discSource"><b>${esc(source.label)} · ${score}</b><small>${esc(source.status)}</small>
+        ${(source.evidence||[]).filter(e=>sourceURL(e.url)).slice(0,5).map(e=>
+          `<a target="_blank" rel="noopener noreferrer" href="${esc(sourceURL(e.url))}">${esc(e.title||source.label)}</a><small>${esc(e.meta||e.date)}</small>`).join("")}</div>`;
+    }).join("")}</details>`;
+}
+function paintDiscoverDetails(scan){
+  const m=scan.signals.get(scan.selected),body=$("discBody");
+  if(!m||body._signal===m)return;
+  const {r,sym,report,decision,c,linked}=m,cur=curOf(sym),id=esc(sym);
+  const value=x=>positive(x)?money(x,cur):"—";
+  const review=report.agents;
+  const checked=linked&&m.phase==="done"&&m.canCheck;
+  const status=m.kind==="pending"?"Pending":decision.vetoed?"Veto":decision.verdict==="PAPER CANDIDATE — UNTESTED"?"Paper candidate":"Watch";
+  const timing=r.stretched?"Stretched":DISC_SETUP[r.code]||"No setup";
+  const plan=report.ok&&!r.stale&&m.stop;
+  const savedOpen=body._signal?.sym===sym?[...body.querySelectorAll("details")].filter(d=>d.open).map(d=>d.firstElementChild.textContent):[];
+  $("discTitle").textContent=sym+" · daily signal";
+  body.innerHTML=`<div class="discFacts">${signalBadge(m)}<small>Experimental · paper only</small></div>
+    <p>${esc(m.why)}</p>
+    ${report.ok?`<small>Daily price ${value(r.price)} · ${esc(r.date)} · ${esc(r.source)}. Streaming quotes update separately.</small>`:""}
+    <h3>GENESIS · ${status}</h3>
+    <p>${c.coverage===null?"Coverage unavailable":c.coverage+"% coverage"} · ${c.linkedScore===null?"No evidence score":"Evidence "+c.linkedScore+"/100"}</p>
+    <small>${m.kind==="pending"?"Waiting for news, filings and other research.":esc(decision.reasons.join(" "))}</small>
+    ${report.ok?`<h3>Command Centre · ${esc(timing)}</h3>
+    <p>${review.supportive} supportive · ${review.against} against · ${review.unavailable} unavailable</p>
+    <small>${esc(priceMovedLine(r))}</small>
+    ${plan?`<div class="discPlan">
+      <div><small>Daily zone</small><b>${value(report.entry.zoneLow)} – ${value(report.entry.zoneHigh)}</b></div>
+      <div><small>Model stop</small><b>${value(report.invalidation)}</b></div>
+      <div><small>Target 1</small><b>${value(report.targets.t1)}</b></div>
+      <div><small>Reward / risk</small><b>${report.riskReward.toTarget1?.toFixed(2)??"—"} to 1</b></div>
+    </div>${m.savedStop?`<p>Saved stop for this stock · ${value(m.stop)}</p>`:""}
+    <small>Levels use the daily model. A watch, risk or blocked signal has no paper entry.</small>`:""}
+    <ul>${review.criticalReview.points.map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}
+    <div class="discActions">
+      ${checkButton(m)}<button type="button" data-chart="${id}">Open chart</button>
+      ${checked?`<button type="button" data-genesis="${id}">GENESIS</button>
+      ${m.kind==="entry"||!["BUY_NOW","BUY_THE_DIP"].includes(r.code)?`<button type="button" data-report="${id}">Command report</button>`:""}`:""}
+    </div>
+    ${discoverSources(linked)}
+    <details><summary>GENESIS votes</summary>${genVotesHtml(c)}</details>
+    ${report.ok?`<details><summary>Command Centre agents</summary>
+      ${review.agents.map(a=>`<div class="discSource"><b>${esc(a.name)} · ${esc(a.stance)}</b><small>${esc(a.evidence)}</small></div>`).join("")}
+    </details>`:""}`;
+  body._signal=m;
+  for(const d of body.querySelectorAll("details"))d.open=savedOpen.includes(d.firstElementChild.textContent);
+}
+
 
 /* ================= Advanced linked research =================
    Use the same listing IDs as price history. A response for a different
@@ -2980,7 +3421,7 @@ async function updateResearch(r,signal,force){
   try{
     const linked=await fetchLinked(r.symbol,signal,force);
     if(signal.aborted)return;
-    const updated=await analyseSymbol(r.symbol,{bars:r.barsData,source:r.source,stale:r.stale,
+    const updated=await analyseSymbol(r.symbol,{bars:r.barsData,source:r.source,stale:r.stale,historyAt:r.historyAt,
       force:true,linked,benchmark:r.benchBars,imported:r.imported,signal});
     if(signal.aborted)return;
     const y=window.scrollY;
@@ -3855,13 +4296,14 @@ analyseSymbol=async function(sym,opts){const r=await _analyseSymbol(sym,opts);
   if(r&&!r.error&&!r.imported){OM.results[r.symbol]=r;OM.lastSym=r.symbol;if(r.linked)OM.linked[r.symbol]=r.linked;}return r;};
 const _fetchLinked=fetchLinked;
 fetchLinked=async function(sym,signal,force){const L=await _fetchLinked(sym,signal,force);
-  if(L)OM.linked[sym]=L;return L;};
+  if(L&&!signal?.aborted)OM.linked[sym]=L;return L;};
 function omTracked(){return [...new Set(S.watchlist.concat(S.holdings.map(h=>h.sym),S.setups.map(x=>x.sym)))];}
 function omKnownResults(){
   const map={};
-  Object.values(OM.results).forEach(r=>{if(r&&!r.error)map[r.symbol]=r;});
-  (todayResults||[]).forEach(r=>{if(r&&!r.error)map[r.symbol]=r;});
-  if(discoverResults&&discoverResults.rows)discoverResults.rows.forEach(r=>{if(r&&!r.error)map[r.symbol]=r;});
+  const use=r=>{if(r&&!r.error&&(!map[r.symbol]||(r.cachedAt||0)>=(map[r.symbol].cachedAt||0)))map[r.symbol]=r;};
+  (todayResults||[]).forEach(use);
+  discoverResults?.signals.forEach(m=>use(m.r));
+  Object.values(OM.results).forEach(use);
   return Object.values(map);
 }
 function omLead(){const ok=omKnownResults();return ok.slice().sort((a,b)=>rankScore(b)-rankScore(a))[0]||null;}
@@ -4021,7 +4463,7 @@ async function omLoadReport(sym){
   if(!OM.results[sym]&&!OM.demo){try{await analyseSymbol(sym,{range:"2y"});}catch(e){return{error:e.message,symbol:sym};}}
   if(!OM.linked[sym]&&!OM.demo){try{await fetchLinked(sym);}catch(e){}}
   const r=OM.results[sym];
-  if(r&&OM.linked[sym]&&!r.linked)r.linked=OM.linked[sym];
+  if(r&&OM.linked[sym]&&!r.linked)return {...r,linked:OM.linked[sym]};
   return r||{error:"No price history loaded for "+sym,symbol:sym};
 }
 function omReportHtml(rep,sym){
@@ -4300,7 +4742,7 @@ function omInit(){
 /* GENESIS core — EXPERIMENTAL/PAPER ONLY, deterministic, Node-testable.
    Implements spec/genesis-spec.json (single source of truth). Parity: spec/parity-vectors.json.
    Original engine FAILED validation (-28% vs +128.7%). Default: NO QUALIFYING OPPORTUNITY. */
-var GENESIS_VERSION="genesis-live-2 · US stream + charts";
+var GENESIS_VERSION="genesis-live-3 · Discover signals";
 var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
 var GENESIS_SERVICES=[
  ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
@@ -4517,7 +4959,7 @@ function renderGenesis(){
   const f=(name,label,val,step)=>'<label><b>'+label+'</b><input name="'+name+
     '" type="number" inputmode="decimal" step="'+(step||"any")+'" min="0" value="'+esc(val)+'"></label>';
   $("view").innerHTML=
-   '<p class="om-eyebrow">StockScope GENESIS · live-1</p><h1 style="margin:2px 0">GENESIS — experimental / paper</h1>'+
+   '<p class="om-eyebrow">StockScope GENESIS · live-3</p><h1 style="margin:2px 0">GENESIS — experimental / paper</h1>'+
    (GEN.demo?'<div class="om-demo"><b>SYNTHETIC DEMO</b> — labelled screenshot data, not live market data.</div>':"")+
    '<div class="gen-banner" style="margin:10px 0"><b>EXPERIMENTAL · PAPER ONLY · UNTESTED</b> — original engine failed validation (-28% vs +128.7% benchmark). Nothing here is proven or advice. No broker, no live orders. Default answer: <b>NO QUALIFYING OPPORTUNITY</b>.</div>'+
    '<section class="panel"><h2 style="margin-top:0">Live research → GENESIS verdict</h2>'+
@@ -4633,6 +5075,7 @@ function renderGenesis(){
 }
 const _genGo=go;
 go=function(v,arg){
+  if(view==="discover")closeDiscover();
   stopResearchPrices();
   if(v==="genesis"){cancelLookup();view=v;setStatus("");renderTabs();window.scrollTo(0,0);
     renderGenesis();return;}
@@ -4685,10 +5128,16 @@ function genInit(){
 
 /* --- Init --- */
 omInit();genInit();bootPrices();
+setInterval(checkDiscoverAge,30000);
+document.addEventListener("visibilitychange",checkDiscoverAge);
+for(const ev of ["online","offline","pageshow"])window.addEventListener(ev,checkDiscoverAge);
+window.addEventListener("pagehide",()=>{if(view==="discover"&&discoverResults)pauseDiscover(discoverResults);});
 $("bellBtn").addEventListener("click",()=>go("alerts"));
 $("profileBtn").addEventListener("click",openSheet);
 paydayEvent();save();updateBadge();
-if(window.location.hash==="#discover-us"){S.market="US";go("discover");}
+if(["#discover-us","#discover-ca"].includes(window.location.hash)){
+  S.market=window.location.hash==="#discover-us"?"US":"CA";go("discover");
+}
 else go(window.location.hash==="#research"?"research":"today");
 }
 </script>
