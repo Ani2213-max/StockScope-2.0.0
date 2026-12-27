@@ -321,7 +321,7 @@ body:has(#discDialog[open]){overflow:hidden}
 @media(max-width:355px){.discBoard{padding:11px 8px}#discGroups{gap:0}#discGroups button{font-size:.7rem}}
 @media(min-width:620px){#discPicks,#discPinned{display:grid;grid-template-columns:1fr 1fr;gap:12px}#discPicks>p,#discPinned>p{grid-column:1/-1}.discCard{display:flex;flex-direction:column;margin-bottom:0}.discFooter{margin-top:auto}#discDialog{margin:auto;border-radius:22px}}
 
-</style>
+</style><style>.nx-panel .kv b,#view .kv b{white-space:normal;text-align:right;overflow-wrap:anywhere}#tabs button span{font-size:.62rem;letter-spacing:.02em;white-space:nowrap}</style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon.svg">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -761,11 +761,20 @@ function analyse(bars,opts){
   const changes=[];
   if(code==="BUY_NOW")changes.push("A close below the 50DMA"+(s50!==null?" ("+fmt(s50)+")":"")+" or RSI >75 with price >2 ATR above it flips this to HOLD / BUY THE DIP.");
   if(code==="BUY_THE_DIP")changes.push("Price reaching the zone "+fmt(zoneLow)+"–"+fmt(zoneHigh)+" turns this into an actionable buy; a score drop under 45 cancels it.");
-  if(code==="HOLD"||code==="WAIT")changes.push("Score ≥58 (trend + momentum improving) upgrades to BUY THE DIP; ≥68 not stretched is BUY NOW. Score <45 is SELL / DON'T BUY.");
+  if(code==="HOLD"||code==="WAIT")changes.push("NEXUS upgrades only when linked coverage/evidence, zone, sizing and SENTINEL all pass — the legacy score alone never upgrades anything.");
   if(code==="SELL")changes.push("Reclaiming the 50DMA"+(s50!==null?" ("+fmt(s50)+")":"")+" with RSI back over 50 and score ≥58 would rebuild a buy case. Until then: no.");
   if(code==="TRIM")changes.push("A pullback to the 50DMA that holds, with score back ≥58, ends the trim — hold/add again.");
   changes.push("Fundamentals or an earnings surprise can override any chart score — verify outside Safari mode before real money.");
+  const legacyCode=code,legacyHeadline=headline;
+  const authority=nxAuthority({symbol:opts.symbol||"",legacyCode,legacyHeadline,legacyScore:score,
+    coverage:linkedScore===null?null:linkedCoverage,linkedScore,bars:clean.length,holder,
+    stretched,planValid:stop<entryRef&&target1>entryRef,inZone:price>=zoneLow&&price<=zoneHigh,
+    cash:cash,shares:sizing?sizing.shares:(cash>0?0:null),
+    provenance:"Delayed daily bars to "+last.date+(linkedScore===null?"; linked research pending":"; linked coverage "+linkedCoverage+"%")});
+  headline=authority.verdict;
+  why=authority.reasons.join(" ")+(authority.disagreement?" "+authority.disagreementText:"");
   return{symbol:opts.symbol||"",price:price,date:last.date,bars:clean.length,score:score,techScore:techScore,
+    legacyCode,legacyHeadline,authority,sizingCash:cash,
     linkedScore:linkedScore,linkedCoverage:linkedCoverage,linkedWeight,confidence:conf,
     code:code,headline:headline,why:why,parts:parts,flags:flags,stretched:stretched,holder:holder,profitPct:profitPct,
     ind:{s50:s50,s200:s200,rsi:r,macd:macd,signal:signal,hist:hist,atr:a,atrPct:atrPct,hi52:hi52,lo52:lo52,
@@ -1117,9 +1126,9 @@ function marketSession(now){
 }
 /* --- Plain-English verdict language --- */
 const SENTENCE={BUY_NOW:"Buy now — the trend is with you.",BUY_THE_DIP:"Wait for the pullback.",HOLD:"Hold. No clear edge yet.",WAIT:"Wait. Too stretched to chase.",TRIM:"Trim into strength.",SELL:"Don't buy this one."};
-function sentence(r){if(r.code==="SELL"&&r.holder)return"Sell. The trend is broken.";if(r.code==="BUY_NOW"&&r.holder)return"Hold — you can add here.";return SENTENCE[r.code]||r.headline;}
+function sentence(r){return r.authority?r.authority.verdict+" — "+(r.authority.reasons[0]||""):r.headline;}
 function ratingOf(score){return score>=68?"Strong":score>=58?"Good":score>=45?"Mixed":"Weak";}
-function timingOf(r){return{BUY_NOW:"Buy now",BUY_THE_DIP:"Wait for dip",HOLD:r.holder?"Hold":"Watch only",WAIT:"Wait",TRIM:"Trim now",SELL:r.holder?"Sell":"Stay out"}[r.code]||r.headline;}
+function timingOf(r){return r.authority?r.authority.verdict:r.headline;}
 function scoreLine(r){
   const words={"Trend":["weak trend","mixed trend","strong trend"],"Momentum":["weak momentum","okay momentum","healthy momentum"],
     "Volume":["sellers in control","normal volume","buyers stepping in"],"Rel. strength":["lagging the market","keeping up","beating the market"],
@@ -1232,7 +1241,7 @@ async function timeoutFetch(url,ms,extSignal,opts,readText){
   if(extSignal)extSignal.addEventListener("abort",abort,{once:true});
   const timer=setTimeout(abort,ms||9000);
   try{
-    const res=await fetch(url,{...opts,signal:ctl.signal});
+    NX_STATS.requests++;const res=await fetch(url,{...opts,signal:ctl.signal});if(!res.ok)NX_STATS.failed++;
     if(!readText)return res;
     if(!res.ok)throw new Error("HTTP "+res.status);
     return await res.text(); // Keep the timeout active through the body, too.
@@ -1336,8 +1345,8 @@ function relayTasks(target,keys,validate,ms){
         const text=await relayOnce(RELAYS[k],target,signal,ms);
         return validate?validate(text):text;
       }catch(e){
-        if(/(?:HTTP 429|too many requests)/i.test(e.message)){
-          relayCooldown[key]=Date.now()+10*60000;store.set("route_cooldown",relayCooldown);
+        if(/(?:HTTP 429|HTTP 403|too many requests)/i.test(e.message)){
+          relayCooldown[key]=Date.now()+( /403/.test(e.message)?5*60000:10*60000);store.set("route_cooldown",relayCooldown);
         }
         throw e;
       }
@@ -1989,16 +1998,170 @@ function makePanel(host,sym,imported){
   };
 }
 
+/* ==== NEXUS verdict authority (cycle 1-2) ====
+   ONE authority for every surface. Legacy composite score (IC~0, failed
+   validation) is research-only context: it never classifies, ranks, gates
+   or headlines. Research eligibility != execution eligibility. SENTINEL
+   veto is final for execution. Paper only; no proven edge; promote nothing. */
+const NEXUS_VERSION="nexus-1 · single verdict authority";
+const NX_STATS={requests:0,failed:0,startedAt:Date.now()};
+const NX_BUDGET={evidencePerScan:24,concurrent:2,minGapMs:2500,evidenceCacheMs:30*60000,cooldownMs:45000,missesBeforeCooldown:2};
+function nxIsCA(sym){return /\.(TO|NE|V|CN)$/i.test(String(sym||""));}
+function nxAttainable(sym,etf){
+  if(etf)return 100; /* ETF coverage denominator is news+social only */
+  /* CA non-ETF: insider(30)+filings(15) have no free SEDI/SEDAR+ source;
+     attainable = news25+social15 = 40 (fundamentals occasionally answers,
+     which can only raise coverage above attainable, never lower the bar). */
+  return nxIsCA(sym)?40:100;
+}
+function nxAuthority(inp){
+  inp=inp||{};
+  const now=inp.now||Date.now();
+  const sym=String(inp.symbol||"").toUpperCase();
+  const attainable=inp.attainable||nxAttainable(sym,inp.etf);
+  const coverage=(inp.coverage===null||inp.coverage===undefined||!isFinite(inp.coverage))?null:Math.max(0,Math.min(100,inp.coverage));
+  const attainablePct=coverage===null?null:Math.min(100,Math.round(coverage/attainable*100));
+  const linked=(inp.linkedScore===null||inp.linkedScore===undefined||!isFinite(inp.linkedScore))?null:inp.linkedScore;
+  const legacyCode=inp.legacyCode||"HOLD",legacyHeadline=inp.legacyHeadline||legacyCode;
+  const reasons=[],vetoes=[];
+  if(inp.killSwitch)vetoes.push("SENTINEL kill switch is on");
+  if(inp.error)vetoes.push("Data error: "+inp.error);
+  if(inp.stale)vetoes.push("Stale/snapshot prices — refresh required");
+  if(inp.bars!==null&&inp.bars!==undefined&&inp.bars<60)vetoes.push("Only "+inp.bars+" daily bars (<60 gate)");
+  if(inp.planValid===false)vetoes.push("Entry/stop/target plan is invalid");
+  const caGap=nxIsCA(sym)&&!inp.etf;
+  const researchReady=coverage!==null&&attainablePct>=70&&linked!==null;
+  const researchThin=coverage!==null&&attainablePct>=40&&linked!==null;
+  let verdict,research,execution;
+  const riskCode=["SELL","TRIM"].includes(legacyCode);
+  if(vetoes.length){
+    verdict="NO QUALIFYING OPPORTUNITY";research="BLOCKED";execution="BLOCKED";
+    reasons.push(...vetoes);
+  }else if(riskCode){
+    verdict=inp.holder?(legacyCode==="TRIM"?"REVIEW — TRIM RISK":"REVIEW — EXIT RISK"):"AVOID — WEAK TREND";
+    research=researchThin?"ELIGIBLE":"THIN";execution="NOT APPLICABLE — RISK REVIEW";
+    reasons.push("Daily trend risk flag (legacy setup, research-only). Risk warnings survive thin coverage; entries do not.");
+    if(!researchThin)reasons.push("Evidence is thin ("+(coverage===null?"unknown":coverage+"%")+" coverage) — confirm before acting on the warning.");
+  }else if(!researchThin){
+    verdict="INSUFFICIENT EVIDENCE";research="INSUFFICIENT";execution="BLOCKED";
+    reasons.push(coverage===null?"Linked research has not run yet — price setup alone never qualifies.":
+      "Coverage "+coverage+"% is "+attainablePct+"% of the "+attainable+"% attainable for this listing; 40% of attainable is the research floor.");
+    if(linked===null&&coverage!==null)reasons.push("No scored linked evidence — abstention is not support.");
+  }else{
+    research=researchReady?"ELIGIBLE":"THIN";
+    const execBlocks=[];
+    if(coverage<70)execBlocks.push("absolute coverage "+coverage+"% < 70% candidate bar"+(caGap?" (Canadian insider/filings have no free source — execution stays blocked, research does not)":""));
+    if(linked<60)execBlocks.push("linked evidence "+linked+"/100 < 60");
+    if(!["BUY_NOW","BUY_THE_DIP"].includes(legacyCode))execBlocks.push("daily setup is not an entry setup");
+    if(inp.stretched)execBlocks.push("price is stretched — do not chase");
+    if(inp.inZone===false)execBlocks.push("price is outside the hypothetical entry zone");
+    if((inp.agentsAgainst||0)>=3)execBlocks.push(inp.agentsAgainst+" review agents flag risks");
+    if(inp.cash!==null&&inp.cash!==undefined&&!(inp.cash>0))execBlocks.push("no free cash recorded — sizing is 0 shares");
+    else if(inp.shares!==null&&inp.shares!==undefined&&!(inp.shares>0))execBlocks.push("whole-share sizing is 0 under the position cap");
+    if(!execBlocks.length){
+      verdict="PAPER CANDIDATE — UNTESTED";execution="PAPER-ELIGIBLE (UNTESTED)";
+      reasons.push("Cleared SENTINEL, 70% absolute coverage, linked ≥60, entry setup, zone and sizing. Still unproven — paper only.");
+    }else{
+      verdict=researchReady?"RESEARCH WATCH — NOT EXECUTABLE":"RESEARCH ONLY — THIN EVIDENCE";
+      execution="BLOCKED";reasons.push(...execBlocks);
+    }
+  }
+  const legacyBuy=["BUY_NOW","BUY_THE_DIP"].includes(legacyCode);
+  const disagreement=legacyBuy&&verdict!=="PAPER CANDIDATE — UNTESTED";
+  const fetchedAt=inp.fetchedAt?+new Date(inp.fetchedAt):null;
+  return{version:NEXUS_VERSION,symbol:sym,verdict,research,execution,
+    sentinelVeto:vetoes.length>0||execution==="BLOCKED",vetoes,reasons,
+    coverage,attainable,attainablePct,linkedScore:linked,
+    legacy:{code:legacyCode,headline:legacyHeadline,score:(inp.legacyScore===undefined?null:inp.legacyScore),
+      label:"Legacy score — research-only (IC~0, failed validation; never ranks or gates)"},
+    disagreement,
+    disagreementText:disagreement?("Disagreement shown, not hidden: legacy setup said “"+legacyHeadline+
+      "”; NEXUS authority says “"+verdict+"”. The authority answer is the app's answer."):"",
+    provenance:inp.provenance||"Delayed daily bars + linked research via free relays; missing sources labelled, never scored neutral.",
+    issuedAt:new Date(now).toISOString(),
+    expiresAt:new Date((fetchedAt&&fetchedAt<=now?fetchedAt:now)+10*60000).toISOString(),
+    expired:fetchedAt?now-fetchedAt>10*60000:false};
+}
+function nxForResult(r,linked,extra){
+  if(!r)return nxAuthority({symbol:(extra&&extra.symbol)||"",error:"No analysis loaded"});
+  const L=linked||r.linked||null;
+  let kill=false;try{kill=!!GEN.control.killSwitch;}catch(e){}
+  const plan=r.plan||{};
+  const planValid=[plan.zoneLow,plan.zoneHigh,plan.entryRef,plan.stop,plan.target1].every(x=>x>0)&&plan.stop<plan.entryRef&&plan.target1>plan.entryRef;
+  return nxAuthority(Object.assign({symbol:r.symbol,legacyCode:r.legacyCode||r.code,
+    legacyHeadline:r.legacyHeadline||r.headline,legacyScore:r.score,
+    coverage:L?L.coverage:(r.linkedCoverage||null),linkedScore:L?L.composite:r.linkedScore,
+    etf:L?L.etf:undefined,bars:r.bars,stale:r.stale,error:r.error,holder:r.holder,
+    stretched:r.stretched,planValid,inZone:r.price>=plan.zoneLow&&r.price<=plan.zoneHigh,
+    cash:r.sizingCash!==undefined?r.sizingCash:(r.sizing?1:null),
+    shares:r.sizing?r.sizing.shares:null,
+    fetchedAt:L?L.fetchedAt:r.fetchedAt,
+    provenance:"Bars: "+(r.source||"delayed daily")+" · "+(r.date||"")+(L?" · linked checked "+new Date(L.fetchedAt).toLocaleTimeString():" · linked research pending")},
+    extra||{}));
+}
+function nxRank(a){
+  if(!a)return -1;
+  const base={"PAPER CANDIDATE — UNTESTED":600,"RESEARCH WATCH — NOT EXECUTABLE":500,
+    "RESEARCH ONLY — THIN EVIDENCE":400,"INSUFFICIENT EVIDENCE":200,
+    "AVOID — WEAK TREND":100,"REVIEW — TRIM RISK":150,"REVIEW — EXIT RISK":150,
+    "NO QUALIFYING OPPORTUNITY":0}[a.verdict]??300;
+  return base+(a.attainablePct||0)+(a.linkedScore||0)/10;
+}
+function nxHtml(r,linked){
+  const a=r&&r.authority&&(!linked||r.linked===linked)?r.authority:nxForResult(r,linked);
+  return '<section class="panel nx-panel" aria-label="NEXUS verdict authority"><p class="eyebrow">NEXUS · single verdict authority</p>'+
+   '<div class="gen-verdict">'+esc(a.verdict)+'</div>'+
+   '<div class="kv"><span>Research eligibility</span><b>'+esc(a.research)+'</b></div>'+
+   '<div class="kv"><span>Execution eligibility</span><b>'+esc(a.execution)+'</b></div>'+
+   '<div class="kv"><span>Coverage</span><b>'+(a.coverage===null?"not run":a.coverage+"% absolute · "+a.attainablePct+"% of "+a.attainable+"% attainable")+'</b></div>'+
+   '<div class="kv"><span>SENTINEL</span><b>'+(a.sentinelVeto?"VETO / BLOCK":"PASS")+'</b></div>'+
+   (a.disagreement?'<p class="warn">'+esc(a.disagreementText)+'</p>':"")+
+   '<ul>'+a.reasons.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'+
+   '<p class="muted"><small>'+esc(a.legacy.label)+': '+(a.legacy.score===null?"unavailable":a.legacy.score+"/100")+
+   ' · legacy setup “'+esc(a.legacy.headline)+'”</small></p>'+
+   '<p class="muted"><small>Provenance: '+esc(a.provenance)+' · Issued '+esc(a.issuedAt.slice(11,16))+
+   ' UTC · expires '+esc(a.expiresAt.slice(11,16))+' UTC'+(a.expired?" · EXPIRED — refresh":"")+
+   ' · Paper only, untested, not advice.</small></p></section>';
+}
+function nxPlanSvg(r){
+  if(!r||!r.plan)return "";
+  const p=r.plan,cur=curOf(r.symbol);
+  const vals=[p.stop,p.zoneLow,p.zoneHigh,r.price,p.target1,p.target2].filter(x=>x>0);
+  const lo=Math.min(...vals)*0.99,hi=Math.max(...vals)*1.01,W=340,H=190,pad=8;
+  const y=v=>pad+(hi-v)/(hi-lo)*(H-2*pad);
+  const band=(a,b,fill,label)=>'<rect x="70" y="'+y(Math.max(a,b)).toFixed(1)+'" width="180" height="'+Math.max(3,Math.abs(y(a)-y(b))).toFixed(1)+'" fill="'+fill+'" opacity="0.35"/><text x="255" y="'+(y((a+b)/2)+4).toFixed(1)+'" font-size="11" fill="currentColor">'+label+'</text>';
+  const line=(v,color,label,dash)=>'<line x1="70" x2="250" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'" stroke="'+color+'" stroke-width="2" '+(dash?'stroke-dasharray="5 4"':"")+'/><text x="255" y="'+(y(v)+4).toFixed(1)+'" font-size="11" fill="currentColor">'+label+' '+esc(money(v,cur))+'</text>';
+  return '<section class="panel" aria-label="Hypothetical trading plan chart"><h2 style="margin-top:0">Visual trading plan — hypothetical</h2>'+
+   '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Hypothetical plan: entry zone, target 1, target 2 and invalidation for '+esc(r.symbol)+'">'+
+   band(p.zoneLow,p.zoneHigh,"#2fbf71","Entry zone")+line(p.target2,"#7cc7ff","Target 2",true)+
+   line(p.target1,"#2fbf71","Target 1",true)+line(r.price,"#f5c542","Last",false)+
+   line(p.stop,"#ff6b6b","Invalidation",true)+'</svg>'+
+   '<p class="muted"><small>Hypothetical paper plan only — zones are arithmetic from delayed bars, not a prediction or advice. '+
+   'Entry '+esc(money(p.zoneLow,cur))+'–'+esc(money(p.zoneHigh,cur))+' · Target 1 '+esc(money(p.target1,cur))+
+   ' · Target 2 '+esc(money(p.target2,cur))+' · Invalidation below '+esc(money(p.stop,cur))+'.</small></p></section>';
+}
+/* Evidence cache (phone-local, TTL) + in-flight dedupe. User data untouched. */
+const NX_INFLIGHT=new Map();
+function nxCacheGet(sym){
+  try{const raw=localStorage.getItem("ss_nexus_evidence_"+sym);if(!raw)return null;
+    const o=JSON.parse(raw);if(!o||Date.now()-o.ts>NX_BUDGET.evidenceCacheMs)return null;
+    o.linked.fetchedAt=new Date(o.ts);return o.linked;}catch(e){return null;}
+}
+function nxCacheSet(sym,linked){
+  try{localStorage.setItem("ss_nexus_evidence_"+sym,JSON.stringify({ts:Date.now(),linked}));}catch(e){}
+}
+/* ==== /NEXUS verdict authority ==== */
+
 /* --- Navigation --- */
 const TABS=[["today","Today",'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>'],
 ["discover","Discover",'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'],
 ["research","Research",'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'],
 ["portfolio","Portfolio",'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'],
-["plan","Plan",'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/>']];
+["nexus","NEXUS",'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/>']];
 let view="today",researchSym="",researchRange=63,discoverResults=null,todayResults=null;
 function renderTabs(){
   $("tabs").innerHTML=TABS.map(t=>'<button type="button" data-tab="'+t[0]+'"'+(view===t[0]?' aria-current="page"':"")+' aria-label="'+t[1]+' tab">'+
-    '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+t[2]+"</svg><span>"+t[1]+"</span></button>").join("");
+    '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+t[2]+"</svg><span>"+t[1].toUpperCase()+"</span></button>").join("");
   $("tabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
     if(view==="research"&&b.dataset.tab==="research")newSearch();else go(b.dataset.tab);
   }));
@@ -2017,6 +2180,7 @@ function go(v,arg){
   else if(v==="research")renderResearch(arg);
   else if(v==="portfolio")renderPortfolio();
   else if(v==="plan")renderPlan();
+  else if(v==="nexus")renderNexus();
   else if(v==="alerts")renderAlerts();
   else if(v==="feed")renderFeed();
 }
@@ -2082,10 +2246,10 @@ function stockRow(r,sub){
   if(r.error)return '<button type="button" class="line" data-open="'+esc(r.symbol)+'"><span><b>'+esc(r.symbol)+'</b><small class="muted">'+(r.pending?"Checking daily history…":"Open for research")+'</small></span><span class="end">'+quoteSlot(r)+'</span></button>';
   return '<button type="button" class="line" data-open="'+esc(r.symbol)+'" aria-label="Open '+esc(r.symbol)+' research, verdict '+esc(r.headline)+'">'+
     "<span><b>"+esc(r.symbol)+"</b> <small>"+esc(sub||evidenceLine(r))+"</small></span>"+
-    '<span class="end">'+verdictTag(r)+quoteSlot(r)+"<small>Daily score "+r.score+"</small></span></button>";
+    '<span class="end">'+verdictTag(r)+quoteSlot(r)+"<small>Legacy score "+r.score+" · research-only</small></span></button>";
 }
 function bindOpenRows(root){schedulePrices();(root||document).querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>openResearch(b.dataset.open)));}
-function rankScore(r){return r.error?-1:r.score+(r.code==="BUY_NOW"?30:r.code==="BUY_THE_DIP"?18:r.code==="HOLD"?4:r.code==="WAIT"?0:r.code==="TRIM"?-6:-20);}
+function rankScore(r){return r.error?-1:nxRank(r.authority||nxForResult(r));} /* legacy score never ranks */
 /* --- TODAY --- */
 async function renderToday(){
   const sess=marketSession(),now=torontoNow();
@@ -2160,7 +2324,7 @@ async function renderToday(){
   }
   const changed=ok.filter(r=>{const p=prevVisit&&prevVisit[r.symbol];return p&&p.code!==r.code;});
   const atRisk=ok.filter(r=>holdingFor(r.symbol)&&(r.code==="SELL"||r.code==="TRIM"||r.price<=r.plan.stop*1.05));
-  const opps=ok.filter(r=>r!==lead&&(r.code==="BUY_NOW"||r.code==="BUY_THE_DIP")).sort((a,b)=>rankScore(b)-rankScore(a)).slice(0,3);
+  const opps=ok.filter(r=>r!==lead&&r.authority&&["PAPER CANDIDATE — UNTESTED","RESEARCH WATCH — NOT EXECUTABLE"].includes(r.authority.verdict)).sort((a,b)=>rankScore(b)-rankScore(a)).slice(0,3);
   let lists='<section class="panel" aria-label="Daily Intelligence"><div class="row spread"><h2 style="margin:0">Daily Intelligence — 20 seconds</h2><button type="button" class="link" id="toFeed">News &amp; filings →</button></div>'+
     '<div class="diGrid">'+
     '<div class="diBox"><small>What changed</small><b>'+(changed.length?changed.length+" verdict change(s) since your last visit":"No verdict changes")+'</b><span>'+(changed.length?esc(changed.map(r=>r.symbol+" now "+r.headline).join(" · ")):"Checked "+ok.length+" tracked name(s) just now; quiet is an answer too.")+'</span></div>'+
@@ -2288,7 +2452,7 @@ async function searchSymbols(q,signal){
 /* Discover runs both existing engines on the same dated bars. Streamed quotes
    are rendered separately, never substituted for a completed daily setup. */
 const DISC_EVIDENCE_MS=10*60000,DISC_PRICE_MS=25*60000;
-const DISC_GROUPS={all:"All",entry:"Entry",watch:"Watch",risk:"Risk",blocked:"Blocked"};
+const DISC_GROUPS={all:"All",entry:"Paper entry",watch:"Research watch",risk:"Risk",pending:"Queued",blocked:"Blocked"};
 const DISC_SETUP={BUY_NOW:"In zone",BUY_THE_DIP:"Pullback",HOLD:"Hold / watch",WAIT:"Wait",SELL:"Weak trend",TRIM:"Trim review"};
 const discFresh=(date,ttl,now)=>date!=null&&Number.isFinite(+date)&&+date<=now&&now-(+date)<ttl;
 function discPriceFresh(raw,now){
@@ -2296,8 +2460,8 @@ function discPriceFresh(raw,now){
 }
 function discoverEvidence(r,now){
   if(OM.demo||GEN.demo)return null;
-  const linked=OM.linked[r.symbol]||r.linked;
-  return linked&&discFresh(linked.fetchedAt,DISC_EVIDENCE_MS,now)?linked:null;
+  const linked=OM.linked[r.symbol]||r.linked||nxCacheGet(r.symbol);
+  return linked&&discFresh(linked.fetchedAt,NX_BUDGET.evidenceCacheMs,now)?linked:null;
 }
 function discoverSignal(raw,evidence,phase,now=Date.now()){
   const sym=raw.symbol,cur=curOf(sym),demo=OM.demo||GEN.demo;
@@ -2340,20 +2504,27 @@ function discoverSignal(raw,evidence,phase,now=Date.now()){
   if(phase==="waiting"||phase==="checking"){
     const setup={BUY_NOW:"Daily price in zone",BUY_THE_DIP:"Watch for a pullback",HOLD:"Sideways setup",
       WAIT:"Wait for confirmation",SELL:"Weak daily trend",TRIM:"Review position"}[r.code]||"Price only";
-    return signal("pending",phase==="checking"?"Checking":"In queue",setup+" · evidence pending");
+    return signal("pending",phase==="checking"?"Checking":"Queued",setup+" · evidence pending (budgeted, progressive)");
   }
   if(phase==="failed"||!linked)return signal("blocked",phase==="expired"?"Check expired":"No evidence","Retry news and filings before considering an entry.");
-  if(decision.vetoed){
+  const authority=nxForResult(r,linked,{agentsAgainst:report.agents?report.agents.against:0,
+    cash:r.sizingCash,shares:r.sizing?r.sizing.shares:null});
+  item.authority=authority;
+  if(authority.verdict==="INSUFFICIENT EVIDENCE"||authority.verdict==="NO QUALIFYING OPPORTUNITY"){
     const labels={news:"news",social:"social",insider:"insiders",events:"filings",fundamentals:"fundamentals"};
     const missing=(linked.components||[]).filter(x=>x.applicable!==false&&!Number.isFinite(x.score))
       .map(x=>labels[x.key]||x.label).filter(Boolean);
-    return signal("blocked","Blocked",c.coverage===null?"Coverage unknown.":
-      "Below 50% coverage"+(missing.length?" · missing "+missing.join(", "):"."));
+    return signal("blocked","Blocked — insufficient evidence",
+      authority.reasons.join(" ")+(missing.length?" Missing: "+missing.join(", ")+".":""));
   }
-  if(report.code==="SELL")return signal("risk","Avoid","Weak daily trend. Wait for a recovery.");
-  if(decision.verdict!=="PAPER CANDIDATE — UNTESTED")
-    return signal("watch","Watch",c.coverage<70?c.coverage+"% coverage · 70% needed for a candidate":
-      c.linkedScore===null?"Waiting for scored evidence.":"Evidence "+c.linkedScore+"/100 · 60 needed");
+  if(authority.verdict!=="PAPER CANDIDATE — UNTESTED"&&decision.vetoed&&
+     !decision.vetoCodes.every(code=>code==="COVERAGE")){
+    return signal("blocked","Blocked — SENTINEL",decision.reasons.join(" "));
+  }
+  if(report.code==="SELL"||authority.verdict.startsWith("AVOID"))return signal("risk","Avoid","Weak daily trend. Wait for a recovery.");
+  if(authority.verdict!=="PAPER CANDIDATE — UNTESTED")
+    return signal("watch",authority.verdict==="RESEARCH WATCH — NOT EXECUTABLE"?"Research watch":"Research only",
+      c.coverage+"% coverage ("+authority.attainablePct+"% of "+authority.attainable+"% attainable) · execution blocked: "+authority.reasons.join(" "));
   if(!["strong","reported"].includes(report.gate.level))return signal("blocked","Blocked",report.gate.reason);
   if(r.stretched||report.code==="WAIT")return signal("watch","Wait","Stretched · watch for a pullback to "+zone+".");
   if(report.code==="HOLD")return signal("watch",r.holder?"Hold":"Watch","GENESIS passed. Daily timing is still mixed.");
@@ -2366,8 +2537,8 @@ function discoverSignal(raw,evidence,phase,now=Date.now()){
 function sortSignals(a,b){
   const rank={entry:0,risk:1,watch:2,pending:3,blocked:4};
   // The legacy score is never the ranking input for combined signals.
-  return rank[a.kind]-rank[b.kind]||(b.c.coverage??-1)-(a.c.coverage??-1)||
-    (b.c.linkedScore??-1)-(a.c.linkedScore??-1)||a.sym.localeCompare(b.sym);
+  return rank[a.kind]-rank[b.kind]||nxRank(b.authority)-nxRank(a.authority)||
+    (b.c.coverage??-1)-(a.c.coverage??-1)||a.sym.localeCompare(b.sym);
 }
 function currentDiscover(scan){
   return view==="discover"&&discoverResults===scan&&!scan.controller.signal.aborted;
@@ -2406,8 +2577,11 @@ function queueDiscover(scan){
     (typeof navigator!=="undefined"&&navigator.onLine===false))return;
   const pending=[...scan.signals.values()].filter(x=>x.canCheck&&x.phase==="waiting");
   if(!pending.length)return;
+  if(scan.budgetUsed>=NX_BUDGET.evidencePerScan&&!scan.next){scan.budgetPaused=true;paintSoon(scan);return;}
+  scan.budgetPaused=false;
   const priority=m=>scan.next===m.sym?0:holdingFor(m.sym)?1:S.watchlist.includes(m.sym)?2:
-    S.setups.some(s=>s.sym===m.sym)?3:4;
+    S.setups.some(s=>s.sym===m.sym)?3:["BUY_NOW","BUY_THE_DIP"].includes(m.r.legacyCode||m.r.code)?4:
+    ["SELL","TRIM"].includes(m.r.legacyCode||m.r.code)?5:6;
   const m=pending.sort((a,b)=>priority(a)-priority(b))[0];
   const wait=Math.max(scan.after,scan.cooldown)-Date.now();
   if(wait>0){
@@ -2416,7 +2590,7 @@ function queueDiscover(scan){
   }
   const sym=m.sym,ctl=new AbortController();
   if(scan.next===sym)scan.next="";
-  scan.running.set(sym,ctl);scan.after=Date.now()+1500;
+  scan.running.set(sym,ctl);scan.after=Date.now()+NX_BUDGET.minGapMs;scan.budgetUsed=(scan.budgetUsed||0)+1;scan.evidenceStartedAt=scan.evidenceStartedAt||Date.now();
   setDiscoverRow(scan,scan.rows.get(sym),null,"checking");paintSoon(scan);
   // Yield between issuers. Price scans keep progressing during slow or failed research.
   checkDiscoverEvidence(scan,sym,ctl);
@@ -2427,9 +2601,10 @@ async function checkDiscoverEvidence(scan,sym,ctl){
   try{linked=await fetchLinked(sym,ctl.signal,scan.force.delete(sym));}catch{}
   if(!currentDiscover(scan)||ctl.signal.aborted||scan.running.get(sym)!==ctl)return;
   scan.running.delete(sym);
+  if(linked&&linked.coverage)nxCacheSet(sym,linked);
   setDiscoverRow(scan,scan.rows.get(sym),linked,linked?"done":"failed");
   if(!linked?.coverage){
-    if(++scan.misses>=3){scan.cooldown=Date.now()+60000;scan.misses=0;}
+    if(++scan.misses>=NX_BUDGET.missesBeforeCooldown){scan.cooldown=Date.now()+NX_BUDGET.cooldownMs;scan.misses=0;}
   }else scan.misses=0;
   paintSoon(scan);queueDiscover(scan);
 }
@@ -2512,12 +2687,12 @@ function renderDiscover(){
     <div id="screener" hidden>
     <label><b>Order</b><select id="discOrder">
       <option value="mine" ${S.order==="mine"?"selected":""}>Pinned first, then signals</option>
-      <option value="score" ${S.order==="score"?"selected":""}>Daily score only</option></select></label>
+      <option value="score" ${S.order==="score"?"selected":""}>Authority order (legacy score retired)</option></select></label>
     <label><b>Sector</b><select id="discSector">
       ${["ALL","Tech","Banks","Finance","Energy","Consumer","Health","Crypto","Materials","Industrials","Transport","Telecom","Utilities","Insurance","ETF"].map(s=>
         `<option value="${s}" ${discoverSector===s?"selected":""}>${s==="ALL"?"All sectors":s}</option>`).join("")}</select></label>
-    <label><b>Minimum daily score</b> (0–100)<input id="scrScore" type="number" inputmode="numeric" min="0" max="100" value="${+S.screener.minScore||0}"></label>
-    <label><b>Daily setup</b><select id="scrVerdict">
+    <label><b>Minimum legacy score — research-only filter</b> (0–100)<input id="scrScore" type="number" inputmode="numeric" min="0" max="100" value="${+S.screener.minScore||0}"></label>
+    <label><b>Daily setup (legacy, research-only)</b><select id="scrVerdict">
       ${["ANY",...Object.keys(DISC_SETUP)].map(v=>`<option value="${v}" ${S.screener.verdict===v?"selected":""}>${DISC_SETUP[v]||"Any setup"}</option>`).join("")}</select></label>
     <label><b>Maximum price</b> (0 = no limit)<input id="scrPrice" type="number" inputmode="decimal" min="0" value="${+S.screener.maxPrice||0}"></label>
     <button type="button" class="primary wide" id="scrApply">Apply filters</button>
@@ -2527,7 +2702,7 @@ function renderDiscover(){
     <div id="discPicks"></div>
     <details id="discPins"><summary>Pinned watchlist</summary><div id="discPinned"></div></details>
     <details><summary>How these signals work</summary>
-      <p>GENESIS checks the evidence. A paper candidate needs at least 70% coverage, an evidence score of 60/100 or more and no risk veto. Coverage measures the weight of sources with usable data.</p>
+      <p>NEXUS is the single verdict authority. Canada attainable coverage is 40% (news+social; SEDI/SEDAR+ have no free source), so Canadian names can be Research watch but execution stays blocked until absolute coverage reaches 70%. Evidence checks are budgeted (24 per scan, max 2 concurrent, cached 30 min) — the rest stay Queued, grouped, instead of firing hundreds of relay requests.</p>
       <p>Command Centre checks the daily setup, price zone and risk. A paper entry needs both checks to pass. Watch means wait for evidence or timing. Risk flags weakness or a stop to review. Blocked means a safety check failed. All includes stocks waiting for research.</p>
       <p>Quoted prices may move separately. Daily signals use the dated bars in Signal details. Results are experimental and never place orders.</p>
     </details>
@@ -2548,6 +2723,7 @@ function renderDiscover(){
   $("discPause").addEventListener("click",()=>{
     const scan=discoverResults;
     scan.paused=!scan.paused;
+    if(!scan.paused){scan.budgetUsed=0;scan.budgetPaused=false;}
     if(scan.paused)pauseDiscover(scan);
     else {checkDiscoverAge();queueDiscover(scan);}
     paintPicks();
@@ -2596,7 +2772,7 @@ async function scanDiscover(mkt,mode="resume"){
   const symbols=[...new Set(tracked.concat(PRESETS[mkt]))];
   const pending=[],now=Date.now();
   const scan={mkt,total:symbols.length,mode,rows:new Map(),signals:new Map(),running:new Map(),
-    controller:new AbortController(),force:new Set(),frame:0,timer:0,after:0,cooldown:0,misses:0,paused:false,next:"",selected:""};
+    controller:new AbortController(),force:new Set(),frame:0,timer:0,after:0,cooldown:0,misses:0,paused:false,next:"",selected:"",budgetUsed:0,budgetPaused:false,startedAt:Date.now(),requestsAtStart:NX_STATS.requests};
   for(const sym of symbols){
     if(mode==="refresh")delete scanCache[sym];
     const cached=scanCache[sym];
@@ -2609,7 +2785,7 @@ async function scanDiscover(mkt,mode="resume"){
   const cancelled=()=>!currentDiscover(scan);
   paintPicks();queueDiscover(scan);
   if(!pending.length)return;
-  await scanMany(pending,{concurrency:4,range:"1y",force:mode!=="resume",isCancelled:cancelled,signal:scan.controller.signal,
+  await scanMany(pending,{concurrency:NX_BUDGET.concurrent,range:"1y",force:mode!=="resume",isCancelled:cancelled,signal:scan.controller.signal,
     onResult:(result,index)=>{
       if(cancelled())return;
       acceptDaily(scan,{...result,symbol:pending[index]});
@@ -2666,15 +2842,16 @@ function paintPicks(){
     GEN.control.killSwitch?"The GENESIS kill switch is on.":
     !rows.length&&(filtered||discoverGroup!=="all")?"Try All or clear your filters.":
     "Signals use daily prices. Quotes update separately.";
-  $("discChecks").textContent=!eligible.length?(partial?"Waiting for daily prices":"No stocks eligible for research"):"Research "+(eligible.length-waiting)+"/"+eligible.length+
+  $("discChecks").textContent=(scan.budgetPaused?"Evidence budget reached ("+NX_BUDGET.evidencePerScan+" checks) — "+waiting+" queued, tap Resume for next batch · requests this scan "+(NX_STATS.requests-scan.requestsAtStart)+" · ":"")+(!eligible.length?(partial?"Waiting for daily prices":"No stocks eligible for research"):"Research "+(eligible.length-waiting)+"/"+eligible.length+
     (scan.paused?" · Paused":waiting&&cooling?" · Retrying in a minute":waiting?" · "+waiting+" pending":
-    partial?" · Scanning":" · Finished");
-  $("discPause").hidden=!waiting&&!partial;
-  $("discPause").textContent=scan.paused?"Resume":"Pause";
+    partial?" · Scanning":" · Finished"));
+  $("discPause").hidden=!waiting&&!partial&&!scan.budgetPaused;
+  $("discPause").textContent=scan.budgetPaused?"Resume next batch":scan.paused?"Resume":"Pause";
   const pinned=m=>S.watchlist.includes(m.sym);
-  rows.sort((a,b)=>S.order==="score"?(b.r.score??-1)-(a.r.score??-1)||sortSignals(a,b):
-    Number(pinned(b))-Number(pinned(a))||sortSignals(a,b));
-  paintSignalList(host,rows,partial?"Checking prices…":discoverGroup==="entry"?
+  rows.sort((a,b)=>Number(pinned(b))-Number(pinned(a))||sortSignals(a,b)); /* legacy score never orders */
+  const groupedBlocked=discoverGroup==="all"&&rows.filter(m=>m.kind==="blocked").length>12;
+  const shownRows=groupedBlocked?rows.filter(m=>m.kind!=="blocked").concat(rows.filter(m=>m.kind==="blocked").slice(0,12)):rows;
+  paintSignalList(host,shownRows,partial?"Checking prices…":discoverGroup==="entry"?
     (busy?"No confirmed paper entries yet.":"No paper entries match."):"No results match your filters.");
   $("discPins").hidden=!S.watchlist.length;
   paintSignalList($("discPinned"),all.filter(pinned).sort(sortSignals),partial?"Checking pins…":"No pins in this market.");
@@ -2700,7 +2877,7 @@ function signalCard(m){
       <span><b>${esc(sym)}</b><small>${esc(tag+name)}</small></span>
       <span class="end">${quoteSlot(r)}</span>
     </button>
-    <div class="discFacts">${signalBadge(m)}<small>${esc(coverage)}</small></div>
+    <div class="discFacts">${signalBadge(m)}<small>${esc(coverage)}${m.authority?" · "+m.authority.attainablePct+"% of attainable":""}</small></div>
     <p class="discReason">${esc(m.why)}</p>
     ${!r.stale&&setup&&m.kind!=="pending"?`<small class="discSetup">Daily · ${esc(m.kind==="entry"?quotePrice(r.price,curOf(sym)):setup)} · ${esc(r.date)}</small>`:""}
     <div class="discFooter"><button type="button" class="link" data-why="${esc(sym)}" aria-haspopup="dialog">Signal details →</button>
@@ -3296,7 +3473,7 @@ function linkedHtml(r){
   }).join("");
   const summary=L.composite===null?"<b>Price only · "+r.score+"/100</b> · 0% coverage. No linked evidence qualified for scoring.":
     "<b>Linked score "+L.composite+"/100</b> · "+L.coverage+"% coverage. Research carries "+r.linkedWeight+
-    "% of the final score (price "+r.techScore+"/100 → final "+r.score+"/100).";
+    "% beside the legacy score (research-only, IC~0; price "+r.techScore+"/100 → legacy "+r.score+"/100). NEXUS authority above is the verdict.";
   return header+'<p class="muted">'+esc(r.symbol)+(L.company?" · "+esc(L.company):"")+'</p><p>'+summary+
     '</p><small>Coverage shows how much of the weighted research has usable data.'+
     (L.etf?' ETF coverage uses news and social posts only.':' Manual checks and background documents are excluded from the score.')+"</small>"+rows+
@@ -3626,7 +3803,7 @@ function paintResearch(r){
     '<button type="button" id="saveSetupBtn" style="flex:1">Save setup (alert me)</button></div>'+
     '<button type="button" class="wide" id="addHoldBtn" style="margin-top:10px">'+(h?"Edit my holding":"Add as holding")+"</button>"+
   "</section>"+
-  linkedHtml(r)+
+  nxHtml(r)+nxPlanSvg(r)+linkedHtml(r)+
   '<details class="panel" id="planChart"><summary>Daily plan chart · zones and targets</summary>'+
     '<canvas class="chart" id="rChart" role="img" aria-label="'+esc(chartText(r))+'"></canvas>'+
     '<p><small>'+esc(chartText(r))+' The gold line shows the 50-day average. The plan uses daily history only.</small></p></details>'+
@@ -3801,6 +3978,30 @@ function planEvents(){
     events.push({date:it.date,label:it.label,amount:it.amount,balance:bal});
   });
   return{events:events,lowest:lowest,lowestNoPay:lowestNoPay,endBalance:bal};
+}
+
+function renderNexus(){
+  const known=omKnownResults().slice().sort((a,b)=>rankScore(b)-rankScore(a));
+  const lead=known[0]||null;
+  const secs=Math.max(1,Math.round((Date.now()-NX_STATS.startedAt)/1000));
+  $("view").innerHTML="<h1>NEXUS</h1>"+
+   '<section class="panel"><p class="eyebrow">Single verdict authority · '+esc(NEXUS_VERSION)+'</p>'+
+   '<p>Every surface — Today, Discover, Research, Portfolio, Command Centre, GENESIS — consumes this one verdict. '+
+   'Research eligibility is separate from execution eligibility. SENTINEL veto is final. '+
+   'The legacy composite score (IC~0, failed validation) is research-only context: it never classifies, ranks or gates.</p>'+
+   '<div class="kv"><span>Canada attainable coverage</span><b>40% news+social</b></div>'+
+   '<div class="kv"><span>Execution bar</span><b>70% coverage + linked ≥60 + zone + sizing</b></div>'+
+   '<div class="kv"><span>Discover evidence budget</span><b>'+NX_BUDGET.evidencePerScan+' checks/scan · max '+NX_BUDGET.concurrent+' concurrent · '+(NX_BUDGET.minGapMs/1000)+'s gap · 30-min cache</b></div>'+
+   '<div class="kv"><span>Requests this session</span><b>'+NX_STATS.requests+' ('+NX_STATS.failed+' failed) in '+secs+'s</b></div>'+
+   '<p class="muted"><small>Paper only. No proven edge. Promote nothing. Verdicts expire 10 minutes after evidence was fetched.</small></p></section>'+
+   (lead?nxHtml(lead)+nxPlanSvg(lead):'<section class="panel"><p class="muted">No stock loaded yet — run Discover or search in Research; the authority verdict and hypothetical plan chart will appear here.</p></section>')+
+   (known.length>1?'<section class="panel"><h2 style="margin-top:0">Loaded names — authority order</h2>'+
+     known.slice(0,18).map(r=>stockRow(r,"")).join("")+"</section>":"")+
+   '<button type="button" class="wide" id="nxPlanBtn">Open Plan (paydays, cash plan, journal) →</button>'+
+   '<button type="button" class="wide" id="nxGenBtn" style="margin-top:10px">Open GENESIS paper lab →</button>';
+  $("nxPlanBtn").addEventListener("click",()=>go("plan"));
+  $("nxGenBtn").addEventListener("click",()=>go("genesis"));
+  bindOpenRows($("view"));
 }
 function renderPlan(){
   const p=S.plan;
@@ -4046,13 +4247,14 @@ function omegaFinding(f){
     else if(f.stale||/stale|saved snapshot|saved history|cached/.test(hay))kind="stale";
     else if(f.score!==null&&f.score!==undefined&&isFinite(f.score)&&f.score<=35)kind="negative";
     else if(f.score!==null&&f.score!==undefined&&isFinite(f.score)&&f.score>=45&&f.score<=55)kind="neutral";
-    else kind="confirmed";
+    else if(/sec |form 4|8-k|10-k|10-q|xbrl|edgar/.test(hay))kind="confirmed";
+    else kind="reported";
   }
   var labels={"confirmed":"Confirmed / filed","rumor":"Rumor — unverified","denied":"Denied / correction",
     "delayed-13f":"13F — delayed (quarterly lag)","unavailable":"Unavailable — not negative",
-    "stale":"Stale — labelled","neutral":"Neutral","negative":"Negative evidence"};
+    "stale":"Stale — labelled","neutral":"Neutral","negative":"Negative evidence","reported":"Reported — unverified"};
   var conf={"confirmed":"High","denied":"High","delayed-13f":"Medium (old by design)",
-    "rumor":"Low","unavailable":"None","stale":"Low–medium","neutral":"Medium","negative":"Medium"}[kind];
+    "rumor":"Low","unavailable":"None","stale":"Low–medium","reported":"Low–medium","neutral":"Medium","negative":"Medium"}[kind];
   var impact=f.impact||(kind==="unavailable"?"No impact scored — coverage reduced instead":
     kind==="rumor"?"Watch only — never scored as fact":
     kind==="delayed-13f"?"Context only — positions may already have changed":
@@ -4236,8 +4438,9 @@ function omegaReport(r,linked,profile){
   var rr=omegaRiskReward(r.plan);
   var pullback={low:r.plan.zoneLow,high:r.plan.zoneHigh};
   return{ok:true,symbol:r.symbol,price:r.price,date:r.date,score:r.score,techScore:r.techScore,
-    headline:gate.level==="insufficient"?"INSUFFICIENT EVIDENCE":r.headline,
-    engineHeadline:r.headline,code:r.code,why:r.why,gate:gate,coverage:coverage,
+    headline:(r.authority||nxForResult(r,linked)).verdict,
+    engineHeadline:r.legacyHeadline||r.headline,code:r.code,why:r.why,gate:gate,coverage:coverage,
+    authority:r.authority||nxForResult(r,linked),
     confidence:Math.min(r.confidence||100,gate.confidenceCap),
     entry:{now:r.code==="BUY_NOW"?r.price:null,zoneLow:r.plan.zoneLow,zoneHigh:r.plan.zoneHigh,ref:r.plan.entryRef},
     pullback:pullback,support:r.ind?r.ind.support:null,resistance:r.ind?r.ind.resistance:null,
@@ -4257,10 +4460,10 @@ function omegaOpportunities(results){
     var inZone=r.price>=r.plan.zoneLow&&r.price<=r.plan.zoneHigh;
     var nearZone=!inZone&&r.price>r.plan.zoneHigh&&r.price<=r.plan.zoneHigh*1.03;
     return{result:r,inZone:inZone,nearZone:nearZone,
-      tag:r.code==="BUY_NOW"?"Actionable now":inZone?"In buy zone":nearZone?"Near buy zone":
+      tag:r.authority?r.authority.verdict:inZone?"In buy zone":nearZone?"Near buy zone":
         r.code==="BUY_THE_DIP"?"Wait for pullback":r.stretched?"Stretched — do not chase":"Watch"};
-  }).filter(function(x){return x.result.score>=45||x.inZone;})
-    .sort(function(a,b){return (b.inZone-a.inZone)||(b.result.score-a.result.score);});
+  }).filter(function(x){var a=x.result.authority;return (a&&a.research!=="INSUFFICIENT"&&a.research!=="BLOCKED")||x.inZone;})
+    .sort(function(a,b){return nxRank(b.result.authority)-nxRank(a.result.authority);});
 }
 function omegaAlertBuckets(inbox){
   var b={unread:0,verdict:[],zone:[],stop:[],target:[],payday:[],price:[],other:[]};
@@ -4295,8 +4498,13 @@ const _analyseSymbol=analyseSymbol;
 analyseSymbol=async function(sym,opts){const r=await _analyseSymbol(sym,opts);
   if(r&&!r.error&&!r.imported){OM.results[r.symbol]=r;OM.lastSym=r.symbol;if(r.linked)OM.linked[r.symbol]=r.linked;}return r;};
 const _fetchLinked=fetchLinked;
-fetchLinked=async function(sym,signal,force){const L=await _fetchLinked(sym,signal,force);
-  if(L&&!signal?.aborted)OM.linked[sym]=L;return L;};
+fetchLinked=async function(sym,signal,force){
+  const key=sym+"|"+(force?"force":"cached");
+  if(!force&&NX_INFLIGHT.has(key))return NX_INFLIGHT.get(key);
+  const p=(async()=>{const L=await _fetchLinked(sym,signal,force);
+    if(L&&!signal?.aborted){OM.linked[sym]=L;if(L.coverage)nxCacheSet(sym,L);}return L;})();
+  if(!force){NX_INFLIGHT.set(key,p);p.finally(()=>NX_INFLIGHT.delete(key));}
+  return p;};
 function omTracked(){return [...new Set(S.watchlist.concat(S.holdings.map(h=>h.sym),S.setups.map(x=>x.sym)))];}
 function omKnownResults(){
   const map={};
@@ -4315,13 +4523,13 @@ function omFindingHtml(f){
     '<p class="om-meta">Source: '+esc(f.source)+" · Date: "+esc(f.date)+"<br>Impact: "+esc(f.impact)+'</p></div>';
 }
 function omHeatHtml(results,title){
-  const rows=(results||[]).filter(r=>r&&!r.error).slice().sort((a,b)=>b.score-a.score).slice(0,18);
+  const rows=(results||[]).filter(r=>r&&!r.error).slice().sort((a,b)=>rankScore(b)-rankScore(a)).slice(0,18);
   if(!rows.length)return '<section class="panel"><h2 style="margin-top:0">'+esc(title||"Heatmap")+'</h2><p class="muted">No scored names loaded yet. Run Discover or check tracked names — empty is labelled, never filled with invented tiles.</p></section>';
   return '<section class="panel" aria-label="Heatmap"><h2 style="margin-top:0">'+esc(title||"Heatmap")+'</h2>'+
     '<div class="om-heat">'+rows.map(r=>'<button type="button" class="om-cell '+omegaHeatClass(r.score)+'" data-open="'+esc(r.symbol)+
-      '" aria-label="'+esc(r.symbol)+" score "+r.score+" "+esc(r.headline)+'"><b>'+esc(r.symbol)+'</b><span class="sc">'+r.score+
-      '</span><small>'+esc(r.headline)+" · "+money(r.price,curOf(r.symbol))+(r.stale?" · STALE":"")+"</small></button>").join("")+"</div>"+
-    '<p class="muted"><small>Green ≥68 strong · ≥58 good · amber 45–57 mixed · red &lt;45 weak. Tap a tile for Research.</small></p></section>';
+      '" aria-label="'+esc(r.symbol)+" "+esc(r.headline)+'"><b>'+esc(r.symbol)+'</b><span class="sc">'+(r.authority?r.authority.attainablePct+"%":"—")+
+      '</span><small>'+esc(r.headline)+" · legacy "+r.score+" research-only · "+money(r.price,curOf(r.symbol))+(r.stale?" · STALE":"")+"</small></button>").join("")+"</div>"+
+    '<p class="muted"><small>Ordered by NEXUS authority; % = coverage of attainable. Legacy score is research-only and never ranks. Tap a tile for Research.</small></p></section>';
 }
 function omNav(current){
   const items=[["omega","Command"],["omega-radar","Smart Money"],["omega-scanner","Scanner"],
@@ -4706,7 +4914,8 @@ function omInit(){
     const mk=(symbol,price,score,code,headline,stale)=>{
       const plan={zoneLow:price*0.94,zoneHigh:price*0.98,entryRef:price*0.96,stop:price*0.90,
         target1:price*1.12,target2:price*1.22,riskPerShare:price*0.06};
-      return{symbol,price,date:"2026-12-24",bars:260,score,techScore:score,code,headline,stale:!!stale,
+      const _auth=nxAuthority({symbol,legacyCode:code,legacyHeadline:headline,legacyScore:score,coverage:null,linkedScore:null,bars:260});
+      return{symbol,price,date:"2026-12-24",bars:260,score,techScore:score,code,legacyCode:code,legacyHeadline:headline,headline:_auth.verdict,authority:_auth,stale:!!stale,
         why:"Synthetic demo reasoning for "+symbol+" — not live data.",confidence:80,stretched:code==="WAIT",
         holder:false,parts:[{key:"Trend",score:20,max:25,notes:["Above 50DMA (demo)"]},
           {key:"Momentum",score:15,max:20,notes:["RSI 61 (demo)"]},{key:"Volume",score:7,max:10,notes:["Normal volume (demo)"]},
@@ -4742,7 +4951,7 @@ function omInit(){
 /* GENESIS core — EXPERIMENTAL/PAPER ONLY, deterministic, Node-testable.
    Implements spec/genesis-spec.json (single source of truth). Parity: spec/parity-vectors.json.
    Original engine FAILED validation (-28% vs +128.7%). Default: NO QUALIFYING OPPORTUNITY. */
-var GENESIS_VERSION="genesis-live-3 · Discover signals";
+var GENESIS_VERSION="nexus-1 · single verdict authority (from genesis-live-3)";
 var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
 var GENESIS_SERVICES=[
  ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
@@ -4967,12 +5176,12 @@ function renderGenesis(){
    '<form id="genForm"><label><b>Ticker (e.g. NVDA, SHOP.TO, RY.TO)</b>'+
    '<input id="genSym" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+esc(sym)+'" placeholder="NVDA"></label>'+
    '<button type="submit" class="primary wide">Fetch live research</button></form>'+
-   '<div class="gen-verdict '+(d.verdict.indexOf("NO ")===0?"gen-no":"gen-ok")+'">'+esc(d.verdict)+'</div>'+
+   '<div class="gen-verdict '+(d.verdict.indexOf("NO ")===0?"gen-no":"gen-ok")+'">'+esc(ctx.result?nxForResult(ctx.result,ctx.linked).verdict:d.verdict)+'</div>'+
    '<p>'+esc(sym?sym+": ":"")+esc(d.reasons.join(" "))+'</p><p class="muted">'+esc(d.note)+'</p>'+
    '<div class="kv"><span>Bars / coverage / linked</span><b>'+(c.bars===null?"unavailable":c.bars)+
     ' / '+(c.coverage===null?"unavailable":Math.round(c.coverage)+"%")+
     ' / '+(c.linkedScore===null?"unavailable":Math.round(c.linkedScore))+'</b></div>'+
-   '<div class="kv"><span>Legacy score (record only)</span><b>'+(c.score===null?"unavailable":c.score)+'</b></div>'+
+   '<div class="kv"><span>Legacy score (research-only, IC~0)</span><b>'+(c.score===null?"unavailable":c.score)+'</b></div>'+(ctx.result?nxHtml(ctx.result,ctx.linked)+nxPlanSvg(ctx.result):"")+
    (ctx.result?'<div class="kv"><span>Price</span><b>'+esc(money(ctx.result.price,curOf(sym)))+
      (ctx.result.stale?" · STALE/snapshot":"")+' · '+esc(ctx.result.date||"")+'</b></div>':"")+
    '</section>'+
@@ -5093,7 +5302,7 @@ function genInit(){
   const header=document.querySelector("header.top");
   if(header&&!$("genesisBanner")){
     const bar=document.createElement("div");bar.id="genesisBanner";bar.className="gen-banner";
-    bar.innerHTML="<b>GENESIS · EXPERIMENTAL · PAPER ONLY · UNTESTED</b> — original engine failed validation (-28% vs +128.7%). Not advice. Tap <b>G</b> for GENESIS.";
+    bar.innerHTML="<b>GENESIS · EXPERIMENTAL · PAPER ONLY · UNTESTED</b> — original engine failed validation (-28% vs +128.7%). Not advice. Tap <b>G</b> for GENESIS · NEXUS tab is the single verdict authority.";
     header.insertAdjacentElement("afterend",bar);}
   const viewEl=$("view");
   if(viewEl&&window.MutationObserver){
@@ -5108,11 +5317,25 @@ function genInit(){
       const btn=$("genesisEntryBtn");if(btn)btn.addEventListener("click",()=>go("genesis"));
       busy=false;
     }).observe(viewEl,{childList:true});}
+  if(/#nexus-demo/.test(location.hash)){
+    GEN.demo=true;OM.demo=true;
+    const demoR={symbol:"SHOP.TO",price:257.88,date:"2026-12-24",bars:260,score:76,techScore:77,
+     code:"BUY_NOW",legacyCode:"BUY_NOW",legacyHeadline:"BUY NOW",headline:"RESEARCH WATCH — NOT EXECUTABLE",
+     stale:false,why:"Synthetic demo — not live data.",confidence:60,holder:false,parts:[],sizingCash:0,sizing:null,
+     plan:{zoneLow:248,zoneHigh:257.88,entryRef:257.88,stop:229.01,target1:315,target2:360,riskPerShare:28.87},
+     source:"Synthetic demo data",linked:null};
+    const demoL={coverage:40,composite:62,fetchedAt:new Date(),components:[]};
+    demoR.linked=demoL;demoR.authority=nxForResult(demoR,demoL);
+    OM.results["SHOP.TO"]=demoR;OM.linked["SHOP.TO"]=demoL;GEN.sym="SHOP.TO";
+    const nxBar=document.createElement("div");nxBar.className="gen-banner";
+    nxBar.textContent="SYNTHETIC DEMO — labelled screenshot data, not live market data, not an iPhone capture.";
+    document.querySelector("header.top")?.insertAdjacentElement("afterend",nxBar);
+    setTimeout(()=>go("nexus"),60);}
   if(/#genesis-demo/.test(location.hash)){
     GEN.demo=true;OM.demo=true;
     if(!OM.results["NVDA"]){
       OM.results["NVDA"]={symbol:"NVDA",price:182,date:"2026-12-24",bars:260,score:74,techScore:74,
-       code:"BUY_NOW",headline:"BUY NOW",stale:false,why:"Synthetic demo — not live data.",
+       code:"BUY_NOW",legacyCode:"BUY_NOW",legacyHeadline:"BUY NOW",headline:"RESEARCH WATCH — NOT EXECUTABLE",stale:false,why:"Synthetic demo — not live data.",
        confidence:80,holder:false,parts:[],plan:{zoneLow:171,zoneHigh:178,entryRef:175,stop:164,
        target1:204,target2:222,riskPerShare:11},source:"Synthetic demo data",linked:null};
       OM.linked["NVDA"]={coverage:72,composite:68,components:[
