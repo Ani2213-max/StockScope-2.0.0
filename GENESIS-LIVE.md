@@ -1,5 +1,43 @@
 # StockScope GENESIS — live publish record & rollback
 
+## GENESIS live-2 · price charts · 2026-12-27
+
+[Open StockScope Research](https://ani2213-max.github.io/StockScope-2.0.0/#research) and select a listing.
+Interactive charts are bundled in the page and work with existing daily history and CSV imports.
+The chart includes candlesticks, line mode, volume, EMA 20, RSI 14 and MACD. Open **Daily plan chart**
+to view the original 50-day average, zone, stop and target.
+
+### Using the feed
+
+1. Choose **Connect live US prices** and enter a personal key from the [Finnhub dashboard](https://finnhub.io/dashboard). Never paste the key in an issue or commit.
+2. Keep one tab visible and open a US listing such as NVDA. **1m** groups trades received by that tab into one-minute candles. The first and resumed minutes can be incomplete. Gaps are left unfilled. **Live** requires an open socket and a trade within 90 seconds. The initial quote is a timestamped snapshot.
+3. Set **Price alert** to record the next qualifying trade in the inbox. Only one pending threshold per symbol is kept. Thresholds persist, but monitoring pauses while hidden, disconnected or offline. Reloading requires reconnecting.
+4. **5m** displays a separate delayed Yahoo series via public relays, refreshed about every 90 seconds in the foreground during the local session when available. **1M–2Y** use daily history. The latest daily candle can include observed trades. Existing daily volume is kept to avoid double counting. Canadian listings stay on delayed data and never lose their exchange suffix.
+
+The key lives in memory and goes directly to Finnhub via its WebSocket URL and HTTPS quote header.
+It may be visible in the device's network inspector. It is excluded from storage, public relays and exports.
+One connection covers up to 50 distinct US symbols, in order of current selection, alerts, holdings, pins and saved setups.
+A price update does not rewrite a daily score, the GENESIS paper ledger or any order. There is no brokerage connection.
+
+### Verification and rollback
+
+Run from the repository root with Node 22+ and Python 3.
+
+```sh
+node --test tests/*.cjs
+node genesis/tests/genesis.test.js
+python3 -m unittest discover -s genesis/tests
+cmp docs/index.html StockScope-Safari.html
+```
+
+WebKit and Chromium checks used simulated trades, fixture histories and an offline shell. Physical iPhone and personal-account feed verification remain separate.
+Both HTML files contain the unmodified TradingView Lightweight Charts 5.4.0 standalone production bundle
+(SHA-256 `c46c8cf0ece6dbb2c827220ac3c4f530b839766b3f87ec604c6e4a4587f48cbd`) and its notices.
+The service worker cache is `stockscope-genesis-live-2-charts`. To restore live-1, take both HTML files and
+`docs/sw.js` from `002099ce6bd9aea5c5f010bc23409c363c6d3ec1` on the Pages branch, give the restored worker a new cache name, and leave local records intact.
+
+## Previous release · GENESIS live-1
+
 **Live link:** https://ani2213-max.github.io/StockScope-2.0.0/
 **Authorization:** Ani, 2026-12-27 — "do everything": publish GENESIS experimental/paper to the live
 branch `feature/galaxy-infinity` (GitHub Pages `docs/`), honesty labels on, main untouched, no spend, no deletions.
