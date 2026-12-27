@@ -1,7 +1,7 @@
 {
-  "name": "StockScope OMEGA",
-  "short_name": "StockScope",
-  "description": "Verdict-first stock decision terminal for iPhone. Paper/educational only; delayed data.",
+  "name": "StockScope GENESIS (Experimental/Paper)",
+  "short_name": "GENESIS",
+  "description": "Experimental paper-only stock research. Original engine failed validation (-28% vs +128.7%); not advice, no broker.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

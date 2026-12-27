@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>StockScope GENESIS (Experimental/Paper)</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon.svg">
+<style>:root{--bg:#070b12;--card:#101827;--tx:#e8eef7;--mut:#93a4bb;--acc:#37d5c4;--warn:#ffb454;--bad:#ff6b6b;--line:#22314a}
+[data-theme=light]{--bg:#f4f7fb;--card:#fff;--tx:#12203a;--mut:#5a6b84;--acc:#0a8f80;--line:#d7e1ee}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,system-ui,sans-serif;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+header{padding:16px}h1{font-size:22px;margin:0;letter-spacing:.08em}h2{font-size:17px;margin:0 0 8px}
+.banner{margin:0 16px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;color:var(--warn);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 16px}
+.mut{color:var(--mut);font-size:13px}.verdict{font-size:20px;font-weight:700}.ok{color:var(--acc)}.no{color:var(--warn)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);
+padding-bottom:env(safe-area-inset-bottom);-webkit-overflow-scrolling:touch}
+nav button{flex:1 0 auto;background:none;border:0;color:var(--mut);padding:10px 8px;font-size:11px;letter-spacing:.04em;min-height:56px}
+nav button.on{color:var(--acc);font-weight:700}
+section{display:none}section.on{display:block}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+button.act{background:var(--acc);color:#04201c;border:0;border-radius:12px;padding:12px 16px;font-weight:700;width:100%;margin:6px 0}
+button.ghost{background:none;border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:10px 14px;width:100%;margin:6px 0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}.tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--mut)}
+/* GENESIS live polish: light theme completeness, safe-area, touch targets */
+[data-theme=light] body{background:var(--bg)}
+[data-theme=light] nav{background:var(--card)}
+button.act,button.ghost{min-height:48px}
+input,select{min-height:44px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<header><h1>STOCKSCOPE · GENESIS</h1><p class="mut">GENESIS live-1 (from genesis-rc1 b3235a8) · Galaxy navigation · research &amp; paper only</p></header>
+<p class="banner">EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker. Default answer: NO QUALIFYING OPPORTUNITY.</p>
+
+<section id="tab-HOME"><div class="card"><h2>Today</h2><div id="verdict"></div>
+<p class="mut">Enter a candidate under OPPORTUNITIES. Missing data is never neutral-filled; SENTINEL can veto anything.</p></div>
+<div class="card"><h2>9 services</h2><p class="mut">GENESIS PRIME · QUANTUM · SENTINEL · NEXUS · PULSE · RADAR · VAULT · CHRONOS · ARGUS — deterministic, labelled UNTESTED. Detail under INTELLIGENCE.</p></div></section>
+
+<section id="tab-OPPORTUNITIES"><div class="card"><h2>Candidate — live price + manual research inputs</h2>
+<p class="mut">Fetch live fills bars from Yahoo daily history via free relays (rotation, 429 cooldown, 10-min cache). Failure = UNAVAILABLE + SENTINEL data-error veto. Coverage/linked come from integrated research in the main live app; missing is never neutral-filled.</p>
+<button class="act" id="live-fetch">Fetch live price history (free relays)</button>
+<label>Symbol</label><input id="c-sym" value="DEMO" autocomplete="off">
+<label>Legacy score 0–100 (record only — IC~0, NOT a gate)</label><input id="c-score" type="number" inputmode="decimal" placeholder="optional, never gates">
+<label>Coverage %</label><input id="c-cov" type="number" inputmode="decimal" placeholder="missing = veto">
+<label>Bars of history</label><input id="c-bars" type="number" inputmode="numeric" placeholder="missing = veto">
+<label>Linked evidence score</label><input id="c-linked" type="number" inputmode="decimal" placeholder="missing = abstain">
+<label><input id="c-stale" type="checkbox" style="width:auto"> Data is stale / snapshot</label>
+<div id="votes"></div></div>
+<div class="card"><h2>RADAR scanner + alternatives</h2><div id="scan"></div></div>
+<div class="card"><h2>Institutional / news coverage</h2><div id="coverage"></div></div></section>
+
+<section id="tab-PORTFOLIO"><div class="card"><h2>VAULT profile — phone only</h2>
+<p class="mut">Stored in this phone's localStorage only. Never uploaded by this RC. Export under CONTROL.</p>
+<label>Cash CAD</label><input id="v-cash" type="number" inputmode="decimal">
+<label>Monthly contribution CAD</label><input id="v-monthly" type="number" inputmode="decimal">
+<label>Horizon months</label><input id="v-months" type="number" inputmode="numeric">
+<label>Goal CAD</label><input id="v-goal" type="number" inputmode="decimal">
+<label>Monthly income CAD</label><input id="v-income" type="number" inputmode="decimal">
+<label>Monthly expenses CAD</label><input id="v-expenses" type="number" inputmode="decimal">
+<label>Debt CAD</label><input id="v-debt" type="number" inputmode="decimal">
+<label>Holdings value CAD</label><input id="v-holdings" type="number" inputmode="decimal">
+<label>Max position % (SENTINEL cap)</label><input id="v-maxpos" type="number" inputmode="decimal">
+<label>Max paper drawdown % (SENTINEL)</label><input id="v-maxdd" type="number" inputmode="decimal">
+<button class="act" id="v-save">Save on this phone</button><div id="vault-out"></div></div></section>
+
+<section id="tab-INTELLIGENCE"><div class="card"><h2>Intelligence services</h2><div id="services"></div>
+<p class="mut">Simplified from 14 Phoenix agents to 9. Deterministic rules, no LLM. Each service shows a measurable metric under OPPORTUNITIES. Live price via free relays; linked coverage in integrated live app.</p></div></section>
+
+<section id="tab-GENESIS CHAT"><div class="card"><h2>GENESIS CHAT</h2>
+<p class="mut">Deterministic guidance from current state — not an LLM, no live data, cannot place trades.</p>
+<label>Ask: why / cash / sentinel / proven</label><input id="chat-in" autocomplete="off">
+<button class="act" id="chat-send">Ask GENESIS</button><p id="chat-out"></p></div></section>
+
+<section id="tab-PAPER LAB"><div class="card"><h2>Paper lab — frozen, prospective</h2><div id="paper-out"></div>
+<button class="act" id="paper-run">Record cash decision for all 5 portfolios</button>
+<p class="mut">Original / Phoenix / Genesis / Passive / Risk-matched run separately in the backend lab. Cash decisions are recorded explicitly; silence is not a decision.</p></div></section>
+
+<section id="tab-CONTROL"><div class="card"><h2>Control</h2>
+<label><input id="kill" type="checkbox" style="width:auto"> SENTINEL kill switch (vetoes everything)</label>
+<button class="ghost" id="theme">Toggle dark / light</button>
+<button class="ghost" id="export">Export backup (vault + ledger JSON)</button>
+<p class="mut">Gates: no spend/card, no broker, merge-to-main/hosting/deletions NOT approved. Ani authorized GENESIS experimental/paper on the live Pages branch 2026-12-27; rollback = prior live e9e496c (see genesis/GENESIS-LIVE.md). Backend code is local-only, not hosted.</p></div>
+<div class="card"><h2>Notifications</h2><div id="notify-out"></div>
+<label>Quiet from (Toronto)</label><input id="q-from" type="time">
+<label>Quiet to (Toronto)</label><input id="q-to" type="time">
+<button class="ghost" id="q-save">Save quiet hours on this phone</button></div></section>
+
+<nav id="nav" aria-label="Galaxy"></nav>
+<script>/* GENESIS core — EXPERIMENTAL/PAPER ONLY, deterministic, Node-testable.
+   Implements spec/genesis-spec.json (single source of truth). Parity: spec/parity-vectors.json.
+   Original engine FAILED validation (-28% vs +128.7%). Default: NO QUALIFYING OPPORTUNITY. */
+var GENESIS_VERSION="genesis-live-1 (from genesis-rc1 b3235a8)";
+var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
+var GENESIS_SERVICES=[
+ ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
+ ["QUANTUM","Forecast/uncertainty display — failed composite score is NOT a gate (IC~0)"],
+ ["SENTINEL","Risk veto — hard gate, can block any candidate"],
+ ["NEXUS","Data-source health, coverage, staleness"],
+ ["PULSE","News/social context, rumor-labelled, never a trigger"],
+ ["RADAR","Scanner — candidates and alternatives only"],
+ ["VAULT","Phone-only profile, sizing, $500-$1,000 realism"],
+ ["CHRONOS","Paper lab + hash-chained ledger (tamper-evident, NOT independent)"],
+ ["ARGUS","Evidence audit — missing/stale labels, parity checks"]];
+var GENESIS_PAPER_START_UTC="2026-12-27T08:15:03Z";
+var GENESIS_FROZEN={original:"decision-engine-v2 (FAILED VALIDATION)",phoenix:"phoenix-rc1 @ e20d5aa",
+ genesis:"genesis-rc1 (this spec)",passive:"index-hold reference","risk-matched":"genesis bar + tighter 10% position cap"};
+function gNum(x){return (typeof x==="number"&&isFinite(x))?x:null;}
+function gSentinel(r){r=r||{};var codes=[],reasons=[];
+ function add(c,m){codes.push(c);reasons.push(m);}
+ if(r.error)add("DATA_ERROR","Data error: "+r.error);
+ if(r.killSwitch)add("KILL_SWITCH","Kill switch ON in CONTROL.");
+ if((gNum(r.coverage)!==null&&(r.coverage<0||r.coverage>100))||(gNum(r.linkedScore)!==null&&(r.linkedScore<0||r.linkedScore>100)))add("INVALID_RANGE","Coverage/linked evidence must be 0-100.");
+ if(r.stale)add("STALE","Stale/snapshot data — refresh required.");
+ if(gNum(r.bars)===null||r.bars<60)add("BARS","Bars "+(gNum(r.bars)===null?"unknown":r.bars)+" (<60 gate).");
+ if(gNum(r.coverage)===null||r.coverage<50)add("COVERAGE","Coverage "+(gNum(r.coverage)===null?"unknown":Math.round(r.coverage)+"%")+" (<50% gate).");
+ var maxDD=gNum(r.maxDrawdownPct)===null?15:r.maxDrawdownPct;
+ if(gNum(r.drawdownPct)!==null&&r.drawdownPct>=maxDD)add("DRAWDOWN","Paper drawdown limit reached ("+r.drawdownPct+"% >= "+maxDD+"%).");
+ var maxPos=gNum(r.maxPositionPct)===null?25:r.maxPositionPct;
+ if(gNum(r.proposedPositionPct)!==null&&r.proposedPositionPct>maxPos)add("POSITION_CAP","Proposed position "+r.proposedPositionPct+"% exceeds cap "+maxPos+"%.");
+ return{veto:codes.length>0,codes:codes,reasons:reasons};}
+function gVotes(r){r=r||{};var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),sen=gSentinel(r),d=gDecision(r);
+ function v(n,st,why,ml,mv){return{name:n,stance:st,why:why,status:"UNTESTED",metricLabel:ml,metricValue:mv};}
+ var missing=["bars","coverage","linkedScore"].filter(function(k){return gNum(r[k])===null;});
+ return[
+  v("GENESIS PRIME",d.verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"NO QUALIFYING OPPORTUNITY","Coordinator; SENTINEL veto is final.","verdict",d.verdict),
+  v("QUANTUM","ABSTAIN","Composite score has IC~0 — displayed for record only, never a gate or rank.","legacy score (record only)",s===null?"unavailable":s),
+  v("SENTINEL",sen.veto?"VETO":"PASS",sen.reasons.join(" ")||"No veto trigger.","veto codes",sen.codes.length?sen.codes.join(","):"0 vetoes"),
+  v("NEXUS",c===null||c<50?"OPPOSE":c>=70?"SUPPORT":"ABSTAIN",c===null?"Coverage unknown.":"Coverage "+Math.round(c)+"%.","coverage %",c===null?"unavailable":Math.round(c)),
+  v("PULSE",l===null?"ABSTAIN":l>=60?"SUPPORT":l<40?"OPPOSE":"ABSTAIN",l===null?"No linked evidence — abstains.":"Linked score "+Math.round(l)+"; context only, never a trigger.","linked score",l===null?"unavailable":Math.round(l)),
+  v("RADAR",d.verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"ABSTAIN","Ranks by evidence coverage/linked evidence, never by failed score.","candidate bar","coverage>=70 & linked>=60: "+((c!==null&&c>=70&&l!==null&&l>=60)?"met":"not met")),
+  v("VAULT","ABSTAIN","Sizing from VAULT profile (phone-only).","position cap %",gNum(r.maxPositionPct)===null?25:r.maxPositionPct),
+  v("CHRONOS","ABSTAIN","Records decisions; does not predict.","paper elapsed days",gElapsedDays()),
+  v("ARGUS",r.stale||c===null||c<50?"OPPOSE":"SUPPORT",r.stale?"Stale evidence.":"Evidence labels present.","missing fields",missing.length?missing.join(","):"none")];}
+function gDecision(r){r=r||{};var sen=gSentinel(r);
+ if(sen.veto)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:true,vetoCodes:sen.codes,reasons:sen.reasons,
+  note:"SENTINEL veto. Doing nothing is a valid, often correct, answer.",version:GENESIS_VERSION};
+ var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),miss=[];
+ if(c===null||c<70)miss.push("coverage "+(c===null?"missing":Math.round(c)+"%")+" < 70%");
+ if(l===null||l<60)miss.push("linked "+(l===null?"missing (abstain ≠ support)":Math.round(l))+" < 60");
+ if(miss.length)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:false,vetoCodes:[],
+  reasons:["Below candidate bar: "+miss.join("; ")+"."],note:"No candidate cleared the bar. Paper-watch only.",version:GENESIS_VERSION};
+ return{verdict:"PAPER CANDIDATE — UNTESTED",vetoed:false,vetoCodes:[],
+  reasons:["Cleared SENTINEL + candidate bar. Still unproven: paper-trade and ledger it, do not fund it."],
+  note:GENESIS_BANNER,version:GENESIS_VERSION};}
+function gScan(list){var rows=(list||[]).map(function(r){var d=gDecision(r);
+  return{symbol:String(r.symbol||"?").toUpperCase(),score:gNum(r.score),coverage:gNum(r.coverage),linkedScore:gNum(r.linkedScore),verdict:d.verdict,vetoed:d.vetoed,reasons:d.reasons};});
+ rows.sort(function(a,b){var ca=a.coverage===null?-1:a.coverage,cb=b.coverage===null?-1:b.coverage;if(cb!==ca)return cb-ca;var la=a.linkedScore===null?-1:a.linkedScore,lb=b.linkedScore===null?-1:b.linkedScore;return lb!==la?lb-la:(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);});
+ var q=rows.filter(function(x){return x.verdict==="PAPER CANDIDATE — UNTESTED";});
+ return{ranked:rows,qualifying:q.map(function(x){return x.symbol;}),
+  alternatives:q.length?[]:["CASH — hold, record the cash decision",
+   "PASSIVE INDEX REFERENCE — the benchmark that won validation",
+   "WATCH — re-scan after fresh data, do not lower the bar"],
+  note:q.length?"Paper candidates only — untested.":"NO QUALIFYING OPPORTUNITY. Alternatives are the honest answer."};}
+function gVault(inp){inp=inp||{};var cash=Math.max(0,+inp.cashCAD||750),monthly=Math.max(0,+inp.monthlyCAD||0),months=Math.max(0,Math.floor(+inp.months||12));
+ if(inp.monthlyCAD===0)monthly=0; if(inp.cashCAD===0)cash=0;
+ var contributed=cash+monthly*months;
+ function fv(rate){var m=Math.pow(1+rate,1/12)-1,v=cash;for(var i=0;i<months;i++)v=v*(1+m)+monthly;return Math.round(v*100)/100;}
+ return{cashCAD:cash,monthlyCAD:monthly,months:months,contributedCAD:contributed,
+  scenarios:[{name:"Cash (0%)",valueCAD:fv(0)},{name:"Illustrative 5%/yr",valueCAD:fv(0.05)},
+   {name:"Illustrative 10%/yr (optimistic)",valueCAD:fv(0.10)},{name:"-20% drawdown year",valueCAD:fv(-0.20)}],
+  note:"Illustrative arithmetic, not a forecast. On $500-$1,000 contributions matter more than picks; whole shares, fees, spreads, FX reduce every number. Profile stays on this phone."};}
+function gSize(inp){inp=inp||{};var cash=+inp.cashCAD||0,priceCAD=+inp.priceCAD||0,
+ cap=gNum(inp.maxPositionPct)===null?25:inp.maxPositionPct;
+ if(!(priceCAD>0)||!(cash>0))return{ok:false,reason:"Enter cash and a CAD price."};
+ var budget=cash*cap/100,shares=Math.floor(budget/priceCAD);
+ return{ok:true,budgetCAD:Math.round(budget*100)/100,wholeShares:shares,costCAD:Math.round(shares*priceCAD*100)/100,
+  note:shares===0?"One whole share exceeds your "+cap+"% cap — that is the answer, not a reason to raise the cap.":"Whole shares only; cap "+cap+"% of cash."};}
+function gPaperTrade(inp){inp=inp||{};var cash=+inp.cashCAD||0,price=+inp.price||0,
+ shares=Math.floor(+inp.shares||0),fee=+inp.feeCAD||0,fxSpread=+inp.fxSpreadPct||0,
+ fx=+inp.fx||1.36,cur=inp.currency||"CAD",side=inp.side||"BUY";
+ if(!(price>0)||shares<=0||fee<0||fxSpread<0)return{ok:false,reason:"Enter a valid price, whole shares, and non-negative fee/spread."};
+ if(side==="SELL"&&gNum(inp.holdings)!==null&&shares>inp.holdings)return{ok:false,reason:"Paper sell exceeds holdings."};
+ var priceCAD=cur==="USD"?price*fx*(1+(side==="BUY"?fxSpread:-fxSpread)/100):price;
+ var gross=shares*priceCAD,total=side==="BUY"?gross+fee:gross-fee;
+ total=Math.round(total*100)/100;
+ if(side==="BUY"&&total>cash)return{ok:false,reason:"Paper cost $"+total.toFixed(2)+" CAD exceeds paper cash $"+cash.toFixed(2)+"."};
+ return{ok:true,side:side,shares:shares,priceCAD:Math.round(priceCAD*10000)/10000,totalCAD:total,
+  cashAfterCAD:Math.round((side==="BUY"?cash-total:cash+total)*100)/100,version:GENESIS_VERSION,
+  note:"Paper only. Fee + FX spread assumption included; real costs differ."};}
+function gHash(str){var h=5381;for(var i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(16);}
+function gLedgerAppend(ledger,entry){ledger=Array.isArray(ledger)?ledger.slice():[];
+ var prev=ledger.length?ledger[ledger.length-1].hash:"GENESIS";
+ var e={ts:entry.ts||new Date().toISOString(),portfolio:entry.portfolio||"genesis",
+  symbol:String(entry.symbol||"CASH").toUpperCase(),decision:String(entry.decision||"NO_TRADE_CASH"),
+  verdict:String(entry.verdict||"NO QUALIFYING OPPORTUNITY"),score:gNum(entry.score),
+  version:GENESIS_VERSION,prev:prev};
+ e.hash=gHash(JSON.stringify(e));ledger.push(Object.freeze(e));return ledger;}
+function gLedgerVerify(ledger){var prev="GENESIS";
+ for(var i=0;i<(ledger||[]).length;i++){var e=ledger[i];if(e.prev!==prev)return{ok:false,at:i,reason:"prev mismatch"};
+  var copy={ts:e.ts,portfolio:e.portfolio,symbol:e.symbol,decision:e.decision,verdict:e.verdict,score:e.score,version:e.version,prev:e.prev};
+  if(gHash(JSON.stringify(copy))!==e.hash)return{ok:false,at:i,reason:"hash mismatch — entry altered"};
+  prev=e.hash;}return{ok:true,count:(ledger||[]).length,
+  honesty:"Tamper-evident only against a separately kept head hash. NOT independent, NOT notarized."};}
+function gPaperPortfolios(){return Object.keys(GENESIS_FROZEN).map(function(k){
+ return{name:k,frozenVersion:GENESIS_FROZEN[k],startingCashCAD:1000,cashCAD:1000,positions:{},
+  startUTC:GENESIS_PAPER_START_UTC};});}
+function gElapsedDays(nowMs){var start=Date.parse(GENESIS_PAPER_START_UTC);
+ var ms=(nowMs||Date.now())-start;return Math.max(0,Math.round(ms/864000)/100);}
+
+/* --- GENESIS live completion: real-input mapping, coverage, VAULT, relays --- */
+function gCandidateFromLive(result,linked,vault){result=result||{};vault=vault||{};
+ return{symbol:String(result.symbol||"?").toUpperCase(),
+  score:gNum(result.score),bars:gNum(result.bars),stale:!!result.stale,
+  error:result.error?String(result.error):null,price:gNum(result.price),
+  coverage:linked?gNum(linked.coverage):null,
+  linkedScore:linked?gNum(linked.composite):null,
+  maxDrawdownPct:gNum(vault.maxDrawdownPct)===null?15:vault.maxDrawdownPct,
+  maxPositionPct:gNum(vault.maxPositionPct)===null?25:vault.maxPositionPct,
+  proposedPositionPct:gNum(result.proposedPositionPct)};}
+var GENESIS_COVERAGE_KEYS=[["news","Company news"],["social","Social sentiment (StockTwits)"],
+ ["insider","Insider / institutional (SEC Form 4, 13D/G; 13F delayed)"],
+ ["events","Filings & events (8-K, dilution)"],["fundamentals","Fundamentals (XBRL)"]];
+function gCoverageDisplay(linked,symbol){linked=linked||{};var comps=linked.components||[];
+ var rows=GENESIS_COVERAGE_KEYS.map(function(kv){
+  var c=null;for(var i=0;i<comps.length;i++)if(comps[i].key===kv[0])c=comps[i];
+  var score=c?gNum(c.score):null,ev=c&&Array.isArray(c.evidence)?c.evidence.length:0;
+  return{key:kv[0],label:kv[1],state:score===null?"UNAVAILABLE":"AVAILABLE",score:score,
+   evidenceCount:ev,status:c&&c.status?String(c.status):"No evidence returned — unavailable, not negative."};});
+ var avail=rows.filter(function(r){return r.state==="AVAILABLE";}).length;
+ var cov=gNum(linked.coverage);
+ var canadian=/\.(TO|NE|V|CN)$/i.test(String(symbol||""));
+ return{coverage:cov===null?Math.round(avail/rows.length*100):Math.round(cov),
+  availableCount:avail,total:rows.length,rows:rows,
+  institutionalNote:canadian?
+   "Canadian listing: SEDAR+/SEDI have no free API here — institutional/insider coverage is UNAVAILABLE unless a source above answered; never faked.":
+   "US listing: SEC Form 4/13D-G are filed evidence; 13F institutional holdings are quarterly and DELAYED — context only, positions may have changed."};}
+function gRound2(x){return Math.round(x*100)/100;}
+function gVaultComplete(inp){inp=inp||{};var base=gVault(inp);
+ var cash=base.cashCAD,expenses=Math.max(0,+inp.expensesCAD||0),income=Math.max(0,+inp.incomeCAD||0),
+  debt=Math.max(0,+inp.debtCAD||0),holdings=Math.max(0,+inp.holdingsCAD||0),goal=Math.max(0,+inp.goalCAD||0);
+ return{cashCAD:cash,monthlyCAD:base.monthlyCAD,months:base.months,contributedCAD:base.contributedCAD,
+  scenarios:base.scenarios,netWorthCAD:gRound2(cash+holdings-debt),
+  emergencyMonths:expenses>0?gRound2(cash/expenses):null,
+  debtToAnnualIncomePct:income>0?Math.round(debt/(income*12)*1000)/10:null,
+  requiredReturnPct:(goal>0&&base.contributedCAD>0)?Math.round((goal/base.contributedCAD-1)*1000)/10:null,
+  monthlyNeededCAD:(goal>0&&base.months>0)?gRound2(Math.max(0,(goal-cash)/base.months)):null,
+  capitalFor500MonthlyAt7PctCAD:Math.round(500*12/0.07),
+  capitalFor1000MonthlyAt7PctCAD:Math.round(1000*12/0.07),
+  note:"Phone-only profile. $500-$1,000/month income needs roughly $85,714/$171,429 CAD at a 7% average return — no GENESIS engine is proven to pay it. Illustrative arithmetic, not a forecast."};}
+function gRelayDecision(state,nowMs){state=state||{};var now=nowMs||Date.now();
+ var cooldownUntil=+state.cooldownUntil||0,cachedAt=+state.cachedAt||0,ttl=+state.cacheTtlMs||600000;
+ var age=cachedAt?now-cachedAt:null;
+ if(age!==null&&age>=0&&age<ttl)return{action:"USE_CACHE",waitMs:0,cacheAgeMs:age};
+ if(now<cooldownUntil)return{action:"COOLDOWN",waitMs:cooldownUntil-now,cacheAgeMs:age};
+ return{action:"FETCH",waitMs:0,cacheAgeMs:age};}
+function gParseYahooChart(json){try{var r=json.chart.result[0];
+ var closes=(r.indicators.quote[0].close||[]).filter(function(x){return gNum(x)!==null;});
+ if(!closes.length)return{error:"Yahoo chart returned no closes — unavailable, not neutral."};
+ return{bars:closes.length,lastClose:closes[closes.length-1],firstClose:closes[0],
+  changePct:gRound2((closes[closes.length-1]/closes[0]-1)*100),
+  currency:(r.meta&&r.meta.currency)||null,exchange:(r.meta&&r.meta.exchangeName)||null};
+ }catch(e){return{error:"Yahoo chart parse failed — unavailable, not neutral."};}}
+var GENESIS_RELAYS=["https://corsproxy.site/?","https://corsproxy.net/?","https://corsproxy.link/?"];
+if(typeof module!=="undefined"&&module.exports)module.exports={GENESIS_VERSION,GENESIS_BANNER,GENESIS_SERVICES,
+ GENESIS_PAPER_START_UTC,GENESIS_FROZEN,gSentinel,gVotes,gDecision,gScan,gVault,gSize,gPaperTrade,
+ gHash,gLedgerAppend,gLedgerVerify,gPaperPortfolios,gElapsedDays,gCandidateFromLive,gCoverageDisplay,gVaultComplete,gRelayDecision,gParseYahooChart,GENESIS_RELAYS,GENESIS_COVERAGE_KEYS};
+</script>
+<script>/* GENESIS app shell — EXPERIMENTAL/PAPER. Live price via free relays w/ cooldown+cache;
+   linked research/coverage in integrated live app; here price-only is labelled honestly.
+   VAULT profile: phone localStorage ONLY. */
+(function(){
+"use strict";
+var TABS=["HOME","OPPORTUNITIES","PORTFOLIO","INTELLIGENCE","GENESIS CHAT","PAPER LAB","CONTROL"];
+var $=function(id){return document.getElementById(id);};
+var store={get:function(k,d){try{var v=localStorage.getItem("genesis:"+k);return v?JSON.parse(v):d;}catch(e){return d;}},
+ set:function(k,v){try{localStorage.setItem("genesis:"+k,JSON.stringify(v));}catch(e){}}};
+var vault=store.get("vault",{cashCAD:750,monthlyCAD:100,months:12,goalCAD:5000,incomeCAD:0,expensesCAD:0,debtCAD:0,holdingsCAD:0,maxPositionPct:25,maxDrawdownPct:15});
+var control=store.get("control",{killSwitch:false,quietFrom:"22:00",quietTo:"07:00"});
+var ledger=store.get("ledger",[]);
+var theme=store.get("theme",null)||((window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark");
+document.documentElement.setAttribute("data-theme",theme);
+var liveError=null,liveMeta="No live fetch yet — manual/demo inputs only, labelled synthetic.";
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function candidate(){return{symbol:($("c-sym").value||"—").toUpperCase(),
+ score:parseFloat($("c-score").value),coverage:parseFloat($("c-cov").value),
+ bars:parseFloat($("c-bars").value),linkedScore:parseFloat($("c-linked").value),
+ stale:$("c-stale").checked,killSwitch:control.killSwitch,error:liveError,
+ maxDrawdownPct:vault.maxDrawdownPct,maxPositionPct:vault.maxPositionPct};}
+function renderDecision(){var r=candidate(),d=gDecision(r),votes=gVotes(r);
+ $("verdict").innerHTML='<div class="verdict '+(d.vetoed||d.verdict.indexOf("NO ")===0?"no":"ok")+'">'+esc(d.verdict)+"</div>"+
+  "<p>"+esc(d.reasons.join(" "))+"</p><p class='mut'>"+esc(d.note)+"</p><p class='mut'>"+esc(liveMeta)+"</p>";
+ $("votes").innerHTML=votes.map(function(v){return'<div class="row"><span><b>'+esc(v.name)+'</b> <span class="tag">'+
+  esc(v.status)+'</span><br><span class="mut">'+esc(v.why)+'<br>metric: '+esc(v.metricLabel)+" = <b>"+esc(v.metricValue)+"</b></span></span><b>"+esc(v.stance)+"</b></div>";}).join("");
+ renderCoverage();return d;}
+function renderCoverage(){var el=$("coverage");if(!el)return;
+ var cov=gCoverageDisplay(null,candidate().symbol);
+ el.innerHTML="<p>Linked coverage here: <b>"+cov.coverage+"%</b> ("+cov.availableCount+"/"+cov.total+
+  " sources) — standalone preview is price-only; full news/social/insider/filings/fundamentals coverage runs in the integrated live app.</p>"+
+  cov.rows.map(function(r){return'<div class="row"><span>'+esc(r.label)+'<br><span class="mut">'+esc(r.status)+
+  '</span></span><b>'+esc(r.state)+"</b></div>";}).join("")+"<p class='mut'>"+esc(cov.institutionalNote)+"</p>";}
+function renderScan(){var demo=[candidate(),
+ {symbol:"DEMO-A",score:82,coverage:90,bars:250,linkedScore:50},
+ {symbol:"DEMO-B",score:61,coverage:80,bars:250,linkedScore:50}];
+ var s=gScan(demo);
+ $("scan").innerHTML=s.ranked.map(function(x){return'<div class="row"><span><b>'+esc(x.symbol)+
+  '</b> <span class="mut">coverage '+(x.coverage===null?"—":Math.round(x.coverage)+'%')+'</span></span><span>'+esc(x.verdict)+"</span></div>";}).join("")+
+  (s.alternatives.length?"<p><b>Alternatives:</b></p>"+s.alternatives.map(function(a){return"<p class='mut'>• "+esc(a)+"</p>";}).join(""):"")+
+  "<p class='mut'>DEMO rows are synthetic, labelled, not market data. "+esc(s.note)+"</p>";}
+function renderVault(){var v=gVaultComplete(vault);
+ $("vault-out").innerHTML="<p>Contributed over "+v.months+" mo: <b>$"+v.contributedCAD.toLocaleString()+" CAD</b> · net worth (cash+holdings−debt) <b>$"+v.netWorthCAD.toLocaleString()+"</b></p>"+
+  v.scenarios.map(function(s){return'<div class="row"><span>'+esc(s.name)+"</span><b>$"+s.valueCAD.toLocaleString()+"</b></div>";}).join("")+
+  '<div class="row"><span>Emergency cover (cash ÷ monthly expenses)</span><b>'+(v.emergencyMonths===null?"enter expenses":v.emergencyMonths+" months")+"</b></div>"+
+  '<div class="row"><span>Debt ÷ annual income</span><b>'+(v.debtToAnnualIncomePct===null?"enter income":v.debtToAnnualIncomePct+"%")+"</b></div>"+
+  '<div class="row"><span>Required return to goal (on contributions)</span><b>'+(v.requiredReturnPct===null?"—":v.requiredReturnPct+"%")+"</b></div>"+
+  '<div class="row"><span>Monthly needed for goal (0% return)</span><b>'+(v.monthlyNeededCAD===null?"—":"$"+v.monthlyNeededCAD.toLocaleString()+" CAD")+"</b></div>"+
+  "<p class='mut'>"+esc(v.note)+"</p>";}
+function renderPaper(){var pfs=gPaperPortfolios(),ver=gLedgerVerify(ledger);
+ $("paper-out").innerHTML="<p>Prospective start: <b>"+GENESIS_PAPER_START_UTC+"</b> · elapsed <b>"+
+  gElapsedDays()+" days</b> (computed, never backfilled)</p>"+
+  pfs.map(function(p){return'<div class="row"><span><b>'+esc(p.name)+'</b><br><span class="mut">'+
+   esc(p.frozenVersion)+'</span></span><span>$'+p.cashCAD.toLocaleString()+" CAD paper</span></div>";}).join("")+
+  "<p class='mut'>Ledger entries on this phone: "+ledger.length+" · verify: "+(ver.ok?"OK":"FAILED at "+ver.at)+
+  ". "+esc(ver.honesty||"")+"</p>";}
+function renderServices(){$("services").innerHTML=GENESIS_SERVICES.map(function(s){
+ return'<div class="row"><span><b>'+esc(s[0])+'</b><br><span class="mut">'+esc(s[1])+
+ '</span></span><span class="tag">DETERMINISTIC · UNTESTED</span></div>';}).join("");}
+function renderNotify(){var el=$("notify-out");if(!el)return;
+ el.innerHTML="<p><b>Email (closed-app channel):</b> weekday 08:00 Toronto briefing + hourly market-hours meaningful-change checks, configured outside this public app — your address is not stored in repo code. Status shown here is schedule, not a delivery receipt.</p>"+
+ "<p><b>Push:</b> UNAVAILABLE — no hosted server (free/no-card). In-app inbox fills when you open StockScope.</p>"+
+ "<p class='mut'>Quiet hours on this phone: "+esc(control.quietFrom)+"–"+esc(control.quietTo)+" Toronto. Meaningful changes only.</p>";}
+function chat(q){q=(q||"").toLowerCase();var d=gDecision(candidate());
+ if(q.indexOf("why")>=0||q.indexOf("verdict")>=0)return d.verdict+" — "+d.reasons.join(" ");
+ if(q.indexOf("cash")>=0)return "Cash is the default and a recorded decision. NO QUALIFYING OPPORTUNITY means stay there.";
+ if(q.indexOf("proven")>=0||q.indexOf("trust")>=0)return "Nothing here is proven. Original engine failed validation (-28% vs +128.7%). GENESIS is paper-only until the prospective ledger says otherwise.";
+ if(q.indexOf("sentinel")>=0)return "SENTINEL is a hard veto: data error, kill switch, stale, <60 bars, <50% coverage, drawdown or position cap (failed composite score is NOT a gate — IC~0). GENESIS PRIME cannot override it.";
+ return "Deterministic GENESIS guidance (not an LLM): current verdict is "+d.verdict+". Ask about why, cash, sentinel, or proven.";}
+/* Live price fetch: free relays, rotation, persisted 429 cooldown, 10-min cache.
+   Failure = honest UNAVAILABLE + DATA_ERROR veto, never invented bars. */
+function fetchLive(){
+ var sym=($("c-sym").value||"").trim().toUpperCase();if(!sym)return;
+ var cacheKey="relaycache:"+sym,cached=store.get(cacheKey,null);
+ var decision=gRelayDecision({cachedAt:cached?cached.at:0,cacheTtlMs:600000},Date.now());
+ if(decision.action==="USE_CACHE"&&cached){applyLive(sym,cached.data,"cache ("+Math.round(decision.cacheAgeMs/1000)+"s old, labelled)");return;}
+ var cooldowns=store.get("relaycooldown",{});
+ var url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=2y&interval=1d";
+ var relays=GENESIS_RELAYS.filter(function(r){return !(cooldowns[r]>Date.now());});
+ if(!relays.length){liveError="All free relays in COOLDOWN after rate limits — UNAVAILABLE, try later. No data invented.";
+  liveMeta=liveError;renderDecision();return;}
+ liveMeta="Fetching "+sym+" via free relays ("+relays.length+" available, cooldowns respected)…";renderDecision();
+ var i=0;
+ function attempt(){
+  if(i>=relays.length){liveError="All free relays failed for "+sym+" — UNAVAILABLE, not neutral. SENTINEL vetoes on data error.";
+   liveMeta=liveError;renderDecision();renderScan();return;}
+  var relay=relays[i++];var ctl=("AbortController" in window)?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ctl.abort();},8000):null;
+  fetch(relay+encodeURIComponent(url),ctl?{signal:ctl.signal}:{}).then(function(res){
+   if(timer)clearTimeout(timer);
+   if(res.status===429){cooldowns[relay]=Date.now()+600000;store.set("relaycooldown",cooldowns);
+    liveMeta="Relay rate-limited (429) — 10-min COOLDOWN recorded, rotating…";attempt();return null;}
+   if(!res.ok)throw new Error("HTTP "+res.status);
+   return res.json();
+  }).then(function(json){if(!json)return;var parsed=gParseYahooChart(json);
+   if(parsed.error){liveError=parsed.error;liveMeta=parsed.error;renderDecision();return;}
+   store.set(cacheKey,{at:Date.now(),data:parsed});
+   applyLive(sym,parsed,"live via "+relay.replace("https://","").replace("/?","")+" · delayed daily bars");
+  }).catch(function(){if(timer)clearTimeout(timer);attempt();});
+ }
+ attempt();}
+function applyLive(sym,parsed,source){liveError=null;
+ $("c-bars").value=parsed.bars;$("c-stale").checked=false;
+ liveMeta=sym+" "+parsed.bars+" bars, last close "+parsed.lastClose+" "+(parsed.currency||"")+
+  " ("+parsed.changePct+"% over window) · "+source+". Price-only here: coverage/linked stay missing until integrated research runs, so SENTINEL may veto — that is honesty, not a bug.";
+ renderDecision();renderScan();}
+function show(tab){TABS.forEach(function(t){$("tab-"+t).classList.toggle("on",t===tab);});
+ Array.prototype.forEach.call(document.querySelectorAll("nav button"),function(b){
+  b.classList.toggle("on",b.textContent===tab);});window.scrollTo(0,0);}
+document.addEventListener("DOMContentLoaded",function(){
+ var nav=$("nav");TABS.forEach(function(t){var b=document.createElement("button");b.textContent=t;
+  b.onclick=function(){show(t);};nav.appendChild(b);});
+ ["c-sym","c-score","c-cov","c-bars","c-linked","c-stale"].forEach(function(id){
+  $(id).addEventListener("input",function(){renderDecision();renderScan();});});
+ var lf=$("live-fetch");if(lf)lf.onclick=fetchLive;
+ var fields=[["v-cash","cashCAD"],["v-monthly","monthlyCAD"],["v-months","months"],["v-goal","goalCAD"],
+  ["v-income","incomeCAD"],["v-expenses","expensesCAD"],["v-debt","debtCAD"],["v-holdings","holdingsCAD"],
+  ["v-maxpos","maxPositionPct"],["v-maxdd","maxDrawdownPct"]];
+ fields.forEach(function(f){if($(f[0]))$(f[0]).value=vault[f[1]];});
+ $("v-save").onclick=function(){fields.forEach(function(f){if($(f[0]))vault[f[1]]=parseFloat($(f[0]).value)||0;});
+  store.set("vault",vault);renderVault();renderDecision();};
+ $("kill").checked=control.killSwitch;
+ $("kill").onchange=function(){control.killSwitch=$("kill").checked;store.set("control",control);renderDecision();};
+ if($("q-from"))$("q-from").value=control.quietFrom;if($("q-to"))$("q-to").value=control.quietTo;
+ var qs=$("q-save");if(qs)qs.onclick=function(){control.quietFrom=$("q-from").value;control.quietTo=$("q-to").value;
+  store.set("control",control);renderNotify();};
+ $("theme").onclick=function(){theme=theme==="dark"?"light":"dark";
+  document.documentElement.setAttribute("data-theme",theme);store.set("theme",theme);};
+ $("chat-send").onclick=function(){$("chat-out").textContent=chat($("chat-in").value);};
+ $("paper-run").onclick=function(){var d=renderDecision();
+  gPaperPortfolios().forEach(function(p){
+   ledger=gLedgerAppend(ledger,{portfolio:p.name,symbol:"CASH",decision:"NO_TRADE_CASH",
+    verdict:d.verdict,score:candidate().score});});
+  store.set("ledger",ledger);renderPaper();};
+ $("export").onclick=function(){var blob=new Blob([JSON.stringify(
+   {format:"genesis-export-v1",version:GENESIS_VERSION,vault:vault,ledger:ledger,
+    note:"Phone-only export. Ledger is tamper-evident, NOT independent."},null,2)],
+   {type:"application/json"});var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="genesis-backup.json";a.click();};
+ renderDecision();renderScan();renderVault();renderPaper();renderServices();renderNotify();show("HOME");
+ if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(function(){});
+});
+})();
+</script>
+</body></html>

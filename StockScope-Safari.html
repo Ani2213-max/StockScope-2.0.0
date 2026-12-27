@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>StockScope OMEGA — Buy, hold or sell?</title>
+<title>StockScope GENESIS (Experimental/Paper) — Buy, hold or sell?</title>
 <meta name="description" content="Single-file, no-server stock decision tool for iPhone Safari. Paper / educational only. Delayed data via public relays.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="StockScope">
+<meta name="apple-mobile-web-app-title" content="GENESIS">
 <meta name="theme-color" content="#090E0D">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23090E0D'/%3E%3Ccircle cx='90' cy='90' r='62' fill='none' stroke='%233DDC97' stroke-width='10'/%3E%3Cpolyline points='45,115 75,80 95,98 135,58' fill='none' stroke='%233DDC97' stroke-width='11' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23090E0D'/%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%233DDC97' stroke-width='6'/%3E%3Cpolyline points='26,64 42,45 53,55 74,34' fill='none' stroke='%233DDC97' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -200,6 +200,30 @@ body{background:radial-gradient(120% 60% at 50% -10%,#12241C 0%,var(--bg) 55%)}
 #omegaBtn{font-weight:850;color:var(--om-mint);font-size:1.15rem}
 nav#tabs{backdrop-filter:blur(14px);background:rgba(10,17,15,.92)}
 .lead{box-shadow:0 10px 34px rgba(0,0,0,.4)}
+
+/* GENESIS live layer — honesty banner, light theme, safe-area */
+.gen-banner{margin:10px 16px 0;padding:10px 12px;border:1px solid var(--amber);border-radius:14px;
+ color:var(--amber);font-size:.82rem;line-height:1.45;background:rgba(230,179,90,.08)}
+.gen-banner b{letter-spacing:.04em}
+#genesisBtn{font-weight:850;color:var(--amber);font-size:1.05rem;min-width:44px;min-height:44px}
+.gen-verdict{font-size:clamp(1.5rem,7vw,2.2rem);font-weight:850;line-height:1.15}
+.gen-no{color:var(--amber)}.gen-ok{color:var(--mint)}
+.gen-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.gen-row:last-child{border-bottom:0}
+.gen-metric{font-size:.82rem;color:var(--muted)}
+html[data-genesis-theme="light"]{color-scheme:light;--bg:#F4F7F5;--panel:#FFFFFF;--panel2:#EAF1ED;
+ --ink:#12201A;--mint:#087F5B;--amber:#9A6700;--coral:#C92A2A;--line:#D3E0D9;--muted:#4C6258}
+html[data-genesis-theme="light"] body{background:var(--bg);color:var(--ink)}
+html[data-genesis-theme="light"] nav#tabs{background:rgba(255,255,255,.94)}
+html[data-genesis-theme="light"] .om-cell{color:#E7F0EC}
+main#view{padding-bottom:calc(var(--bar) + env(safe-area-inset-bottom))}
+button,input,select{min-height:44px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+html[data-genesis-theme="light"] .om-entry{background:linear-gradient(160deg,#E6F4EE,#FFFFFF 55%);color:var(--ink)}
+html[data-genesis-theme="light"] .om-entry .muted{color:var(--muted)}
+html[data-genesis-theme="light"] .om-demo{background:#EDE9FF;color:#2A2140}
+html[data-genesis-theme="light"] .panel{background:var(--panel);color:var(--ink)}
+html[data-genesis-theme="light"] input,html[data-genesis-theme="light"] select{background:#fff;color:var(--ink)}
 
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -3362,6 +3386,391 @@ go=function(v,arg){
   }
 })();
 /* ==== /OMEGA app layer ==== */
+
+/* GENESIS core — EXPERIMENTAL/PAPER ONLY, deterministic, Node-testable.
+   Implements spec/genesis-spec.json (single source of truth). Parity: spec/parity-vectors.json.
+   Original engine FAILED validation (-28% vs +128.7%). Default: NO QUALIFYING OPPORTUNITY. */
+var GENESIS_VERSION="genesis-live-1 (from genesis-rc1 b3235a8)";
+var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
+var GENESIS_SERVICES=[
+ ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
+ ["QUANTUM","Forecast/uncertainty display — failed composite score is NOT a gate (IC~0)"],
+ ["SENTINEL","Risk veto — hard gate, can block any candidate"],
+ ["NEXUS","Data-source health, coverage, staleness"],
+ ["PULSE","News/social context, rumor-labelled, never a trigger"],
+ ["RADAR","Scanner — candidates and alternatives only"],
+ ["VAULT","Phone-only profile, sizing, $500-$1,000 realism"],
+ ["CHRONOS","Paper lab + hash-chained ledger (tamper-evident, NOT independent)"],
+ ["ARGUS","Evidence audit — missing/stale labels, parity checks"]];
+var GENESIS_PAPER_START_UTC="2026-12-27T08:15:03Z";
+var GENESIS_FROZEN={original:"decision-engine-v2 (FAILED VALIDATION)",phoenix:"phoenix-rc1 @ e20d5aa",
+ genesis:"genesis-rc1 (this spec)",passive:"index-hold reference","risk-matched":"genesis bar + tighter 10% position cap"};
+function gNum(x){return (typeof x==="number"&&isFinite(x))?x:null;}
+function gSentinel(r){r=r||{};var codes=[],reasons=[];
+ function add(c,m){codes.push(c);reasons.push(m);}
+ if(r.error)add("DATA_ERROR","Data error: "+r.error);
+ if(r.killSwitch)add("KILL_SWITCH","Kill switch ON in CONTROL.");
+ if((gNum(r.coverage)!==null&&(r.coverage<0||r.coverage>100))||(gNum(r.linkedScore)!==null&&(r.linkedScore<0||r.linkedScore>100)))add("INVALID_RANGE","Coverage/linked evidence must be 0-100.");
+ if(r.stale)add("STALE","Stale/snapshot data — refresh required.");
+ if(gNum(r.bars)===null||r.bars<60)add("BARS","Bars "+(gNum(r.bars)===null?"unknown":r.bars)+" (<60 gate).");
+ if(gNum(r.coverage)===null||r.coverage<50)add("COVERAGE","Coverage "+(gNum(r.coverage)===null?"unknown":Math.round(r.coverage)+"%")+" (<50% gate).");
+ var maxDD=gNum(r.maxDrawdownPct)===null?15:r.maxDrawdownPct;
+ if(gNum(r.drawdownPct)!==null&&r.drawdownPct>=maxDD)add("DRAWDOWN","Paper drawdown limit reached ("+r.drawdownPct+"% >= "+maxDD+"%).");
+ var maxPos=gNum(r.maxPositionPct)===null?25:r.maxPositionPct;
+ if(gNum(r.proposedPositionPct)!==null&&r.proposedPositionPct>maxPos)add("POSITION_CAP","Proposed position "+r.proposedPositionPct+"% exceeds cap "+maxPos+"%.");
+ return{veto:codes.length>0,codes:codes,reasons:reasons};}
+function gVotes(r){r=r||{};var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),sen=gSentinel(r),d=gDecision(r);
+ function v(n,st,why,ml,mv){return{name:n,stance:st,why:why,status:"UNTESTED",metricLabel:ml,metricValue:mv};}
+ var missing=["bars","coverage","linkedScore"].filter(function(k){return gNum(r[k])===null;});
+ return[
+  v("GENESIS PRIME",d.verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"NO QUALIFYING OPPORTUNITY","Coordinator; SENTINEL veto is final.","verdict",d.verdict),
+  v("QUANTUM","ABSTAIN","Composite score has IC~0 — displayed for record only, never a gate or rank.","legacy score (record only)",s===null?"unavailable":s),
+  v("SENTINEL",sen.veto?"VETO":"PASS",sen.reasons.join(" ")||"No veto trigger.","veto codes",sen.codes.length?sen.codes.join(","):"0 vetoes"),
+  v("NEXUS",c===null||c<50?"OPPOSE":c>=70?"SUPPORT":"ABSTAIN",c===null?"Coverage unknown.":"Coverage "+Math.round(c)+"%.","coverage %",c===null?"unavailable":Math.round(c)),
+  v("PULSE",l===null?"ABSTAIN":l>=60?"SUPPORT":l<40?"OPPOSE":"ABSTAIN",l===null?"No linked evidence — abstains.":"Linked score "+Math.round(l)+"; context only, never a trigger.","linked score",l===null?"unavailable":Math.round(l)),
+  v("RADAR",d.verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"ABSTAIN","Ranks by evidence coverage/linked evidence, never by failed score.","candidate bar","coverage>=70 & linked>=60: "+((c!==null&&c>=70&&l!==null&&l>=60)?"met":"not met")),
+  v("VAULT","ABSTAIN","Sizing from VAULT profile (phone-only).","position cap %",gNum(r.maxPositionPct)===null?25:r.maxPositionPct),
+  v("CHRONOS","ABSTAIN","Records decisions; does not predict.","paper elapsed days",gElapsedDays()),
+  v("ARGUS",r.stale||c===null||c<50?"OPPOSE":"SUPPORT",r.stale?"Stale evidence.":"Evidence labels present.","missing fields",missing.length?missing.join(","):"none")];}
+function gDecision(r){r=r||{};var sen=gSentinel(r);
+ if(sen.veto)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:true,vetoCodes:sen.codes,reasons:sen.reasons,
+  note:"SENTINEL veto. Doing nothing is a valid, often correct, answer.",version:GENESIS_VERSION};
+ var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),miss=[];
+ if(c===null||c<70)miss.push("coverage "+(c===null?"missing":Math.round(c)+"%")+" < 70%");
+ if(l===null||l<60)miss.push("linked "+(l===null?"missing (abstain ≠ support)":Math.round(l))+" < 60");
+ if(miss.length)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:false,vetoCodes:[],
+  reasons:["Below candidate bar: "+miss.join("; ")+"."],note:"No candidate cleared the bar. Paper-watch only.",version:GENESIS_VERSION};
+ return{verdict:"PAPER CANDIDATE — UNTESTED",vetoed:false,vetoCodes:[],
+  reasons:["Cleared SENTINEL + candidate bar. Still unproven: paper-trade and ledger it, do not fund it."],
+  note:GENESIS_BANNER,version:GENESIS_VERSION};}
+function gScan(list){var rows=(list||[]).map(function(r){var d=gDecision(r);
+  return{symbol:String(r.symbol||"?").toUpperCase(),score:gNum(r.score),coverage:gNum(r.coverage),linkedScore:gNum(r.linkedScore),verdict:d.verdict,vetoed:d.vetoed,reasons:d.reasons};});
+ rows.sort(function(a,b){var ca=a.coverage===null?-1:a.coverage,cb=b.coverage===null?-1:b.coverage;if(cb!==ca)return cb-ca;var la=a.linkedScore===null?-1:a.linkedScore,lb=b.linkedScore===null?-1:b.linkedScore;return lb!==la?lb-la:(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);});
+ var q=rows.filter(function(x){return x.verdict==="PAPER CANDIDATE — UNTESTED";});
+ return{ranked:rows,qualifying:q.map(function(x){return x.symbol;}),
+  alternatives:q.length?[]:["CASH — hold, record the cash decision",
+   "PASSIVE INDEX REFERENCE — the benchmark that won validation",
+   "WATCH — re-scan after fresh data, do not lower the bar"],
+  note:q.length?"Paper candidates only — untested.":"NO QUALIFYING OPPORTUNITY. Alternatives are the honest answer."};}
+function gVault(inp){inp=inp||{};var cash=Math.max(0,+inp.cashCAD||750),monthly=Math.max(0,+inp.monthlyCAD||0),months=Math.max(0,Math.floor(+inp.months||12));
+ if(inp.monthlyCAD===0)monthly=0; if(inp.cashCAD===0)cash=0;
+ var contributed=cash+monthly*months;
+ function fv(rate){var m=Math.pow(1+rate,1/12)-1,v=cash;for(var i=0;i<months;i++)v=v*(1+m)+monthly;return Math.round(v*100)/100;}
+ return{cashCAD:cash,monthlyCAD:monthly,months:months,contributedCAD:contributed,
+  scenarios:[{name:"Cash (0%)",valueCAD:fv(0)},{name:"Illustrative 5%/yr",valueCAD:fv(0.05)},
+   {name:"Illustrative 10%/yr (optimistic)",valueCAD:fv(0.10)},{name:"-20% drawdown year",valueCAD:fv(-0.20)}],
+  note:"Illustrative arithmetic, not a forecast. On $500-$1,000 contributions matter more than picks; whole shares, fees, spreads, FX reduce every number. Profile stays on this phone."};}
+function gSize(inp){inp=inp||{};var cash=+inp.cashCAD||0,priceCAD=+inp.priceCAD||0,
+ cap=gNum(inp.maxPositionPct)===null?25:inp.maxPositionPct;
+ if(!(priceCAD>0)||!(cash>0))return{ok:false,reason:"Enter cash and a CAD price."};
+ var budget=cash*cap/100,shares=Math.floor(budget/priceCAD);
+ return{ok:true,budgetCAD:Math.round(budget*100)/100,wholeShares:shares,costCAD:Math.round(shares*priceCAD*100)/100,
+  note:shares===0?"One whole share exceeds your "+cap+"% cap — that is the answer, not a reason to raise the cap.":"Whole shares only; cap "+cap+"% of cash."};}
+function gPaperTrade(inp){inp=inp||{};var cash=+inp.cashCAD||0,price=+inp.price||0,
+ shares=Math.floor(+inp.shares||0),fee=+inp.feeCAD||0,fxSpread=+inp.fxSpreadPct||0,
+ fx=+inp.fx||1.36,cur=inp.currency||"CAD",side=inp.side||"BUY";
+ if(!(price>0)||shares<=0||fee<0||fxSpread<0)return{ok:false,reason:"Enter a valid price, whole shares, and non-negative fee/spread."};
+ if(side==="SELL"&&gNum(inp.holdings)!==null&&shares>inp.holdings)return{ok:false,reason:"Paper sell exceeds holdings."};
+ var priceCAD=cur==="USD"?price*fx*(1+(side==="BUY"?fxSpread:-fxSpread)/100):price;
+ var gross=shares*priceCAD,total=side==="BUY"?gross+fee:gross-fee;
+ total=Math.round(total*100)/100;
+ if(side==="BUY"&&total>cash)return{ok:false,reason:"Paper cost $"+total.toFixed(2)+" CAD exceeds paper cash $"+cash.toFixed(2)+"."};
+ return{ok:true,side:side,shares:shares,priceCAD:Math.round(priceCAD*10000)/10000,totalCAD:total,
+  cashAfterCAD:Math.round((side==="BUY"?cash-total:cash+total)*100)/100,version:GENESIS_VERSION,
+  note:"Paper only. Fee + FX spread assumption included; real costs differ."};}
+function gHash(str){var h=5381;for(var i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(16);}
+function gLedgerAppend(ledger,entry){ledger=Array.isArray(ledger)?ledger.slice():[];
+ var prev=ledger.length?ledger[ledger.length-1].hash:"GENESIS";
+ var e={ts:entry.ts||new Date().toISOString(),portfolio:entry.portfolio||"genesis",
+  symbol:String(entry.symbol||"CASH").toUpperCase(),decision:String(entry.decision||"NO_TRADE_CASH"),
+  verdict:String(entry.verdict||"NO QUALIFYING OPPORTUNITY"),score:gNum(entry.score),
+  version:GENESIS_VERSION,prev:prev};
+ e.hash=gHash(JSON.stringify(e));ledger.push(Object.freeze(e));return ledger;}
+function gLedgerVerify(ledger){var prev="GENESIS";
+ for(var i=0;i<(ledger||[]).length;i++){var e=ledger[i];if(e.prev!==prev)return{ok:false,at:i,reason:"prev mismatch"};
+  var copy={ts:e.ts,portfolio:e.portfolio,symbol:e.symbol,decision:e.decision,verdict:e.verdict,score:e.score,version:e.version,prev:e.prev};
+  if(gHash(JSON.stringify(copy))!==e.hash)return{ok:false,at:i,reason:"hash mismatch — entry altered"};
+  prev=e.hash;}return{ok:true,count:(ledger||[]).length,
+  honesty:"Tamper-evident only against a separately kept head hash. NOT independent, NOT notarized."};}
+function gPaperPortfolios(){return Object.keys(GENESIS_FROZEN).map(function(k){
+ return{name:k,frozenVersion:GENESIS_FROZEN[k],startingCashCAD:1000,cashCAD:1000,positions:{},
+  startUTC:GENESIS_PAPER_START_UTC};});}
+function gElapsedDays(nowMs){var start=Date.parse(GENESIS_PAPER_START_UTC);
+ var ms=(nowMs||Date.now())-start;return Math.max(0,Math.round(ms/864000)/100);}
+
+/* --- GENESIS live completion: real-input mapping, coverage, VAULT, relays --- */
+function gCandidateFromLive(result,linked,vault){result=result||{};vault=vault||{};
+ return{symbol:String(result.symbol||"?").toUpperCase(),
+  score:gNum(result.score),bars:gNum(result.bars),stale:!!result.stale,
+  error:result.error?String(result.error):null,price:gNum(result.price),
+  coverage:linked?gNum(linked.coverage):null,
+  linkedScore:linked?gNum(linked.composite):null,
+  maxDrawdownPct:gNum(vault.maxDrawdownPct)===null?15:vault.maxDrawdownPct,
+  maxPositionPct:gNum(vault.maxPositionPct)===null?25:vault.maxPositionPct,
+  proposedPositionPct:gNum(result.proposedPositionPct)};}
+var GENESIS_COVERAGE_KEYS=[["news","Company news"],["social","Social sentiment (StockTwits)"],
+ ["insider","Insider / institutional (SEC Form 4, 13D/G; 13F delayed)"],
+ ["events","Filings & events (8-K, dilution)"],["fundamentals","Fundamentals (XBRL)"]];
+function gCoverageDisplay(linked,symbol){linked=linked||{};var comps=linked.components||[];
+ var rows=GENESIS_COVERAGE_KEYS.map(function(kv){
+  var c=null;for(var i=0;i<comps.length;i++)if(comps[i].key===kv[0])c=comps[i];
+  var score=c?gNum(c.score):null,ev=c&&Array.isArray(c.evidence)?c.evidence.length:0;
+  return{key:kv[0],label:kv[1],state:score===null?"UNAVAILABLE":"AVAILABLE",score:score,
+   evidenceCount:ev,status:c&&c.status?String(c.status):"No evidence returned — unavailable, not negative."};});
+ var avail=rows.filter(function(r){return r.state==="AVAILABLE";}).length;
+ var cov=gNum(linked.coverage);
+ var canadian=/\.(TO|NE|V|CN)$/i.test(String(symbol||""));
+ return{coverage:cov===null?Math.round(avail/rows.length*100):Math.round(cov),
+  availableCount:avail,total:rows.length,rows:rows,
+  institutionalNote:canadian?
+   "Canadian listing: SEDAR+/SEDI have no free API here — institutional/insider coverage is UNAVAILABLE unless a source above answered; never faked.":
+   "US listing: SEC Form 4/13D-G are filed evidence; 13F institutional holdings are quarterly and DELAYED — context only, positions may have changed."};}
+function gRound2(x){return Math.round(x*100)/100;}
+function gVaultComplete(inp){inp=inp||{};var base=gVault(inp);
+ var cash=base.cashCAD,expenses=Math.max(0,+inp.expensesCAD||0),income=Math.max(0,+inp.incomeCAD||0),
+  debt=Math.max(0,+inp.debtCAD||0),holdings=Math.max(0,+inp.holdingsCAD||0),goal=Math.max(0,+inp.goalCAD||0);
+ return{cashCAD:cash,monthlyCAD:base.monthlyCAD,months:base.months,contributedCAD:base.contributedCAD,
+  scenarios:base.scenarios,netWorthCAD:gRound2(cash+holdings-debt),
+  emergencyMonths:expenses>0?gRound2(cash/expenses):null,
+  debtToAnnualIncomePct:income>0?Math.round(debt/(income*12)*1000)/10:null,
+  requiredReturnPct:(goal>0&&base.contributedCAD>0)?Math.round((goal/base.contributedCAD-1)*1000)/10:null,
+  monthlyNeededCAD:(goal>0&&base.months>0)?gRound2(Math.max(0,(goal-cash)/base.months)):null,
+  capitalFor500MonthlyAt7PctCAD:Math.round(500*12/0.07),
+  capitalFor1000MonthlyAt7PctCAD:Math.round(1000*12/0.07),
+  note:"Phone-only profile. $500-$1,000/month income needs roughly $85,714/$171,429 CAD at a 7% average return — no GENESIS engine is proven to pay it. Illustrative arithmetic, not a forecast."};}
+function gRelayDecision(state,nowMs){state=state||{};var now=nowMs||Date.now();
+ var cooldownUntil=+state.cooldownUntil||0,cachedAt=+state.cachedAt||0,ttl=+state.cacheTtlMs||600000;
+ var age=cachedAt?now-cachedAt:null;
+ if(age!==null&&age>=0&&age<ttl)return{action:"USE_CACHE",waitMs:0,cacheAgeMs:age};
+ if(now<cooldownUntil)return{action:"COOLDOWN",waitMs:cooldownUntil-now,cacheAgeMs:age};
+ return{action:"FETCH",waitMs:0,cacheAgeMs:age};}
+function gParseYahooChart(json){try{var r=json.chart.result[0];
+ var closes=(r.indicators.quote[0].close||[]).filter(function(x){return gNum(x)!==null;});
+ if(!closes.length)return{error:"Yahoo chart returned no closes — unavailable, not neutral."};
+ return{bars:closes.length,lastClose:closes[closes.length-1],firstClose:closes[0],
+  changePct:gRound2((closes[closes.length-1]/closes[0]-1)*100),
+  currency:(r.meta&&r.meta.currency)||null,exchange:(r.meta&&r.meta.exchangeName)||null};
+ }catch(e){return{error:"Yahoo chart parse failed — unavailable, not neutral."};}}
+var GENESIS_RELAYS=["https://corsproxy.site/?","https://corsproxy.net/?","https://corsproxy.link/?"];
+if(typeof module!=="undefined"&&module.exports)module.exports={GENESIS_VERSION,GENESIS_BANNER,GENESIS_SERVICES,
+ GENESIS_PAPER_START_UTC,GENESIS_FROZEN,gSentinel,gVotes,gDecision,gScan,gVault,gSize,gPaperTrade,
+ gHash,gLedgerAppend,gLedgerVerify,gPaperPortfolios,gElapsedDays,gCandidateFromLive,gCoverageDisplay,gVaultComplete,gRelayDecision,gParseYahooChart,GENESIS_RELAYS,GENESIS_COVERAGE_KEYS};
+
+/* ==== GENESIS live layer (inside OMEGA closure; preserves all base+OMEGA features) ====
+   EXPERIMENTAL / PAPER ONLY / UNTESTED. Original engine failed validation
+   (-28% vs +128.7% benchmark). Default: NO QUALIFYING OPPORTUNITY. No broker. */
+const GEN={sym:"",demo:false,
+ vault:Object.assign({cashCAD:750,monthlyCAD:100,months:12,goalCAD:5000,incomeCAD:0,expensesCAD:0,
+  debtCAD:0,holdingsCAD:0,maxPositionPct:25,maxDrawdownPct:15,riskPct:1,fx:1.36},
+  store.get("genesis_vault",{})),
+ control:Object.assign({killSwitch:false},store.get("genesis_control",{})),
+ ledger:store.get("genesis_ledger",[])};
+function genSaveVault(){store.set("genesis_vault",GEN.vault);}
+function genCandidateFor(sym){
+  const r=OM.results[sym]||omKnownResults().find(x=>x.symbol===sym)||null;
+  const linked=OM.linked[sym]||(r&&r.linked)||null;
+  const c=gCandidateFromLive(r||{symbol:sym},linked,GEN.vault);
+  c.killSwitch=GEN.control.killSwitch;
+  if(r&&r.error)c.error=r.error;
+  return{candidate:c,result:r,linked:linked};}
+function genScannerRows(){
+  return omKnownResults().map(r=>{
+    const linked=OM.linked[r.symbol]||r.linked||null;
+    const c=gCandidateFromLive(r,linked,GEN.vault);c.killSwitch=GEN.control.killSwitch;return c;});}
+function genVotesHtml(c){
+  return gVotes(c).map(v=>'<div class="gen-row"><span><b>'+esc(v.name)+'</b> <span class="om-badge">'+
+   esc(v.status)+'</span><br><span class="muted">'+esc(v.why)+'</span><br><span class="gen-metric">metric: '+
+   esc(v.metricLabel)+' = <b>'+esc(v.metricValue)+'</b></span></span><b>'+esc(v.stance)+'</b></div>').join("");}
+function genCoverageHtml(linked,sym){
+  const cov=gCoverageDisplay(linked,sym);
+  return '<p>Coverage <b>'+cov.coverage+'%</b> · '+cov.availableCount+'/'+cov.total+
+   ' sources available. UNAVAILABLE reduces coverage — it is never scored neutral or negative.</p>'+
+   cov.rows.map(r=>'<div class="gen-row"><span>'+esc(r.label)+'<br><span class="muted">'+esc(r.status)+
+    ' · evidence items: '+r.evidenceCount+'</span></span><b>'+esc(r.state)+
+    (r.score===null?"":" · "+r.score+"/100")+'</b></div>').join("")+
+   '<p class="muted"><small>'+esc(cov.institutionalNote)+'</small></p>';}
+function renderGenesis(){
+  const sym=GEN.sym||OM.lastSym||"";
+  const ctx=sym?genCandidateFor(sym):{candidate:Object.assign(gCandidateFromLive({symbol:"—"},null,GEN.vault),
+    {killSwitch:GEN.control.killSwitch}),result:null,linked:null};
+  const c=ctx.candidate,d=gDecision(c),scan=gScan(genScannerRows());
+  const vault=gVaultComplete(GEN.vault);
+  const price=ctx.result?ctx.result.price:null;
+  const size=price?gSize({cashCAD:GEN.vault.cashCAD,
+    priceCAD:curOf(sym)==="USD"?price*(GEN.vault.fx||1.36):price,
+    maxPositionPct:GEN.vault.maxPositionPct}):null;
+  const ver=gLedgerVerify(GEN.ledger);
+  const unread=(S.inbox||[]).filter(e=>!e.read).length;
+  const cooldowns=Object.entries(relayCooldown||{}).filter(([,t])=>t>Date.now());
+  let cacheKeys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+    if(k&&k.startsWith("ss_bars_"))cacheKeys.push(k);}}catch(e){}
+  const f=(name,label,val,step)=>'<label><b>'+label+'</b><input name="'+name+
+    '" type="number" inputmode="decimal" step="'+(step||"any")+'" min="0" value="'+esc(val)+'"></label>';
+  $("view").innerHTML=
+   '<p class="om-eyebrow">StockScope GENESIS · live-1</p><h1 style="margin:2px 0">GENESIS — experimental / paper</h1>'+
+   (GEN.demo?'<div class="om-demo"><b>SYNTHETIC DEMO</b> — labelled screenshot data, not live market data.</div>':"")+
+   '<div class="gen-banner" style="margin:10px 0"><b>EXPERIMENTAL · PAPER ONLY · UNTESTED</b> — original engine failed validation (-28% vs +128.7% benchmark). Nothing here is proven or advice. No broker, no live orders. Default answer: <b>NO QUALIFYING OPPORTUNITY</b>.</div>'+
+   '<section class="panel"><h2 style="margin-top:0">Live research → GENESIS verdict</h2>'+
+   '<p class="muted">Real inputs: price history + linked news/social/insider/filings/fundamentals via free relays (rotation, persisted 429 cooldowns, cache/stale labels). Relay failure = UNAVAILABLE + SENTINEL veto, never invented data. Legacy composite score is record-only (IC~0) — never a gate or rank.</p>'+
+   '<form id="genForm"><label><b>Ticker (e.g. NVDA, SHOP.TO, RY.TO)</b>'+
+   '<input id="genSym" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+esc(sym)+'" placeholder="NVDA"></label>'+
+   '<button type="submit" class="primary wide">Fetch live research</button></form>'+
+   '<div class="gen-verdict '+(d.verdict.indexOf("NO ")===0?"gen-no":"gen-ok")+'">'+esc(d.verdict)+'</div>'+
+   '<p>'+esc(sym?sym+": ":"")+esc(d.reasons.join(" "))+'</p><p class="muted">'+esc(d.note)+'</p>'+
+   '<div class="kv"><span>Bars / coverage / linked</span><b>'+(c.bars===null?"unavailable":c.bars)+
+    ' / '+(c.coverage===null?"unavailable":Math.round(c.coverage)+"%")+
+    ' / '+(c.linkedScore===null?"unavailable":Math.round(c.linkedScore))+'</b></div>'+
+   '<div class="kv"><span>Legacy score (record only)</span><b>'+(c.score===null?"unavailable":c.score)+'</b></div>'+
+   (ctx.result?'<div class="kv"><span>Price</span><b>'+esc(money(ctx.result.price,curOf(sym)))+
+     (ctx.result.stale?" · STALE/snapshot":"")+' · '+esc(ctx.result.date||"")+'</b></div>':"")+
+   '</section>'+
+   '<section class="panel"><h2 style="margin-top:0">9 services — measurable outputs</h2>'+genVotesHtml(c)+'</section>'+
+   '<section class="panel"><h2 style="margin-top:0">Institutional / news coverage'+(sym?" — "+esc(sym):"")+'</h2>'+
+    genCoverageHtml(ctx.linked,sym)+'</section>'+
+   '<section class="panel"><h2 style="margin-top:0">RADAR scanner — loaded real names</h2>'+
+    (scan.ranked.length?scan.ranked.slice(0,20).map(x=>'<div class="gen-row"><span><b>'+esc(x.symbol)+
+      '</b> <span class="muted">coverage '+(x.coverage===null?"unavailable":Math.round(x.coverage)+"%")+
+      ' · linked '+(x.linkedScore===null?"unavailable":Math.round(x.linkedScore))+'</span></span><span>'+
+      esc(x.verdict)+'</span></div>').join(""):
+     '<p class="muted">No real names loaded yet. Run Discover or fetch a ticker above — empty is labelled, never filled with demo rows.</p>')+
+    (scan.alternatives.length?'<p><b>Alternatives:</b></p>'+scan.alternatives.map(a=>'<p class="muted">• '+esc(a)+'</p>').join(""):"")+
+    '<p class="muted"><small>'+esc(scan.note)+' Ranked by coverage/linked evidence, never by failed score.</small></p>'+
+    '<button type="button" class="wide" id="genDiscover">Run Discover (61 CA + 80 US) →</button></section>'+
+   '<section class="panel"><h2 style="margin-top:0">VAULT — complete profile (this phone only)</h2>'+
+    '<p class="muted">Stored in localStorage only, never uploaded. Export under Control.</p>'+
+    '<form id="genVaultForm"><div class="om-formgrid">'+
+    f("cashCAD","Cash CAD",GEN.vault.cashCAD)+f("monthlyCAD","Monthly contribution CAD",GEN.vault.monthlyCAD)+
+    f("months","Horizon months",GEN.vault.months,"1")+f("goalCAD","Goal CAD",GEN.vault.goalCAD)+
+    f("incomeCAD","Monthly income CAD",GEN.vault.incomeCAD)+f("expensesCAD","Monthly expenses CAD",GEN.vault.expensesCAD)+
+    f("debtCAD","Debt CAD",GEN.vault.debtCAD)+f("holdingsCAD","Holdings value CAD",GEN.vault.holdingsCAD)+
+    f("maxPositionPct","Max position % (SENTINEL)",GEN.vault.maxPositionPct)+
+    f("maxDrawdownPct","Max paper drawdown % (SENTINEL)",GEN.vault.maxDrawdownPct)+
+    f("fx","FX CAD per 1 USD",GEN.vault.fx,"0.01")+
+    '</div><button type="submit" class="primary wide">Save VAULT on this phone</button></form>'+
+    '<div class="kv"><span>Contributed over '+vault.months+' mo</span><b>C$'+fmt(vault.contributedCAD)+'</b></div>'+
+    vault.scenarios.map(s=>'<div class="kv"><span>'+esc(s.name)+'</span><b>C$'+fmt(s.valueCAD)+'</b></div>').join("")+
+    '<div class="kv"><span>Net worth (cash+holdings−debt)</span><b>C$'+fmt(vault.netWorthCAD)+'</b></div>'+
+    '<div class="kv"><span>Emergency cover</span><b>'+(vault.emergencyMonths===null?"enter expenses":vault.emergencyMonths+" months")+'</b></div>'+
+    '<div class="kv"><span>Debt ÷ annual income</span><b>'+(vault.debtToAnnualIncomePct===null?"enter income":vault.debtToAnnualIncomePct+"%")+'</b></div>'+
+    '<div class="kv"><span>Required return to goal</span><b>'+(vault.requiredReturnPct===null?"—":vault.requiredReturnPct+"%")+'</b></div>'+
+    '<div class="kv"><span>Monthly needed for goal (0%)</span><b>'+(vault.monthlyNeededCAD===null?"—":"C$"+fmt(vault.monthlyNeededCAD))+'</b></div>'+
+    (size?'<div class="kv"><span>Whole-share sizing '+(sym?esc(sym):"")+'</span><b>'+
+      (size.ok?size.wholeShares+" share(s) · C$"+fmt(size.costCAD)+" of C$"+fmt(size.budgetCAD)+" budget":esc(size.reason))+'</b></div>'+
+      '<p class="muted"><small>'+esc(size.note)+'</small></p>':"")+
+    '<p class="warn">'+esc(vault.note)+'</p></section>'+
+   '<section class="panel"><h2 style="margin-top:0">Paper lab — frozen, prospective</h2>'+
+    '<p>Start <b>'+GENESIS_PAPER_START_UTC+'</b> · elapsed <b>'+gElapsedDays()+
+    ' days</b> (computed, never backfilled). Five frozen portfolios, $1,000 CAD paper each:</p>'+
+    gPaperPortfolios().map(p=>'<div class="gen-row"><span><b>'+esc(p.name)+'</b><br><span class="muted">'+
+      esc(p.frozenVersion)+'</span></span><span>C$'+fmt(p.cashCAD)+' paper</span></div>').join("")+
+    '<p class="muted">Phone ledger entries: '+GEN.ledger.length+' · verify: '+(ver.ok?"OK":"FAILED at "+ver.at)+
+    '. '+esc(ver.honesty||"")+'</p>'+
+    '<button type="button" class="primary wide" id="genPaperRun">Record cash decision for all 5 portfolios</button></section>'+
+   '<section class="panel"><h2 style="margin-top:0">Notifications & email status</h2>'+
+    '<div class="kv"><span>In-app inbox unread</span><b>'+unread+'</b></div>'+
+    '<p><b>Email (closed-app channel):</b> weekday 08:00 Toronto briefing + hourly market-hours meaningful-change checks, configured outside this public app — your address is not stored in repo code. This is schedule status, not a delivery receipt.</p>'+
+    '<p><b>Push:</b> UNAVAILABLE — no hosted server (free/no-card). Inbox fills when you open StockScope; email covers closed-app updates.</p>'+
+    '<form id="genNotifyForm"><div class="om-formgrid">'+
+    '<label><b>Quiet from (Toronto)</b><input name="quietFrom" type="time" value="'+esc(OM.settings.quietFrom)+'"></label>'+
+    '<label><b>Quiet to (Toronto)</b><input name="quietTo" type="time" value="'+esc(OM.settings.quietTo)+'"></label></div>'+
+    '<button type="submit" class="wide">Save quiet hours</button></form>'+
+    '<button type="button" class="wide" id="genToAlerts" style="margin-top:10px">Open notification center (inbox) →</button></section>'+
+   '<section class="panel"><h2 style="margin-top:0">Control & engineering gates</h2>'+
+    '<label><input type="checkbox" id="genKill" style="width:auto;min-height:auto"'+(GEN.control.killSwitch?" checked":"")+
+    '> SENTINEL kill switch (vetoes everything)</label>'+
+    '<button type="button" class="wide" id="genTheme">Toggle dark / light theme</button>'+
+    '<button type="button" class="wide" id="genExport">Export backup (VAULT + ledger JSON)</button>'+
+    '<div class="kv"><span>Connection</span><b>'+(navigator.onLine?"Online":"Offline — last data labelled stale")+'</b></div>'+
+    '<div class="kv"><span>Relays cooling down (429)</span><b>'+cooldowns.length+'</b></div>'+
+    '<div class="kv"><span>Cached price histories</span><b>'+cacheKeys.length+' symbol(s)</b></div>'+
+    '<div class="kv"><span>Version</span><b>'+esc(GENESIS_VERSION)+'</b></div>'+
+    '<p class="muted"><small>Gates: no spend/card, no broker/live orders, main untouched, no deletions, backend not hosted. '+
+    'Rollback: prior live OMEGA commit e9e496c — restore docs/index.html + StockScope-Safari.html from that commit on feature/galaxy-infinity (see genesis/GENESIS-LIVE.md). '+
+    'JS/Python parity vectors in genesis/spec/parity-vectors.json are executed by both test suites.</small></p></section>';
+  $("genForm").addEventListener("submit",async e=>{e.preventDefault();
+    const s=($("genSym").value||"").trim().toUpperCase();if(!s)return;GEN.sym=s;
+    setStatus("Fetching live research for "+s+" via free relays…",false,true);
+    try{const r=await analyseSymbol(s,{range:"2y"});
+      if(r&&!r.error){try{await fetchLinked(s);}catch(_){}}
+      setStatus(r&&r.error?("Live data UNAVAILABLE for "+s+": "+r.error):"");
+    }catch(err){setStatus("Live data UNAVAILABLE for "+s+": "+err.message,true);}
+    if(view==="genesis")renderGenesis();});
+  $("genDiscover").addEventListener("click",()=>go("discover"));
+  $("genVaultForm").addEventListener("submit",e=>{e.preventDefault();const fd=new FormData(e.target);
+    ["cashCAD","monthlyCAD","months","goalCAD","incomeCAD","expensesCAD","debtCAD","holdingsCAD",
+     "maxPositionPct","maxDrawdownPct","fx"].forEach(k=>GEN.vault[k]=parseFloat(fd.get(k))||0);
+    genSaveVault();setStatus("VAULT saved on this phone only.");renderGenesis();});
+  $("genPaperRun").addEventListener("click",()=>{
+    gPaperPortfolios().forEach(p=>{GEN.ledger=gLedgerAppend(GEN.ledger,
+      {portfolio:p.name,symbol:"CASH",decision:"NO_TRADE_CASH",verdict:d.verdict,score:c.score});});
+    store.set("genesis_ledger",GEN.ledger);setStatus("Cash decisions recorded for all 5 paper portfolios.");renderGenesis();});
+  $("genNotifyForm").addEventListener("submit",e=>{e.preventDefault();const fd=new FormData(e.target);
+    OM.settings.quietFrom=fd.get("quietFrom");OM.settings.quietTo=fd.get("quietTo");
+    store.set("omega_settings",OM.settings);setStatus("Quiet hours saved.");});
+  $("genToAlerts").addEventListener("click",()=>go("alerts"));
+  $("genKill").addEventListener("change",e=>{GEN.control.killSwitch=e.target.checked;
+    store.set("genesis_control",GEN.control);renderGenesis();});
+  $("genTheme").addEventListener("click",()=>{
+    const cur=document.documentElement.getAttribute("data-genesis-theme")==="light"?"dark":"light";
+    document.documentElement.setAttribute("data-genesis-theme",cur);
+    store.set("genesis_theme",cur);setStatus("Theme: "+cur);});
+  $("genExport").addEventListener("click",()=>{
+    const blob=new Blob([JSON.stringify({format:"genesis-export-v1",version:GENESIS_VERSION,
+      vault:GEN.vault,ledger:GEN.ledger,
+      note:"Phone-only export. Ledger tamper-evident, NOT independent."},null,2)],
+      {type:"application/json"});const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="genesis-backup.json";a.click();});
+}
+const _genGo=go;
+go=function(v,arg){
+  if(v==="genesis"){cancelLookup();view=v;setStatus("");renderTabs();window.scrollTo(0,0);
+    renderGenesis();return;}
+  _genGo(v,arg);};
+(function genInit(){
+  const savedTheme=store.get("genesis_theme",null);
+  const theme=savedTheme||((window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark");
+  document.documentElement.setAttribute("data-genesis-theme",theme);
+  const actions=document.querySelector("header.top .actions");
+  if(actions&&!$("genesisBtn")){
+    const b=document.createElement("button");b.id="genesisBtn";b.type="button";
+    b.setAttribute("aria-label","GENESIS experimental paper");b.textContent="G";
+    b.addEventListener("click",()=>go("genesis"));
+    actions.insertBefore(b,actions.firstChild);}
+  const header=document.querySelector("header.top");
+  if(header&&!$("genesisBanner")){
+    const bar=document.createElement("div");bar.id="genesisBanner";bar.className="gen-banner";
+    bar.innerHTML="<b>GENESIS · EXPERIMENTAL · PAPER ONLY · UNTESTED</b> — original engine failed validation (-28% vs +128.7%). Not advice. Tap <b>G</b> for GENESIS.";
+    header.insertAdjacentElement("afterend",bar);}
+  const viewEl=$("view");
+  if(viewEl&&window.MutationObserver){
+    let busy=false;
+    new MutationObserver(()=>{
+      if(busy||view!=="today"||$("genesisEntry")||!viewEl.children.length)return;
+      busy=true;const sec=document.createElement("section");sec.className="om-entry";sec.id="genesisEntry";
+      sec.innerHTML='<p class="om-eyebrow">StockScope GENESIS</p><h2>Experimental paper lab</h2>'+
+       '<p class="muted">SENTINEL veto, NO QUALIFYING OPPORTUNITY default, 9 measurable services, VAULT, coverage honesty. Untested — paper only.</p>'+
+       '<button type="button" class="primary wide" id="genesisEntryBtn">Open GENESIS →</button>';
+      viewEl.insertBefore(sec,viewEl.children[1]||null);
+      const btn=$("genesisEntryBtn");if(btn)btn.addEventListener("click",()=>go("genesis"));
+      busy=false;
+    }).observe(viewEl,{childList:true});}
+  if(/#genesis-demo/.test(location.hash)){
+    GEN.demo=true;OM.demo=true;
+    if(!OM.results["NVDA"]){
+      OM.results["NVDA"]={symbol:"NVDA",price:182,date:"2026-12-24",bars:260,score:74,techScore:74,
+       code:"BUY_NOW",headline:"BUY NOW",stale:false,why:"Synthetic demo — not live data.",
+       confidence:80,holder:false,parts:[],plan:{zoneLow:171,zoneHigh:178,entryRef:175,stop:164,
+       target1:204,target2:222,riskPerShare:11},source:"Synthetic demo data",linked:null};
+      OM.linked["NVDA"]={coverage:72,composite:68,components:[
+       {key:"news",label:"Company news",weight:25,score:70,status:"Demo headlines, deduped.",
+        evidence:[{title:"Demo headline (synthetic)",url:"https://example.com/demo",meta:"demo"}]},
+       {key:"social",label:"Social sentiment",weight:10,score:64,status:"Demo sample.",evidence:[]},
+       {key:"insider",label:"Insider transactions",weight:30,score:78,status:"Demo Form 4 (synthetic).",evidence:[]},
+       {key:"events",label:"Company filings and events",weight:15,score:60,status:"Demo 8-K.",evidence:[]},
+       {key:"fundamentals",label:"Fundamentals",weight:20,score:66,status:"Demo annual results.",evidence:[]}]};}
+    GEN.sym="NVDA";setTimeout(()=>go("genesis"),60);}
+})();
+/* ==== /GENESIS live layer ==== */
 
 /* --- Init --- */
 $("bellBtn").addEventListener("click",()=>go("alerts"));

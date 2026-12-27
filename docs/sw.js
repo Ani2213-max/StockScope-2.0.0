@@ -1,11 +1,7 @@
-/* StockScope OMEGA service worker — offline app shell + last data labelled stale.
-   Strategy: navigations network-first (fresh verdicts win), falling back to the
-   cached shell offline; static assets cache-first; cross-origin relay/data
-   requests are NEVER cached here (the app caches bars itself with stale labels). */
-const CACHE = "stockscope-omega-v1";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest",
-  "./icons/icon.svg", "./icons/icon.svg",
-  "./icons/icon.svg", "./icons/icon.svg"];
+/* StockScope GENESIS service worker — offline shell; relay/market data NEVER cached here.
+   Navigations network-first, shell fallback offline; cross-origin requests untouched. */
+const CACHE = "stockscope-genesis-live-1";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
