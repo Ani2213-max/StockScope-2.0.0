@@ -176,6 +176,13 @@ login_limiter = RateLimiter(10)
 app.include_router(owners.router_for(login_limiter), prefix="/api")
 for module in (coach,money,monitor,setups):
     app.include_router(module.router_for(auth),prefix="/api")
+# OMEGA backend (providers/research/agents/report/scanner/validation).
+# Optional import: OMEGA must never prevent the existing app from booting.
+try:
+    from .omega.api import router as omega_router
+    app.include_router(omega_router)
+except Exception:  # noqa: BLE001
+    log.exception("OMEGA router failed to load; existing API unaffected")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 

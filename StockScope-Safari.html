@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>StockScope — Buy, hold or sell?</title>
+<title>StockScope OMEGA — Buy, hold or sell?</title>
 <meta name="description" content="Single-file, no-server stock decision tool for iPhone Safari. Paper / educational only. Delayed data via public relays.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -141,7 +141,71 @@ footer{margin:28px 0 8px;font-size:.8125rem;line-height:1.5}
 .story{border-bottom:1px solid var(--line);padding:12px 0}.story:last-child{border-bottom:0}
 .story a{font-weight:650;text-decoration:none}
 @media(forced-colors:active){button,input,select,summary{border:1px solid ButtonText}}
+/* StockScope OMEGA — premium dark terminal polish (mobile-first) */
+:root{--om-bg:#070B0A;--om-glass:linear-gradient(160deg,rgba(61,220,151,.10),rgba(16,25,22,.92) 45%);--om-gold:#E6B35A;--om-red:#FF817A;--om-mint:#3DDC97}
+body{background:radial-gradient(120% 60% at 50% -10%,#12241C 0%,var(--bg) 55%)}
+.brand span{letter-spacing:.02em}
+.om-entry{border:1px solid rgba(61,220,151,.45);background:var(--om-glass);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 10px 34px rgba(0,0,0,.45)}
+.om-entry h2{margin:2px 0 6px;font-size:1.35rem}
+.om-eyebrow{font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:var(--om-mint);font-weight:800}
+.om-hub{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.om-tile{text-align:left;border-radius:16px;padding:14px;background:var(--panel);border:1px solid var(--line);min-height:86px}
+.om-tile b{display:block;font-size:1rem;margin-bottom:4px}
+.om-tile small{display:block;line-height:1.35}
+.om-tile:active{border-color:var(--om-mint)}
+.om-q{border-bottom:1px solid var(--line);padding:12px 0}
+.om-q:last-child{border-bottom:0}
+.om-q small{display:block;text-transform:uppercase;letter-spacing:.08em;font-size:.72rem;color:var(--om-mint);font-weight:750}
+.om-q b{display:block;font-size:1.05rem;margin:3px 0}
+.om-heat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.om-cell{border-radius:14px;padding:10px 8px;text-align:left;border:1px solid rgba(255,255,255,.08);min-height:74px;color:#E7F0EC}
+.om-cell b{display:block;font-size:.92rem}
+.om-cell small{display:block;font-size:.72rem;opacity:.9;line-height:1.3}
+.om-cell .sc{font-size:1.25rem;font-weight:850}
+.heat-strong{background:linear-gradient(150deg,#0E5C3A,#09301F)}
+.heat-good{background:linear-gradient(150deg,#14532D,#0B2417)}
+.heat-mixed{background:linear-gradient(150deg,#5C4A14,#2E250B)}
+.heat-weak{background:linear-gradient(150deg,#5C211C,#2E100E)}
+.heat-none{background:#141D19;color:var(--muted)}
+.om-badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:800;letter-spacing:.04em;border:1px solid var(--line);vertical-align:1px}
+.om-confirmed{color:var(--om-mint);border-color:rgba(61,220,151,.5)}
+.om-rumor{color:var(--om-gold);border-color:rgba(230,179,90,.55)}
+.om-unavail{color:var(--muted)}
+.om-stale{color:var(--om-gold)}
+.om-negative{color:var(--om-red);border-color:rgba(255,129,122,.5)}
+.om-neutral{color:#C9D8D0}
+.om-finding{padding:11px 0;border-bottom:1px solid var(--line)}
+.om-finding:last-child{border-bottom:0}
+.om-finding a{font-weight:650;text-decoration:none}
+.om-meta{font-size:.8rem;color:var(--muted);line-height:1.5}
+.om-agent{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.om-agent:last-child{border-bottom:0}
+.om-dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:#5C7268}
+.om-dot.pos{background:var(--om-mint)}.om-dot.neg{background:var(--om-red)}.om-dot.warn{background:var(--om-gold)}
+.om-agent b{display:block}
+.om-report .verdict{font-size:clamp(1.9rem,9vw,2.7rem)}
+.om-rr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.om-rr div{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);text-align:center}
+.om-rr small{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:.68rem}
+.om-rr b{font-size:1.15rem}
+.om-scen{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
+.om-scen div{border-left:4px solid #5C7268;padding:8px 12px;background:var(--bg);border-radius:0 12px 12px 0}
+.om-scen .bull{border-color:var(--om-mint)}.om-scen .bear{border-color:var(--om-red)}.om-scen .base{border-color:var(--om-gold)}
+.om-offline{background:#3D2E12;border:1px solid rgba(230,179,90,.5);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.9rem}
+.om-demo{background:#2A2140;border:1px dashed #9B8CFF;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.9rem}
+.om-back{margin:4px 0 0}
+.om-formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:400px){.om-formgrid{grid-template-columns:1fr}.om-heat{grid-template-columns:repeat(2,1fr)}}
+.om-brief{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;line-height:1.55}
+#omegaBtn{font-weight:850;color:var(--om-mint);font-size:1.15rem}
+nav#tabs{backdrop-filter:blur(14px);background:rgba(10,17,15,.92)}
+.lead{box-shadow:0 10px 34px rgba(0,0,0,.4)}
+
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="StockScope">
 </head>
 <body>
 <header class="top">
@@ -2573,6 +2637,732 @@ function openSheet(){
       close();updateBadge();go("today");setStatus("All local data reset.");}});
   const first=host.querySelector("input");if(first)first.focus();
 }
+/* ==== OMEGA pure engine (deterministic, Node-testable) ==== */
+/* Coverage gates confidence: missing evidence is never neutral-filled. */
+function omegaCoverageGate(coverage,opts){
+  opts=opts||{};
+  var c=(coverage===null||coverage===undefined||!isFinite(coverage))?null:Math.max(0,Math.min(100,coverage));
+  if(opts.error)return{state:"INSUFFICIENT EVIDENCE",level:"none",confidenceCap:0,
+    reason:"Price data could not be loaded: "+opts.error};
+  if(opts.bars!==undefined&&opts.bars!==null&&opts.bars<30)
+    return{state:"INSUFFICIENT EVIDENCE",level:"none",confidenceCap:0,
+      reason:"Only "+opts.bars+" daily bars — need at least 30 (ideally 200+)."};
+  if(c===null)return{state:"PRICE ONLY — UNVERIFIED",level:"price-only",confidenceCap:45,
+    reason:"Linked research has not run yet. The chart score alone is not full research."};
+  if(c<25)return{state:"INSUFFICIENT EVIDENCE",level:"insufficient",confidenceCap:30,
+    reason:"Linked coverage is only "+c+"%. Missing sources are labelled unavailable, never scored as neutral."};
+  if(c<50)return{state:"THIN COVERAGE",level:"thin",confidenceCap:55,
+    reason:"Linked coverage "+c+"% — usable, but confidence is capped until more sources answer."};
+  if(c<75)return{state:"REPORTED",level:"reported",confidenceCap:75,
+    reason:"Linked coverage "+c+"% — sources linked; filings beat headlines."};
+  return{state:"WELL COVERED",level:"strong",confidenceCap:92,
+    reason:"Linked coverage "+c+"% across news, social, filings and fundamentals."};
+}
+/* Evidence honesty: one finding, fully labelled. kind: confirmed|rumor|denied|delayed-13f|unavailable|stale|neutral|negative */
+function omegaFinding(f){
+  f=f||{};
+  var title=String(f.title||""),meta=String(f.meta||""),status=String(f.status||"");
+  var hay=(title+" "+meta+" "+status).toLowerCase(),kind=f.kind||null;
+  if(!kind){
+    if(f.unavailable||/unavailable|did not answer|no .* evidence|manual check/.test(hay))kind="unavailable";
+    else if(/\b13f\b/.test(hay))kind="delayed-13f";
+    else if(/denies|denied|denial|refutes|no plans to|rules out/.test(hay))kind="denied";
+    else if(/rumor|rumour|reportedly|unconfirmed|speculation|in talks|considering|exploring/.test(hay))kind="rumor";
+    else if(f.stale||/stale|saved snapshot|saved history|cached/.test(hay))kind="stale";
+    else if(f.score!==null&&f.score!==undefined&&isFinite(f.score)&&f.score<=35)kind="negative";
+    else if(f.score!==null&&f.score!==undefined&&isFinite(f.score)&&f.score>=45&&f.score<=55)kind="neutral";
+    else kind="confirmed";
+  }
+  var labels={"confirmed":"Confirmed / filed","rumor":"Rumor — unverified","denied":"Denied / correction",
+    "delayed-13f":"13F — delayed (quarterly lag)","unavailable":"Unavailable — not negative",
+    "stale":"Stale — labelled","neutral":"Neutral","negative":"Negative evidence"};
+  var conf={"confirmed":"High","denied":"High","delayed-13f":"Medium (old by design)",
+    "rumor":"Low","unavailable":"None","stale":"Low–medium","neutral":"Medium","negative":"Medium"}[kind];
+  var impact=f.impact||(kind==="unavailable"?"No impact scored — coverage reduced instead":
+    kind==="rumor"?"Watch only — never scored as fact":
+    kind==="delayed-13f"?"Context only — positions may already have changed":
+    kind==="denied"?"Removes the original claim from evidence":
+    kind==="stale"?"Shown for continuity — refresh before acting":"Counts toward the linked score");
+  return{title:title,url:f.url||"",source:f.source||"Source not named",date:f.date||"Date not supplied",
+    kind:kind,label:labels[kind]||kind,confidence:f.confidence||conf,impact:impact,
+    score:(f.score===undefined?null:f.score)};
+}
+function omegaFindingsFromLinked(linked){
+  var out=[];
+  ((linked&&linked.components)||[]).forEach(function(c){
+    var ev=(c.evidence||[]).filter(function(e){return e&&e.title;});
+    if(!ev.length){
+      out.push(omegaFinding({title:c.label+" — "+(c.status||"no evidence returned"),
+        source:c.label,date:"checked just now",score:c.score,
+        unavailable:(c.score===null||c.score===undefined)}));
+      return;
+    }
+    ev.slice(0,6).forEach(function(e){
+      out.push(omegaFinding({title:e.title,url:e.url,source:c.label,
+        date:e.date||e.meta||"Date in source",meta:e.meta||"",score:c.score}));
+    });
+  });
+  return out;
+}
+/* Reward:risk from entry reference. Returns nulls rather than inventing. */
+function omegaRiskReward(plan){
+  if(!plan||!isFinite(plan.entryRef)||!isFinite(plan.stop))return{toTarget1:null,toTarget2:null,riskPct:null};
+  var risk=plan.entryRef-plan.stop;
+  if(risk<=0)return{toTarget1:null,toTarget2:null,riskPct:null};
+  return{riskPerShare:risk,riskPct:risk/plan.entryRef,
+    toTarget1:isFinite(plan.target1)?(plan.target1-plan.entryRef)/risk:null,
+    toTarget2:isFinite(plan.target2)?(plan.target2-plan.entryRef)/risk:null};
+}
+/* Deterministic scenarios — illustrative weights from score, never a forecast promise. */
+function omegaScenarios(r){
+  if(!r||r.error||!r.plan)return[];
+  var s=Math.max(0,Math.min(100,r.score||0));
+  var bull=Math.round(15+s*0.45),bear=Math.round(55-s*0.4);
+  bull=Math.max(10,Math.min(65,bull));bear=Math.max(10,Math.min(60,bear));
+  var base=Math.max(5,100-bull-bear);var tot=bull+base+bear;
+  bull=Math.round(bull/tot*100);bear=Math.round(bear/tot*100);base=100-bull-bear;
+  return[
+    {name:"Bull",weight:bull,level:r.plan.target2,
+     text:"Trend holds, price reaches Target 2. Requires score staying 58+ and no thesis-breaking filing."},
+    {name:"Base",weight:base,level:r.plan.target1,
+     text:"Choppy progress toward Target 1 over the next 5–10 sessions; pullbacks into the buy zone are normal."},
+    {name:"Bear",weight:bear,level:r.plan.stop,
+     text:"Daily close below the stop/invalidation level — thesis cancelled, exit or stay out. No averaging down."}];
+}
+/* Position sizing + $500–$1,000 CAD realism. fx = CAD per 1 USD. */
+function omegaSizing(input){
+  input=input||{};
+  var cashCAD=+input.cashCAD||0,price=+input.price||0,stop=+input.stop||0,
+      target=+input.target||0,riskPct=+input.riskPct||1,maxPosPct=+input.maxPosPct||100,
+      fx=+input.fx||1.36,currency=input.currency||"CAD";
+  var priceCAD=currency==="USD"?price*fx:price;
+  var stopCAD=currency==="USD"?stop*fx:stop,targetCAD=currency==="USD"?target*fx:target;
+  if(!(cashCAD>0)||!(priceCAD>0))return{ok:false,reason:"Enter cash (CAD) and a valid price first."};
+  var riskPerShareCAD=Math.max(0,priceCAD-stopCAD);
+  var byRisk=riskPerShareCAD>0?Math.floor((cashCAD*riskPct/100)/riskPerShareCAD):Infinity;
+  var byCash=Math.floor(cashCAD/priceCAD);
+  var byCap=Math.floor((cashCAD*maxPosPct/100)/priceCAD);
+  var shares=Math.max(0,Math.min(byRisk,byCash,byCap));
+  var cost=shares*priceCAD;
+  return{ok:true,shares:shares,priceCAD:priceCAD,costCAD:cost,cashLeftCAD:cashCAD-cost,
+    pctOfCash:cashCAD?cost/cashCAD*100:0,
+    lossAtStopCAD:shares*riskPerShareCAD,
+    gainAtTargetCAD:targetCAD>priceCAD?shares*(targetCAD-priceCAD):null,
+    cappedBy:shares===byCap&&byCap<byRisk?"max position %":shares===byRisk&&byRisk<byCash?"risk per trade":"available cash",
+    wholeSharesOnly:true,
+    note:shares===0?"One whole share costs more than this budget allows — fractional shares or a cheaper listing would be needed; StockScope does not assume either.":
+      "Whole shares only. Fees, spreads and FX conversion costs are not included."};
+}
+function omegaRealism(input){
+  input=input||{};
+  var cash=+input.cashCAD||0,goal=+input.goalCAD||0,months=+input.months||0,
+      monthly=+input.monthlyCAD||0;
+  var rows=[500,750,1000].map(function(amt){
+    var s=omegaSizing({cashCAD:amt,price:input.price,stop:input.stop,target:input.target,
+      riskPct:input.riskPct,maxPosPct:input.maxPosPct,fx:input.fx,currency:input.currency});
+    return{budgetCAD:amt,sizing:s,
+      gainPctNeededForGoal:goal>amt?((goal-amt)/amt*100):null};
+  });
+  var contributed=cash+monthly*months;
+  return{rows:rows,
+    goalGapCAD:goal?Math.max(0,goal-contributed):null,
+    monthlyNeededCAD:(goal&&months>0)?Math.max(0,(goal-cash)/months):null,
+    requiredReturnPct:(goal&&contributed>0)?(goal/contributed-1)*100:null,
+    warning:"A $500–$1,000 account cannot be diversified like a large one and one stop-out is a large percentage. Treat it as paid education / paper-first; no return is promised."};
+}
+function omegaFX(amount,from,to,fxCADperUSD){
+  var fx=+fxCADperUSD||1.36,a=+amount||0;
+  if(from===to)return a;
+  if(from==="USD"&&to==="CAD")return a*fx;
+  if(from==="CAD"&&to==="USD")return a/fx;
+  return a;
+}
+/* 12 deterministic agents + Director + Critical Review. No model, no invention:
+   every stance traces to a part score, a linked component, or labelled absence. */
+function omegaAgents(r,linked,profile){
+  profile=profile||{};
+  function part(key){return ((r&&r.parts)||[]).find(function(p){return p.key===key;})||null;}
+  function comp(key){return ((linked&&linked.components)||[]).find(function(c){return c.key===key;})||null;}
+  function fromPart(name,key,role){
+    var p=part(key);
+    if(!p)return{name:name,role:role,stance:"No data",score:null,status:"unavailable",evidence:"Component missing from analysis."};
+    var f=p.max?p.score/p.max:0,sc=Math.round(f*100);
+    return{name:name,role:role,score:sc,status:p.neutral?"neutral":sc<=35?"negative":sc>=62?"confirmed":"neutral",
+      stance:p.neutral?"Neutral — placeholder, not research":sc>=62?"Supportive":sc>=45?"Mixed":"Against",
+      evidence:(p.notes||[]).join(" · ")||"Score "+sc+"/100"};
+  }
+  function fromComp(name,key,role){
+    var c=comp(key);
+    if(!c||c.score===null||c.score===undefined)
+      return{name:name,role:role,stance:"Unavailable",score:null,status:"unavailable",
+        evidence:c?(c.status||"No usable evidence returned."):"Linked research has not run for this name yet."};
+    return{name:name,role:role,score:c.score,status:c.score<=35?"negative":c.score>=62?"confirmed":"neutral",
+      stance:c.score>=62?"Supportive":c.score>=45?"Mixed":"Against",
+      evidence:c.status||("Component score "+c.score+"/100")};
+  }
+  var agents=[
+    fromPart("Trend Agent","Trend","50/200-day structure"),
+    fromPart("Momentum Agent","Momentum","RSI / MACD"),
+    fromPart("Volume Agent","Volume","Participation"),
+    fromPart("Relative Strength Agent","Rel. strength","Versus benchmark"),
+    fromComp("Fundamentals Agent","fundamentals","Annual results / XBRL"),
+    fromPart("Valuation Agent","Valuation","Multiples (often unavailable free)"),
+    fromComp("News Agent","news","Headlines, deduped"),
+    fromComp("Social Agent","social","StockTwits sentiment"),
+    fromComp("Smart Money Agent","insider","Form 4 / 13D-G / cluster buys"),
+    fromComp("Filings & Events Agent","events","8-K, dilution, financing flags")
+  ];
+  /* Risk agent from ATR + stretch */
+  var atrPct=r&&r.ind?r.ind.atrPct:null;
+  agents.push({name:"Risk Agent",role:"Volatility & stretch",
+    score:atrPct===null||atrPct===undefined?null:Math.max(2,Math.min(98,Math.round(90-atrPct*900))),
+    status:r&&r.stretched?"negative":"neutral",
+    stance:r&&r.stretched?"Against chasing — stretched":atrPct&&atrPct>0.04?"High volatility":"Manageable",
+    evidence:atrPct?("ATR "+(atrPct*100).toFixed(1)+"% of price"+(r.stretched?"; RSI>75 and >2 ATR above 50DMA":"")):"ATR unavailable"});
+  /* Portfolio fit from profile/holding */
+  var fitScore=null,fitEv="Set a financial profile to score fit.",fitStance="Unknown";
+  if(r&&profile&&+profile.cashCAD>0){
+    var sz=omegaSizing({cashCAD:profile.cashCAD,price:r.price,stop:r.plan?r.plan.stop:0,
+      target:r.plan?r.plan.target1:0,riskPct:profile.riskPct||1,maxPosPct:profile.maxPosPct||25,
+      fx:profile.fx,currency:profile.currency||"CAD"});
+    if(sz.ok){fitScore=sz.shares>0?72:28;fitStance=sz.shares>0?"Fits budget":"Does not fit whole shares";
+      fitEv=sz.shares+" whole share(s), C$"+sz.costCAD.toFixed(2)+" ("+sz.pctOfCash.toFixed(1)+"% of cash), capped by "+sz.cappedBy+".";}
+  }
+  if(r&&r.holder){fitEv+=" You already hold this name.";if(fitScore!==null)fitScore=Math.min(fitScore,55);}
+  agents.push({name:"Portfolio Fit Agent",role:"Budget, sizing, concentration",
+    score:fitScore,status:fitScore===null?"unavailable":fitScore<45?"negative":"neutral",
+    stance:fitStance,evidence:fitEv});
+  var scored=agents.filter(function(a){return a.score!==null&&a.score!==undefined;});
+  var supportive=scored.filter(function(a){return a.score>=62;}).length;
+  var against=scored.filter(function(a){return a.score<=40;}).length;
+  var unavailable=agents.filter(function(a){return a.status==="unavailable";}).length;
+  var coverage=linked?linked.coverage:null;
+  var gate=omegaCoverageGate(coverage,{bars:r?r.bars:null,error:r&&r.error});
+  var director={name:"Director",verdict:gate.level==="insufficient"||gate.level==="none"?"INSUFFICIENT EVIDENCE":
+      (r?r.headline:"No analysis yet"),
+    text:gate.reason+" "+supportive+" of "+scored.length+" scored agents supportive, "+against+" against, "+
+      unavailable+" unavailable (labelled, not neutral). Confidence capped at "+gate.confidenceCap+"% by coverage."};
+  var crit=[];
+  if(unavailable)crit.push(unavailable+" agent(s) have no data — the verdict leans on price alone there.");
+  if(r&&r.stretched)crit.push("Price is stretched; a good company can still be a bad entry today.");
+  if(r&&r.stale)crit.push("Price history is stale/snapshot — refresh before acting.");
+  if(against>=3)crit.push(against+" agents are against; Director must not average them away.");
+  if(coverage!==null&&coverage!==undefined&&coverage<50)crit.push("Coverage "+coverage+"% is below the 50% comfort line.");
+  if(!crit.length)crit.push("No internal contradiction found; earnings/news can still break the thesis overnight.");
+  return{agents:agents,director:director,criticalReview:{name:"Critical Review",points:crit},
+    supportive:supportive,against:against,unavailable:unavailable,gate:gate};
+}
+/* Full recommendation report model. */
+function omegaReport(r,linked,profile){
+  if(!r||r.error)return{ok:false,state:"INSUFFICIENT EVIDENCE",
+    reason:r&&r.error?r.error:"No analysis loaded yet. Search a ticker first."};
+  var coverage=linked?linked.coverage:(r.linkedCoverage||null);
+  var gate=omegaCoverageGate(coverage,{bars:r.bars});
+  var rr=omegaRiskReward(r.plan);
+  var pullback={low:r.plan.zoneLow,high:r.plan.zoneHigh};
+  return{ok:true,symbol:r.symbol,price:r.price,date:r.date,score:r.score,techScore:r.techScore,
+    headline:gate.level==="insufficient"?"INSUFFICIENT EVIDENCE":r.headline,
+    engineHeadline:r.headline,code:r.code,why:r.why,gate:gate,coverage:coverage,
+    confidence:Math.min(r.confidence||100,gate.confidenceCap),
+    entry:{now:r.code==="BUY_NOW"?r.price:null,zoneLow:r.plan.zoneLow,zoneHigh:r.plan.zoneHigh,ref:r.plan.entryRef},
+    pullback:pullback,support:r.ind?r.ind.support:null,resistance:r.ind?r.ind.resistance:null,
+    s50:r.ind?r.ind.s50:null,s200:r.ind?r.ind.s200:null,
+    targets:{t1:r.plan.target1,t2:r.plan.target2},invalidation:r.plan.stop,
+    riskReward:rr,scenarios:omegaScenarios(r),
+    changeConditions:r.changes||[],sellRules:r.sellRules||[],bull:r.bull||[],bear:r.bear||[],
+    findings:omegaFindingsFromLinked(linked),stale:!!r.stale,source:r.source||"Delayed daily bars via public relays",
+    agents:omegaAgents(r,linked,profile)};
+}
+function omegaHeatClass(score){
+  if(score===null||score===undefined||!isFinite(score))return"heat-none";
+  return score>=68?"heat-strong":score>=58?"heat-good":score>=45?"heat-mixed":"heat-weak";
+}
+function omegaOpportunities(results){
+  return (results||[]).filter(function(r){return r&&!r.error;}).map(function(r){
+    var inZone=r.price>=r.plan.zoneLow&&r.price<=r.plan.zoneHigh;
+    var nearZone=!inZone&&r.price>r.plan.zoneHigh&&r.price<=r.plan.zoneHigh*1.03;
+    return{result:r,inZone:inZone,nearZone:nearZone,
+      tag:r.code==="BUY_NOW"?"Actionable now":inZone?"In buy zone":nearZone?"Near buy zone":
+        r.code==="BUY_THE_DIP"?"Wait for pullback":r.stretched?"Stretched — do not chase":"Watch"};
+  }).filter(function(x){return x.result.score>=45||x.inZone;})
+    .sort(function(a,b){return (b.inZone-a.inZone)||(b.result.score-a.result.score);});
+}
+function omegaAlertBuckets(inbox){
+  var b={unread:0,verdict:[],zone:[],stop:[],target:[],payday:[],other:[]};
+  (inbox||[]).forEach(function(e){
+    if(!e.read)b.unread++;
+    if(b[e.type])b[e.type].push(e);else b.other.push(e);
+  });
+  return b;
+}
+function omegaBriefingText(input){
+  input=input||{};
+  var lines=["StockScope OMEGA briefing — "+(input.dateLabel||"today")+" (Toronto)",
+    "Market: "+(input.sessionLabel||"unknown")+" — "+(input.sessionNote||""),
+    "Lead: "+(input.lead||"No tracked lead yet — pin a stock or run Discover."),
+    "Changed: "+(input.changed||"Nothing recorded since last check."),
+    "Who is buying: "+(input.who||"No insider evidence loaded yet (unavailable ≠ nobody)."),
+    "Attention now: "+(input.attention||"Nothing urgent."),
+    "Cash: "+(input.cash||"Not set")+" · Next pay: "+(input.nextPay||"Not set"),
+    "What would change the answer: "+(input.change||"A verdict flip, stop break, or thesis-breaking filing."),
+    "Paper/educational only. Delayed data. Verify before any real decision."];
+  return lines.join("\n");
+}
+/* ==== /OMEGA pure engine ==== */
+
+/* ==== OMEGA app layer (inside existing closure; preserves all base features) ==== */
+const OM={results:{},linked:{},lastSym:"",demo:false,
+  profile:Object.assign({cashCAD:1000,monthlyCAD:200,goalCAD:5000,months:24,riskPct:1,maxPosPct:25,fx:1.36,horizon:"5-10 sessions",experience:"Learning"},store.get("omega_profile",{})),
+  settings:Object.assign({quietFrom:"22:00",quietTo:"07:00",meaningfulOnly:true},store.get("omega_settings",{}))};
+function omSaveProfile(){store.set("omega_profile",OM.profile);}
+function omProfileFor(sym){return Object.assign({},OM.profile,{currency:curOf(sym)});}
+const _analyseSymbol=analyseSymbol;
+analyseSymbol=async function(sym,opts){const r=await _analyseSymbol(sym,opts);
+  if(r&&!r.error){OM.results[r.symbol]=r;OM.lastSym=r.symbol;if(r.linked)OM.linked[r.symbol]=r.linked;}return r;};
+const _fetchLinked=fetchLinked;
+fetchLinked=async function(sym,signal,force){const L=await _fetchLinked(sym,signal,force);
+  if(L)OM.linked[sym]=L;return L;};
+function omTracked(){return [...new Set(S.watchlist.concat(S.holdings.map(h=>h.sym),S.setups.map(x=>x.sym)))];}
+function omKnownResults(){
+  const map={};
+  Object.values(OM.results).forEach(r=>{if(r&&!r.error)map[r.symbol]=r;});
+  (todayResults||[]).forEach(r=>{if(r&&!r.error)map[r.symbol]=r;});
+  if(discoverResults&&discoverResults.rows)discoverResults.rows.forEach(r=>{if(r&&!r.error)map[r.symbol]=r;});
+  return Object.values(map);
+}
+function omLead(){const ok=omKnownResults();return ok.slice().sort((a,b)=>rankScore(b)-rankScore(a))[0]||null;}
+function omBadge(kind,label){return '<span class="om-badge om-'+esc(kind)+'">'+esc(label)+"</span>";}
+function omFindingHtml(f){
+  return '<div class="om-finding"><div class="row spread"><span>'+omBadge(f.kind,f.label)+'</span>'+
+    '<small>'+esc(f.confidence)+' confidence</small></div>'+
+    '<p style="margin:6px 0">'+(f.url?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer">'+esc(f.title)+"</a>":esc(f.title))+"</p>"+
+    '<p class="om-meta">Source: '+esc(f.source)+" · Date: "+esc(f.date)+"<br>Impact: "+esc(f.impact)+'</p></div>';
+}
+function omHeatHtml(results,title){
+  const rows=(results||[]).filter(r=>r&&!r.error).slice().sort((a,b)=>b.score-a.score).slice(0,18);
+  if(!rows.length)return '<section class="panel"><h2 style="margin-top:0">'+esc(title||"Heatmap")+'</h2><p class="muted">No scored names loaded yet. Run Discover or check tracked names — empty is labelled, never filled with invented tiles.</p></section>';
+  return '<section class="panel" aria-label="Heatmap"><h2 style="margin-top:0">'+esc(title||"Heatmap")+'</h2>'+
+    '<div class="om-heat">'+rows.map(r=>'<button type="button" class="om-cell '+omegaHeatClass(r.score)+'" data-open="'+esc(r.symbol)+
+      '" aria-label="'+esc(r.symbol)+" score "+r.score+" "+esc(r.headline)+'"><b>'+esc(r.symbol)+'</b><span class="sc">'+r.score+
+      '</span><small>'+esc(r.headline)+" · "+money(r.price,curOf(r.symbol))+(r.stale?" · STALE":"")+"</small></button>").join("")+"</div>"+
+    '<p class="muted"><small>Green ≥68 strong · ≥58 good · amber 45–57 mixed · red &lt;45 weak. Tap a tile for Research.</small></p></section>';
+}
+function omNav(current){
+  const items=[["omega","Command"],["omega-radar","Smart Money"],["omega-scanner","Scanner"],
+    ["omega-intel","Intelligence"],["omega-report","Report"],["omega-agents","Agents"],
+    ["omega-brief","Briefing"],["omega-profile","Money profile"],["omega-diag","Diagnostics"]];
+  return '<div class="preset" aria-label="OMEGA sections">'+items.map(i=>
+    '<button type="button" data-omgo="'+i[0]+'"'+(current===i[0]?' aria-pressed="true" style="color:var(--mint);border-color:var(--mint)"':"")+">"+i[1]+"</button>").join("")+"</div>";
+}
+function omBind(root){
+  (root||document).querySelectorAll("[data-omgo]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.omgo)));
+  bindOpenRows(root||document);
+}
+function omHeader(title,sub,current){
+  return '<p class="om-eyebrow">StockScope OMEGA</p><h1 style="margin:2px 0">'+esc(title)+"</h1>"+
+    (sub?'<p class="muted">'+esc(sub)+"</p>":"")+
+    (OM.demo?'<div class="om-demo"><b>Synthetic demo data</b> — labelled screenshots only. Not live prices, not advice.</div>':"")+
+    (!navigator.onLine?'<div class="om-offline"><b>Offline.</b> Showing the app shell and last saved data, labelled stale. Prices will refresh when connection returns.</div>':"")+
+    omNav(current);
+}
+async function omEnsureTracked(limit){
+  const syms=omTracked().slice(0,limit||8);
+  if(!syms.length||OM.demo)return syms;
+  const missing=syms.filter(s=>!OM.results[s]);
+  if(missing.length)await scanMany(missing,{concurrency:2,range:"1y"});
+  return syms;
+}
+function renderOmegaCommand(){
+  const sess=marketSession(),lead=omLead(),known=omKnownResults();
+  const unread=S.inbox.filter(e=>!e.read);
+  const changed=unread.length?unread[0].title:(S.lastCheck?"No unread change since last check ("+timeOf(S.lastCheck)+").":"Not checked yet — open Today or tap Check tracked.");
+  const whoSyms=Object.keys(OM.linked);
+  const who=whoSyms.length?whoSyms.map(s=>{const c=(OM.linked[s].components||[]).find(x=>x.key==="insider");
+    return s+": "+(c&&c.score!==null&&c.score!==undefined?c.score+"/100":"unavailable/manual");}).join(" · "):
+    "No insider evidence loaded yet — unavailable is not 'nobody buying'. Open Smart Money Radar.";
+  const moved=lead?priceMovedLine(lead)||"Price move data thin.":"No lead loaded yet.";
+  const attention=lead?(lead.symbol+" — "+sentence(lead)+" Score "+lead.score+"/100."):
+    "Pin a stock, add a holding, or run Discover. One primary action below.";
+  const atRisk=known.filter(r=>holdingFor(r.symbol)&&(r.code==="SELL"||r.code==="TRIM"||r.price<=r.plan.stop*1.05));
+  const q=(n,question,answer)=>'<div class="om-q"><small>'+n+" · "+esc(question)+"</small><b>"+esc(answer)+'</b></div>';
+  $("view").innerHTML=omHeader("Command Center","Eight questions. Twenty seconds. One primary action.","omega")+
+    '<section class="om-entry"><p class="om-eyebrow">Lead decision</p>'+
+    (lead?'<p class="verdict v-'+lead.code+'">'+esc(lead.symbol)+" — "+esc(sentence(lead))+"</p>"+
+      "<p>"+esc(lead.why)+"</p><p class=\"scoreLine\">"+esc(scoreLine(lead))+(lead.stale?' <span class="badge">STALE</span>':"")+"</p>"+
+      '<button type="button" class="primary wide" id="omLeadBtn">Review '+esc(lead.symbol)+" report →</button>"
+      :'<h2>No lead yet</h2><p class="muted">Check your tracked names, or scan Discover (61 Canadian + 80 US).</p>'+
+       '<button type="button" class="primary wide" id="omCheckBtn">Check tracked / open Discover →</button>')+"</section>"+
+    '<section class="panel" aria-label="Eight questions">'+
+    q("1","What changed?",changed)+
+    q("2","Who is buying?",who)+
+    q("3","Has price already moved?",moved)+
+    q("4","What deserves attention now?",attention)+
+    q("5","What would change the answer?",lead?nextTriggerFor(lead):"A scored lead with a stop, zone and trigger.")+
+    q("6","Are markets open?",sess.label+" — "+sess.note)+
+    q("7","What is my cash position?","Free "+money(freeCAD(),"CAD")+" CAD · "+money(+S.portfolio.settledUSD||0,"USD")+" USD · Next pay "+(S.plan.nextPay?shortDate(S.plan.nextPay):"not set"))+
+    q("8","What is at risk?",atRisk.length?atRisk.map(r=>r.symbol+" ("+r.headline+")").join(", "):"No holding is at its stop/trim line in loaded data.")+
+    "</section>"+omHeatHtml(known,"Tracked & scanned heatmap")+
+    '<section class="panel"><h2 style="margin-top:0">OMEGA tools</h2><div class="om-hub">'+
+    [["omega-radar","Smart Money Radar","Insider, 13D/G, cluster buys. 13F labelled delayed."],
+     ["omega-scanner","Opportunity Scanner","In-zone, near-zone and pullback setups."],
+     ["omega-intel","Intelligence Feed","Source, date, confidence, impact per finding."],
+     ["omega-report","Research Report","Entry, targets, invalidation, R:R, scenarios."],
+     ["omega-agents","Agent Panel","12 agents + Director + Critical Review."],
+     ["omega-brief","Morning Briefing","Copy-ready 20-second brief."],
+     ["omega-profile","Money Profile","$500–$1,000 CAD realism + sizing."],
+     ["omega-diag","Diagnostics & Install","Relays, cache, offline, Add to Home Screen."]]
+     .map(t=>'<button type="button" class="om-tile" data-omgo="'+t[0]+'"><b>'+t[1]+"</b><small>"+t[2]+"</small></button>").join("")+
+    "</div></section>";
+  omBind($("view"));
+  const lb=$("omLeadBtn");if(lb)lb.addEventListener("click",()=>{OM.lastSym=lead.symbol;go("omega-report");});
+  const cb=$("omCheckBtn");if(cb)cb.addEventListener("click",async()=>{
+    if(omTracked().length){setStatus("Checking tracked names…",false,true);await omEnsureTracked(8);setStatus("");renderOmegaCommand();}
+    else go("discover");});
+}
+async function renderOmegaRadar(){
+  $("view").innerHTML=omHeader("Smart Money Radar","Who is actually buying — filings first, rumours labelled, 13F delayed by design.","omega-radar")+
+    '<div id="omRadarOut"><section class="panel"><p><span class="spin"></span>Loading insider / big-buying evidence…</p></section></div>';
+  omBind($("view"));
+  const syms=(omTracked().length?omTracked():["AAPL","NVDA","SHOP.TO","RY.TO"]).slice(0,6);
+  if(!OM.demo)await mapPool(syms,2,async s=>{try{await fetchLinked(s);}catch(e){}});
+  if(view!=="omega-radar")return;
+  const host=$("omRadarOut");if(!host)return;
+  host.innerHTML='<section class="panel"><h2 style="margin-top:0">Insider / big-buying score</h2>'+
+    syms.map(s=>{const L=OM.linked[s];const c=L&&(L.components||[]).find(x=>x.key==="insider");
+      const ev=L&&(L.components||[]).find(x=>x.key==="events");
+      return '<div class="line"><span><b>'+esc(s)+"</b><small>"+esc(c?c.status:"Unavailable — not negative")+
+        (ev?" · Events: "+esc(ev.status):"")+'</small></span><span class="end"><b>'+
+        (c&&c.score!==null&&c.score!==undefined?c.score+"/100":"n/a")+"</b><small>"+
+        (isCanadian(s)?"Check SEDI / SEDAR+":"SEC Form 4 / 13D-G")+"</small></span></div>";}).join("")+
+    '<p class="muted"><small>'+omBadge("delayed-13f","13F — delayed")+
+    ' Institutional 13F holdings are quarterly and filed up to 45 days late — context only, never "buying now". '+
+    "Anonymous block trades are never attributed to a named buyer. Canadian insider reports live in SEDI; material filings in SEDAR+.</small></p>"+
+    '<button type="button" class="primary wide" id="omRadarFeed">Open full Intelligence Feed →</button></section>';
+  const b=$("omRadarFeed");if(b)b.addEventListener("click",()=>go("omega-intel"));
+}
+function renderOmegaScanner(){
+  const known=omKnownResults(),opps=omegaOpportunities(known);
+  $("view").innerHTML=omHeader("Opportunity Scanner","Actionable setups first. Stretched names are labelled do-not-chase, not hidden.","omega-scanner")+
+    '<section class="panel"><div class="row spread"><h2 style="margin:0">Setups ('+opps.length+' of '+known.length+' loaded)</h2>'+
+    '<button type="button" class="link" id="omScanDisc">Full Discover scan →</button></div>'+
+    (opps.length?opps.slice(0,20).map(x=>{const r=x.result;
+      return '<button type="button" class="line" data-open="'+esc(r.symbol)+'"><span><b>'+esc(r.symbol)+
+        '</b> <span class="pill">'+esc(x.tag)+"</span><small>"+esc(scoreLine(r))+" · Zone "+fmt(r.plan.zoneLow)+"–"+fmt(r.plan.zoneHigh)+
+        " · Stop "+fmt(r.plan.stop)+'</small></span><span class="end">'+verdictTag(r)+"<small>"+
+        money(r.price,curOf(r.symbol))+" · "+r.score+"</small></span></button>";}).join("")
+      :'<p class="muted">No setups loaded yet. Run Discover (61 CA + 80 US, progressive, resumable) and return — results are reused, not refetched.</p>')+
+    '<button type="button" class="primary wide" id="omScanBtn" style="margin-top:10px">Scan Discover now →</button></section>'+
+    omHeatHtml(known,"Scanner heatmap");
+  omBind($("view"));
+  const goDisc=()=>go("discover");
+  $("omScanDisc").addEventListener("click",goDisc);$("omScanBtn").addEventListener("click",goDisc);
+}
+async function renderOmegaIntel(){
+  $("view").innerHTML=omHeader("Intelligence Feed","Every finding carries source, date, confidence and impact. Rumour ≠ confirmed.","omega-intel")+
+    '<section class="panel"><h2 style="margin-top:0">How to read this</h2><p class="om-meta">'+
+    omBadge("confirmed","Confirmed / filed")+" "+omBadge("rumor","Rumor — unverified")+" "+
+    omBadge("denied","Denied / correction")+" "+omBadge("delayed-13f","13F — delayed")+" "+
+    omBadge("unavailable","Unavailable — not negative")+" "+omBadge("stale","Stale")+" "+
+    omBadge("neutral","Neutral")+" "+omBadge("negative","Negative")+
+    "</p><p class=\"muted\">Missing coverage lowers coverage % and caps confidence. It is never scored as neutral and never read as bad news.</p></section>"+
+    '<div id="omIntelOut"><section class="panel"><p><span class="spin"></span>Pulling evidence…</p></section></div>';
+  omBind($("view"));
+  const syms=(omTracked().length?omTracked():["AAPL","NVDA","SHOP.TO","RY.TO"]).slice(0,6);
+  if(!OM.demo)await mapPool(syms,2,async s=>{try{await fetchLinked(s);}catch(e){}});
+  if(view!=="omega-intel")return;
+  const host=$("omIntelOut");if(!host)return;
+  const all=[];
+  syms.forEach(s=>{omegaFindingsFromLinked(OM.linked[s]).forEach(f=>all.push(Object.assign({sym:s},f)));});
+  host.innerHTML='<section class="panel"><h2 style="margin-top:0">Findings ('+all.length+')</h2>'+
+    (all.length?all.slice(0,40).map(f=>'<p class="eyebrow" style="margin:12px 0 0">'+esc(f.sym)+"</p>"+omFindingHtml(f)).join("")
+      :'<p class="muted">No evidence answered. That is missing coverage, not a negative finding.</p>')+
+    '<button type="button" class="wide" id="omIntelFeed" style="margin-top:12px">Classic News &amp; filings feed →</button></section>';
+  const b=$("omIntelFeed");if(b)b.addEventListener("click",()=>go("feed"));
+}
+function omPickSym(){
+  return OM.lastSym||researchSym||omTracked()[0]||"AAPL";
+}
+async function omLoadReport(sym){
+  sym=normalizeSymbol(sym||omPickSym());
+  if(!OM.results[sym]&&!OM.demo){try{await analyseSymbol(sym,{range:"2y"});}catch(e){return{error:e.message,symbol:sym};}}
+  if(!OM.linked[sym]&&!OM.demo){try{await fetchLinked(sym);}catch(e){}}
+  const r=OM.results[sym];
+  if(r&&OM.linked[sym]&&!r.linked)r.linked=OM.linked[sym];
+  return r||{error:"No price history loaded for "+sym,symbol:sym};
+}
+function omReportHtml(rep,sym){
+  if(!rep.ok)return '<section class="panel om-report"><p class="verdict warn">INSUFFICIENT EVIDENCE</p><p>'+
+    esc(rep.reason)+'</p><p class="muted">No verdict is invented from missing data.</p></section>';
+  const cur=curOf(sym),rr=rep.riskReward;
+  const kv=(k,v)=>'<div class="kv"><span>'+esc(k)+"</span><b>"+esc(v)+'</b></div>';
+  return '<section class="panel om-report" aria-label="Recommendation report">'+
+    '<div class="row spread"><b>'+esc(sym)+" · "+money(rep.price,cur)+'</b><small>'+esc(shortDate(rep.date))+(rep.stale?" · STALE":"")+"</small></div>"+
+    '<p class="verdict v-'+rep.code+'">'+esc(rep.headline)+"</p>"+
+    (rep.headline!==rep.engineHeadline?'<p class="warn">Engine said '+esc(rep.engineHeadline)+" — OMEGA withholds it: "+esc(rep.gate.reason)+"</p>":"")+
+    "<p>"+esc(rep.why)+"</p>"+
+    '<p class="scoreLine">Score '+rep.score+"/100 · Coverage "+(rep.coverage===null?"not run":rep.coverage+"%")+
+    " · Confidence capped "+rep.confidence+"% · "+esc(rep.gate.state)+"</p>"+
+    '<div class="om-rr"><div><small>Risk to stop</small><b>'+(rr.riskPct===null?"—":(rr.riskPct*100).toFixed(1)+"%")+
+    '</b></div><div><small>R:R to T1</small><b>'+(rr.toTarget1===null?"—":rr.toTarget1.toFixed(2)+" : 1")+
+    '</b></div><div><small>R:R to T2</small><b>'+(rr.toTarget2===null?"—":rr.toTarget2.toFixed(2)+" : 1")+"</b></div></div>"+
+    kv("Entry zone",money(rep.entry.zoneLow,cur)+" – "+money(rep.entry.zoneHigh,cur))+
+    kv("Pullback zone",money(rep.pullback.low,cur)+" – "+money(rep.pullback.high,cur))+
+    kv("Support (20d)",rep.support?money(rep.support,cur):"—")+
+    kv("Resistance (60d)",rep.resistance?money(rep.resistance,cur):"—")+
+    kv("50DMA / 200DMA",(rep.s50?money(rep.s50,cur):"—")+" / "+(rep.s200?money(rep.s200,cur):"—"))+
+    kv("Target 1 / Target 2",money(rep.targets.t1,cur)+" / "+money(rep.targets.t2,cur))+
+    kv("Invalidation (stop)",money(rep.invalidation,cur)+" — daily close below cancels")+
+    kv("Source",rep.source)+
+    "<h3>Scenarios (illustrative weights, not a forecast)</h3><div class=\"om-scen\">"+
+    rep.scenarios.map(s=>'<div class="'+s.name.toLowerCase()+'"><b>'+s.name+" · "+s.weight+"%</b> — "+
+      money(s.level,cur)+"<br><small>"+esc(s.text)+"</small></div>").join("")+"</div>"+
+    "<h3>What would change the answer</h3><ul>"+rep.changeConditions.map(c=>"<li>"+esc(c)+"</li>").join("")+"</ul>"+
+    "<h3>When to sell</h3><ul>"+rep.sellRules.map(c=>"<li>"+esc(c)+"</li>").join("")+"</ul>"+
+    (rep.bull.length?"<h3 class=\"pos\">Bull evidence</h3><ul>"+rep.bull.map(c=>"<li>"+esc(c)+"</li>").join("")+"</ul>":"")+
+    (rep.bear.length?"<h3 class=\"neg\">Bear evidence</h3><ul>"+rep.bear.map(c=>"<li>"+esc(c)+"</li>").join("")+"</ul>":"")+
+    "<h3>Findings — source / date / confidence / impact</h3>"+
+    (rep.findings.length?rep.findings.slice(0,18).map(omFindingHtml).join(""):'<p class="muted">Linked research not loaded — coverage gate applies above.</p>')+
+    "</section>";
+}
+async function renderOmegaReport(symArg){
+  const sym=normalizeSymbol(symArg||omPickSym());
+  $("view").innerHTML=omHeader("Research Workspace","Full recommendation report. INSUFFICIENT EVIDENCE is a valid answer.","omega-report")+
+    '<form id="omReportForm"><label><b>Ticker</b><input id="omReportSym" value="'+esc(sym)+
+    '" autocapitalize="characters" placeholder="e.g. NVDA or SHOP.TO"></label>'+
+    '<button type="submit" class="primary wide">Build report →</button></form><div id="omReportOut">'+
+    '<section class="panel"><p><span class="spin"></span>Building report for '+esc(sym)+'…</p></section></div>';
+  omBind($("view"));
+  $("omReportForm").addEventListener("submit",e=>{e.preventDefault();renderOmegaReport($("omReportSym").value);});
+  const r=await omLoadReport(sym);
+  if(view!=="omega-report")return;
+  const rep=omegaReport(r.error?r:r,OM.linked[sym],omProfileFor(sym));
+  const host=$("omReportOut");if(!host)return;
+  host.innerHTML=omReportHtml(rep,sym)+
+    '<div class="row"><button type="button" id="omToAgents" style="flex:1">Agent panel →</button>'+
+    '<button type="button" id="omToResearch" style="flex:1">Classic Research →</button></div>';
+  $("omToAgents").addEventListener("click",()=>{OM.lastSym=sym;go("omega-agents");});
+  $("omToResearch").addEventListener("click",()=>openResearch(sym));
+}
+async function renderOmegaAgents(){
+  const sym=omPickSym();
+  $("view").innerHTML=omHeader("Agent Panel","12 deterministic agents + Director + Critical Review. Every stance traces to evidence or labelled absence.","omega-agents")+
+    '<div id="omAgentsOut"><section class="panel"><p><span class="spin"></span>Convening agents for '+esc(sym)+'…</p></section></div>';
+  omBind($("view"));
+  const r=await omLoadReport(sym);
+  if(view!=="omega-agents")return;
+  const host=$("omAgentsOut");if(!host)return;
+  if(r.error){host.innerHTML='<section class="panel"><p class="verdict warn">INSUFFICIENT EVIDENCE</p><p>'+esc(r.error)+'</p></section>';return;}
+  const panel=omegaAgents(r,OM.linked[sym],omProfileFor(sym));
+  const dot=a=>a.score===null||a.score===undefined?"":a.score>=62?"pos":a.score<=40?"neg":"warn";
+  host.innerHTML='<section class="om-entry"><p class="om-eyebrow">Director · '+esc(sym)+'</p><h2>'+esc(panel.director.verdict)+
+    "</h2><p>"+esc(panel.director.text)+"</p></section>"+
+    '<section class="panel"><h2 style="margin-top:0">12 agents</h2>'+
+    panel.agents.map(a=>'<div class="om-agent"><span class="om-dot '+dot(a)+'"></span><span><b>'+esc(a.name)+
+      " — "+esc(a.stance)+(a.score===null||a.score===undefined?"":" · "+a.score+"/100")+"</b><small>"+esc(a.role)+" · "+
+      omBadge(a.status,a.status)+"</small><br><small>"+esc(a.evidence)+"</small></span></div>").join("")+"</section>"+
+    '<section class="panel"><h2 style="margin-top:0">Critical Review</h2><ul>'+
+    panel.criticalReview.points.map(p=>"<li>"+esc(p)+"</li>").join("")+"</ul>"+
+    '<button type="button" class="primary wide" id="omAgentsReport">Full report →</button></section>';
+  $("omAgentsReport").addEventListener("click",()=>go("omega-report"));
+}
+function renderOmegaBrief(){
+  const sess=marketSession(),lead=omLead();
+  const unread=S.inbox.filter(e=>!e.read);
+  const text=omegaBriefingText({dateLabel:writtenDate(torontoNow()),sessionLabel:sess.label,sessionNote:sess.note,
+    lead:lead?lead.symbol+" — "+sentence(lead)+" (score "+lead.score+"/100, "+money(lead.price,curOf(lead.symbol))+")":"No tracked lead yet.",
+    changed:unread.length?unread.slice(0,3).map(e=>e.title).join("; "):"Nothing unread.",
+    who:Object.keys(OM.linked).length?Object.keys(OM.linked).join(", ")+" checked — see Radar for scores.":"Not loaded yet.",
+    attention:lead?nextTriggerFor(lead):"Pin a name or run Discover.",
+    cash:money(freeCAD(),"CAD")+" CAD free",nextPay:S.plan.nextPay?shortDate(S.plan.nextPay):"Not set",
+    change:lead?nextTriggerFor(lead):"A verdict flip or stop break."});
+  $("view").innerHTML=omHeader("Morning Briefing","The 20-second brief. Email alerts remain the closed-app channel; this is on-open.","omega-brief")+
+    '<section class="panel"><div class="om-brief" id="omBriefText">'+esc(text)+"</div>"+
+    '<button type="button" class="primary wide" id="omBriefCopy" style="margin-top:12px">Copy briefing</button>'+
+    '<button type="button" class="wide" id="omBriefCheck" style="margin-top:10px">Refresh tracked names first</button></section>';
+  omBind($("view"));
+  $("omBriefCopy").addEventListener("click",async()=>{
+    try{await navigator.clipboard.writeText(text);setStatus("Briefing copied.");}
+    catch(e){setStatus("Copy blocked by Safari — long-press the text to copy.",true);}});
+  $("omBriefCheck").addEventListener("click",async()=>{setStatus("Checking tracked…",false,true);
+    await omEnsureTracked(8);setStatus("");renderOmegaBrief();});
+}
+function renderOmegaProfile(){
+  const p=OM.profile,sym=omPickSym(),r=OM.results[sym];
+  const price=r?r.price:100,stop=r?r.plan.stop:92,target=r?r.plan.target1:116;
+  const real=omegaRealism({cashCAD:p.cashCAD,goalCAD:p.goalCAD,months:p.months,monthlyCAD:p.monthlyCAD,
+    price:price,stop:stop,target:target,riskPct:p.riskPct,maxPosPct:p.maxPosPct,fx:p.fx,currency:curOf(sym)});
+  const f=(name,label,val,step)=>'<label><b>'+label+'</b><input name="'+name+'" type="number" inputmode="decimal" step="'+(step||"any")+'" min="0" value="'+esc(val)+'"></label>';
+  $("view").innerHTML=omHeader("Money Profile","Phone localStorage only. Never sent anywhere. $500–$1,000 CAD realism, no fantasy.","omega-profile")+
+    '<section class="panel"><form id="omProfileForm"><div class="om-formgrid">'+
+    f("cashCAD","Cash available (CAD)",p.cashCAD)+f("monthlyCAD","Monthly contribution (CAD)",p.monthlyCAD)+
+    f("goalCAD","Goal (CAD)",p.goalCAD)+f("months","Months to goal",p.months,"1")+
+    f("riskPct","Risk per trade (% of cash)",p.riskPct)+f("maxPosPct","Max position (% of cash)",p.maxPosPct)+
+    f("fx","FX — CAD per 1 USD (check live rate)",p.fx,"0.01")+
+    '<label><b>Horizon</b><select name="horizon">'+["5-10 sessions","1-3 months","6-12 months","Years"].map(h=>
+      '<option'+(p.horizon===h?" selected":"")+">"+h+"</option>").join("")+"</select></label></div>"+
+    '<button type="submit" class="primary wide">Save profile (this phone only)</button></form></section>'+
+    '<section class="panel"><h2 style="margin-top:0">Realism check — '+esc(sym)+(r?"":" (illustrative $100 price; open a report first for a real name)")+"</h2>"+
+    real.rows.map(row=>{const s=row.sizing;return '<div class="kv"><span>C$'+row.budgetCAD+" budget</span><b>"+
+      (s.ok?s.shares+" share(s) · C$"+fmt(s.costCAD)+" · loss at stop C$"+fmt(s.lossAtStopCAD):esc(s.reason))+'</b></div>';}).join("")+
+    '<div class="kv"><span>Monthly needed for goal</span><b>'+(real.monthlyNeededCAD===null?"—":"C$"+fmt(real.monthlyNeededCAD))+"</b></div>"+
+    '<div class="kv"><span>Return still required after contributions</span><b>'+(real.requiredReturnPct===null?"—":real.requiredReturnPct.toFixed(1)+"%")+"</b></div>"+
+    '<p class="warn">'+esc(real.warning)+"</p>"+
+    '<p class="muted"><small>Position sizing uses whole shares, risk-per-trade and max-position caps, and FX conversion for USD listings. Fees/spreads excluded. This is education, not advice.</small></p></section>';
+  omBind($("view"));
+  $("omProfileForm").addEventListener("submit",e=>{e.preventDefault();const fd=new FormData(e.target);
+    ["cashCAD","monthlyCAD","goalCAD","months","riskPct","maxPosPct","fx"].forEach(k=>OM.profile[k]=parseFloat(fd.get(k))||0);
+    OM.profile.horizon=fd.get("horizon");omSaveProfile();setStatus("Money profile saved on this phone.");renderOmegaProfile();});
+}
+function renderOmegaDiag(){
+  const cooldowns=Object.entries(relayCooldown||{}).filter(([,t])=>t>Date.now());
+  let cacheKeys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("ss_bars_"))cacheKeys.push(k);}}catch(e){}
+  const standalone=window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+  $("view").innerHTML=omHeader("Diagnostics & Install","Provider health, offline state and Add to Home Screen — plain words, details behind the numbers.","omega-diag")+
+    '<section class="panel"><h2 style="margin-top:0">Install on iPhone</h2>'+
+    (standalone?'<p class="pos"><b>Installed</b> — running as a home-screen app.</p>':
+    "<ol><li>Open this page in <b>Safari</b> (not an in-app browser).</li>"+
+    "<li>Tap the <b>Share</b> button.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>"+
+    "<li>Open StockScope from the new icon — it runs full-screen and works offline with last data labelled stale.</li></ol>")+
+    '<p class="muted"><small>Free static hosting means: delayed relay data, checks on open, no closed-app push. Email alerts cover closed-app updates.</small></p></section>'+
+    '<section class="panel"><h2 style="margin-top:0">Provider diagnostics</h2>'+
+    '<div class="kv"><span>Connection</span><b>'+(navigator.onLine?"Online":"Offline — stale labels apply")+"</b></div>"+
+    '<div class="kv"><span>Service worker</span><b id="omSwState">Checking…</b></div>'+
+    '<div class="kv"><span>Relays cooling down (429)</span><b>'+cooldowns.length+"</b></div>"+
+    (cooldowns.length?cooldowns.map(([k,t])=>'<div class="kv"><span>'+esc(k)+'</span><b>until '+esc(timeOf(t))+"</b></div>").join(""):"")+
+    '<div class="kv"><span>Cached price histories</span><b>'+cacheKeys.length+" symbol(s)</b></div>"+
+    '<div class="kv"><span>Snapshot fallback</span><b>'+Object.keys(SNAPSHOT||{}).length+" majors, labelled stale</b></div>"+
+    '<div class="kv"><span>Discover universe</span><b>'+DISCOVER_UNIVERSE.CA.length+" CA + "+DISCOVER_UNIVERSE.US.length+" US</b></div>"+
+    '<div class="kv"><span>Last check</span><b>'+(S.lastCheck?esc(timeOf(S.lastCheck)):"Never")+"</b></div>"+
+    '<button type="button" class="wide" id="omClearCache">Clear price cache + relay cooldowns</button>'+
+    '<p class="muted"><small>Clearing cache never deletes watchlist, holdings, journal or plan.</small></p></section>'+
+    '<section class="panel"><h2 style="margin-top:0">Notification rules</h2>'+
+    '<p class="muted">Meaningful changes only: verdict flips, buy-zone entry, near stop/target, payday. Quiet hours are honoured by the email schedule; in-app inbox records on open.</p>'+
+    '<form id="omNotifyForm"><div class="om-formgrid">'+
+    '<label><b>Quiet from</b><input name="quietFrom" type="time" value="'+esc(OM.settings.quietFrom)+'"></label>'+
+    '<label><b>Quiet to</b><input name="quietTo" type="time" value="'+esc(OM.settings.quietTo)+'"></label></div>'+
+    '<button type="submit" class="primary wide">Save notification rules</button></form>'+
+    '<button type="button" class="wide" id="omToAlerts" style="margin-top:10px">Notification center (inbox) →</button></section>';
+  omBind($("view"));
+  if("serviceWorker" in navigator){navigator.serviceWorker.getRegistration().then(reg=>{
+    const el=$("omSwState");if(el)el.textContent=reg?"Active — offline shell cached":"Not registered yet (needs HTTPS publish)";})
+    .catch(()=>{const el=$("omSwState");if(el)el.textContent="Unavailable";});}
+  else{const el=$("omSwState");if(el)el.textContent="Not supported in this browser";}
+  $("omClearCache").addEventListener("click",()=>{
+    cacheKeys.forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
+    Object.keys(relayCooldown).forEach(k=>delete relayCooldown[k]);store.set("route_cooldown",{});
+    Object.keys(scanCache).forEach(k=>delete scanCache[k]);
+    setStatus("Price cache and cooldowns cleared. Your data is untouched.");renderOmegaDiag();});
+  $("omNotifyForm").addEventListener("submit",e=>{e.preventDefault();const fd=new FormData(e.target);
+    OM.settings.quietFrom=fd.get("quietFrom");OM.settings.quietTo=fd.get("quietTo");
+    store.set("omega_settings",OM.settings);setStatus("Notification rules saved.");});
+  $("omToAlerts").addEventListener("click",()=>go("alerts"));
+}
+/* Notification center enhancement: category summary injected above classic inbox */
+function omEnhanceAlerts(){
+  const host=$("view");if(!host||$("omAlertSummary"))return;
+  const b=omegaAlertBuckets(S.inbox);
+  const sec=document.createElement("section");sec.className="panel";sec.id="omAlertSummary";
+  sec.innerHTML='<h2 style="margin-top:0">Notification center</h2><p class="om-meta">'+
+    b.unread+" unread · "+b.verdict.length+" verdict · "+b.zone.length+" buy-zone · "+
+    b.stop.length+" stop · "+b.target.length+" target · "+b.payday.length+" payday</p>"+
+    '<p class="muted"><small>Meaningful changes only. Quiet hours '+esc(OM.settings.quietFrom)+"–"+esc(OM.settings.quietTo)+
+    " (email schedule). No closed-app push on free hosting — inbox fills on open, email covers closed.</small></p>"+
+    '<button type="button" class="wide" data-omgo="omega-diag">Notification rules & diagnostics →</button>';
+  host.insertBefore(sec,host.children[1]||null);omBind(sec);
+}
+function omEntryCard(){
+  const sec=document.createElement("section");sec.className="om-entry";sec.id="omegaEntry";
+  const lead=omLead();
+  sec.innerHTML='<p class="om-eyebrow">StockScope OMEGA</p><h2>Command Center</h2>'+
+    '<p class="muted">'+(lead?esc(lead.symbol)+" leads — "+esc(sentence(lead))+" Eight questions, heatmap, Smart Money Radar, agents and full report inside.":
+    "Eight questions, heatmap, Smart Money Radar, opportunity scanner, agents and full report — one tap.")+"</p>"+
+    '<button type="button" class="primary wide" data-omgo="omega">Open Command Center →</button>';
+  omBind(sec);return sec;
+}
+const _go=go;
+go=function(v,arg){
+  if(typeof v==="string"&&v.startsWith("omega")){
+    cancelLookup();view=v;setStatus("");renderTabs();window.scrollTo(0,0);
+    if(v==="omega")renderOmegaCommand();
+    else if(v==="omega-radar")renderOmegaRadar();
+    else if(v==="omega-scanner")renderOmegaScanner();
+    else if(v==="omega-intel")renderOmegaIntel();
+    else if(v==="omega-report")renderOmegaReport(arg);
+    else if(v==="omega-agents")renderOmegaAgents();
+    else if(v==="omega-brief")renderOmegaBrief();
+    else if(v==="omega-profile")renderOmegaProfile();
+    else if(v==="omega-diag")renderOmegaDiag();
+    return;
+  }
+  _go(v,arg);
+  if(v==="alerts")setTimeout(omEnhanceAlerts,0);
+};
+/* Header Ω button + Today entry card + offline banner refresh */
+(function omInit(){
+  const actions=document.querySelector("header.top .actions");
+  if(actions&&!$("omegaBtn")){
+    const b=document.createElement("button");b.id="omegaBtn";b.type="button";
+    b.setAttribute("aria-label","OMEGA Command Center");b.textContent="Ω";
+    b.addEventListener("click",()=>go("omega"));
+    actions.insertBefore(b,actions.firstChild);
+  }
+  const viewEl=$("view");
+  if(viewEl&&window.MutationObserver){
+    let busy=false;
+    new MutationObserver(()=>{
+      if(busy)return;
+      if(view==="today"&&!$("omegaEntry")&&viewEl.children.length){
+        busy=true;viewEl.insertBefore(omEntryCard(),viewEl.children[1]||null);busy=false;
+      }
+      if(view==="alerts"&&!$("omAlertSummary")){busy=true;omEnhanceAlerts();busy=false;}
+    }).observe(viewEl,{childList:true});
+  }
+  window.addEventListener("offline",()=>setStatus("Offline — showing last saved data, labelled stale.",true));
+  window.addEventListener("online",()=>setStatus("Back online — pull a refresh for fresh prices."));
+  if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+    window.addEventListener("load",()=>{
+      navigator.serviceWorker.register("sw.js").catch(()=>{/* standalone parity file: no SW beside it */});
+    });
+  }
+  /* Synthetic demo for labelled screenshots: #omega-demo[-view] */
+  if(/#omega-demo/.test(location.hash)){
+    OM.demo=true;
+    const mk=(symbol,price,score,code,headline,stale)=>{
+      const plan={zoneLow:price*0.94,zoneHigh:price*0.98,entryRef:price*0.96,stop:price*0.90,
+        target1:price*1.12,target2:price*1.22,riskPerShare:price*0.06};
+      return{symbol,price,date:"2026-12-24",bars:260,score,techScore:score,code,headline,stale:!!stale,
+        why:"Synthetic demo reasoning for "+symbol+" — not live data.",confidence:80,stretched:code==="WAIT",
+        holder:false,parts:[{key:"Trend",score:20,max:25,notes:["Above 50DMA (demo)"]},
+          {key:"Momentum",score:15,max:20,notes:["RSI 61 (demo)"]},{key:"Volume",score:7,max:10,notes:["Normal volume (demo)"]},
+          {key:"Rel. strength",score:11,max:15,notes:["Beating benchmark (demo)"]},
+          {key:"Quality",score:7.5,max:15,notes:["Neutral placeholder"],neutral:true},
+          {key:"Valuation",score:5,max:10,notes:["Neutral placeholder"],neutral:true},
+          {key:"Catalyst / risk",score:4,max:5,notes:["Calm (demo)"]}],
+        ind:{s50:price*0.96,s200:price*0.88,rsi:61,atr:price*0.02,atrPct:0.02,hi52:price*1.08,lo52:price*0.7,
+          distHi:-0.07,relVol:1.1,support:price*0.93,resistance:price*1.09,r1m:0.04,r3m:0.11,r6m:0.22},
+        plan,sizing:null,bull:["Demo bull point"],bear:["Demo bear point"],
+        sellRules:["Daily close below stop — exit (demo)."],changes:["Score under 45 cancels (demo)."],
+        source:"Synthetic demo data",linked:null};
+    };
+    [["NVDA",182,74,"BUY_NOW","BUY NOW"],["AAPL",273,71,"BUY_NOW","BUY NOW"],
+     ["SHOP.TO",212,66,"BUY_THE_DIP","BUY THE DIP"],["MSFT",512,61,"BUY_THE_DIP","BUY THE DIP"],
+     ["TD.TO",112,54,"HOLD","HOLD — WATCH"],["TSLA",438,41,"SELL","DON'T BUY"]]
+     .forEach(a=>{OM.results[a[0]]=mk(a[0],a[1],a[2],a[3],a[4]);});
+    OM.lastSym="NVDA";
+    OM.linked["NVDA"]={coverage:72,composite:68,components:[
+      {key:"news",label:"Company news",weight:25,score:70,status:"Demo headlines, deduped.",
+       evidence:[{title:"Demo: supplier confirms capacity expansion",url:"https://example.com/demo",meta:"2026-12-24 · demo source"}]},
+      {key:"social",label:"Social sentiment",weight:10,score:64,status:"Demo StockTwits sample.",evidence:[]},
+      {key:"insider",label:"Insider transactions",weight:30,score:78,status:"Demo Form 4 cluster buy (synthetic).",
+       evidence:[{title:"Demo Form 4 — open-market purchase",url:"https://example.com/demo2",meta:"2026-12-20 · SEC (demo)"}]},
+      {key:"events",label:"Company filings and events",weight:15,score:60,status:"Demo 8-K, no dilution flag.",evidence:[]},
+      {key:"fundamentals",label:"Fundamentals",weight:20,score:66,status:"Demo annual results.",evidence:[]}]};
+    const target=location.hash.replace("#omega-demo","").replace(/^-/,"")||"omega";
+    setTimeout(()=>go(target.startsWith("omega")?target:"omega"),60);
+  }
+})();
+/* ==== /OMEGA app layer ==== */
+
 /* --- Init --- */
 $("bellBtn").addEventListener("click",()=>go("alerts"));
 $("profileBtn").addEventListener("click",openSheet);
