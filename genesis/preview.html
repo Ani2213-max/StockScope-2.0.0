@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>StockScope GENESIS (Experimental/Paper)</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon.svg">
+<style>:root{--bg:#070b12;--card:#101827;--tx:#e8eef7;--mut:#93a4bb;--acc:#37d5c4;--warn:#ffb454;--bad:#ff6b6b;--line:#22314a}
+[data-theme=light]{--bg:#f4f7fb;--card:#fff;--tx:#12203a;--mut:#5a6b84;--acc:#0a8f80;--line:#d7e1ee}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,system-ui,sans-serif;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+header{padding:16px}h1{font-size:22px;margin:0;letter-spacing:.08em}h2{font-size:17px;margin:0 0 8px}
+.banner{margin:0 16px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;color:var(--warn);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 16px}
+.mut{color:var(--mut);font-size:13px}.verdict{font-size:20px;font-weight:700}.ok{color:var(--acc)}.no{color:var(--warn)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);
+padding-bottom:env(safe-area-inset-bottom);-webkit-overflow-scrolling:touch}
+nav button{flex:1 0 auto;background:none;border:0;color:var(--mut);padding:10px 8px;font-size:11px;letter-spacing:.04em;min-height:56px}
+nav button.on{color:var(--acc);font-weight:700}
+section{display:none}section.on{display:block}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);margin:4px 0 10px}
+label{font-size:13px;color:var(--mut)}
+button.act{background:var(--acc);color:#04201c;border:0;border-radius:12px;padding:12px 16px;font-weight:700;width:100%;margin:6px 0}
+button.ghost{background:none;border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:10px 14px;width:100%;margin:6px 0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}.tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--mut)}
+</style></head><body>
+<header><h1>STOCKSCOPE · GENESIS</h1><p class="mut">genesis-rc1 · Galaxy navigation · research &amp; paper only</p></header>
+<p class="banner">EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker. Default answer: NO QUALIFYING OPPORTUNITY.</p>
+
+<section id="tab-HOME"><div class="card"><h2>Today</h2><div id="verdict"></div>
+<p class="mut">Enter a candidate under OPPORTUNITIES. Missing data is never neutral-filled; SENTINEL can veto anything.</p></div>
+<div class="card"><h2>9 services</h2><p class="mut">GENESIS PRIME · QUANTUM · SENTINEL · NEXUS · PULSE · RADAR · VAULT · CHRONOS · ARGUS — deterministic, labelled UNTESTED. Detail under INTELLIGENCE.</p></div></section>
+
+<section id="tab-OPPORTUNITIES"><div class="card"><h2>Candidate (manual / synthetic demo)</h2>
+<label>Symbol</label><input id="c-sym" value="DEMO" autocomplete="off">
+<label>Score 0–100</label><input id="c-score" type="number" inputmode="decimal" placeholder="missing = veto">
+<label>Coverage %</label><input id="c-cov" type="number" inputmode="decimal" placeholder="missing = veto">
+<label>Bars of history</label><input id="c-bars" type="number" inputmode="numeric" placeholder="missing = veto">
+<label>Linked evidence score</label><input id="c-linked" type="number" inputmode="decimal" placeholder="missing = abstain">
+<label><input id="c-stale" type="checkbox" style="width:auto"> Data is stale / snapshot</label>
+<div id="votes"></div></div>
+<div class="card"><h2>RADAR scanner + alternatives</h2><div id="scan"></div></div></section>
+
+<section id="tab-PORTFOLIO"><div class="card"><h2>VAULT profile — phone only</h2>
+<p class="mut">Stored in this phone's localStorage only. Never uploaded by this RC. Export under CONTROL.</p>
+<label>Cash CAD</label><input id="v-cash" type="number" inputmode="decimal">
+<label>Monthly contribution CAD</label><input id="v-monthly" type="number" inputmode="decimal">
+<label>Horizon months</label><input id="v-months" type="number" inputmode="numeric">
+<button class="act" id="v-save">Save on this phone</button><div id="vault-out"></div></div></section>
+
+<section id="tab-INTELLIGENCE"><div class="card"><h2>Intelligence services</h2><div id="services"></div>
+<p class="mut">Simplified from 14 Phoenix agents to 9. Deterministic rules, no LLM, no live feed in this RC.</p></div></section>
+
+<section id="tab-GENESIS CHAT"><div class="card"><h2>GENESIS CHAT</h2>
+<p class="mut">Deterministic guidance from current state — not an LLM, no live data, cannot place trades.</p>
+<label>Ask: why / cash / sentinel / proven</label><input id="chat-in" autocomplete="off">
+<button class="act" id="chat-send">Ask GENESIS</button><p id="chat-out"></p></div></section>
+
+<section id="tab-PAPER LAB"><div class="card"><h2>Paper lab — frozen, prospective</h2><div id="paper-out"></div>
+<button class="act" id="paper-run">Record cash decision for all 5 portfolios</button>
+<p class="mut">Original / Phoenix / Genesis / Passive / Risk-matched run separately in the backend lab. Cash decisions are recorded explicitly; silence is not a decision.</p></div></section>
+
+<section id="tab-CONTROL"><div class="card"><h2>Control</h2>
+<label><input id="kill" type="checkbox" style="width:auto"> SENTINEL kill switch (vetoes everything)</label>
+<button class="ghost" id="theme">Toggle dark / light</button>
+<button class="ghost" id="export">Export backup (vault + ledger JSON)</button>
+<p class="mut">Gates: no spend/card, no broker, merge-to-main/hosting/deletions NOT approved. Live app untouched; this is an RC only. Backend code is local-only, not hosted.</p></div></section>
+
+<nav id="nav" aria-label="Galaxy"></nav>
+<script>/* GENESIS core — EXPERIMENTAL/PAPER ONLY, deterministic, Node-testable.
+   Implements spec/genesis-spec.json (single source of truth). Parity: spec/parity-vectors.json.
+   Original engine FAILED validation (-28% vs +128.7%). Default: NO QUALIFYING OPPORTUNITY. */
+var GENESIS_VERSION="genesis-rc1";
+var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
+var GENESIS_SERVICES=[
+ ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
+ ["QUANTUM","Composite score interpretation (deterministic thresholds, untested)"],
+ ["SENTINEL","Risk veto — hard gate, can block any candidate"],
+ ["NEXUS","Data-source health, coverage, staleness"],
+ ["PULSE","News/social context, rumor-labelled, never a trigger"],
+ ["RADAR","Scanner — candidates and alternatives only"],
+ ["VAULT","Phone-only profile, sizing, $500-$1,000 realism"],
+ ["CHRONOS","Paper lab + hash-chained ledger (tamper-evident, NOT independent)"],
+ ["ARGUS","Evidence audit — missing/stale labels, parity checks"]];
+var GENESIS_PAPER_START_UTC="2026-12-27T08:15:03Z";
+var GENESIS_FROZEN={original:"decision-engine-v2 (FAILED VALIDATION)",phoenix:"phoenix-rc1 @ e20d5aa",
+ genesis:"genesis-rc1 (this spec)",passive:"index-hold reference","risk-matched":"genesis bar + tighter 10% position cap"};
+function gNum(x){return (typeof x==="number"&&isFinite(x))?x:null;}
+function gSentinel(r){r=r||{};var codes=[],reasons=[];
+ function add(c,m){codes.push(c);reasons.push(m);}
+ if(r.error)add("DATA_ERROR","Data error: "+r.error);
+ if(r.killSwitch)add("KILL_SWITCH","Kill switch ON in CONTROL.");
+ if(r.stale)add("STALE","Stale/snapshot data — refresh required.");
+ if(gNum(r.bars)===null||r.bars<60)add("BARS","Bars "+(gNum(r.bars)===null?"unknown":r.bars)+" (<60 gate).");
+ if(gNum(r.coverage)===null||r.coverage<50)add("COVERAGE","Coverage "+(gNum(r.coverage)===null?"unknown":Math.round(r.coverage)+"%")+" (<50% gate).");
+ if(gNum(r.score)===null||r.score<55)add("SCORE_FLOOR","Score "+(gNum(r.score)===null?"missing":Math.round(r.score))+" below 55 candidate floor.");
+ var maxDD=gNum(r.maxDrawdownPct)===null?15:r.maxDrawdownPct;
+ if(gNum(r.drawdownPct)!==null&&r.drawdownPct>=maxDD)add("DRAWDOWN","Paper drawdown limit reached ("+r.drawdownPct+"% >= "+maxDD+"%).");
+ var maxPos=gNum(r.maxPositionPct)===null?25:r.maxPositionPct;
+ if(gNum(r.proposedPositionPct)!==null&&r.proposedPositionPct>maxPos)add("POSITION_CAP","Proposed position "+r.proposedPositionPct+"% exceeds cap "+maxPos+"%.");
+ return{veto:codes.length>0,codes:codes,reasons:reasons};}
+function gVotes(r){r=r||{};var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),sen=gSentinel(r);
+ function v(n,st,why){return{name:n,stance:st,why:why,status:"UNTESTED"};}
+ return[
+  v("GENESIS PRIME",gDecision(r).verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"NO QUALIFYING OPPORTUNITY","Coordinator; SENTINEL veto is final."),
+  v("QUANTUM",s===null?"ABSTAIN":s>=70?"SUPPORT":s<55?"OPPOSE":"ABSTAIN",s===null?"No score — missing is never neutral-filled.":"Score "+Math.round(s)+" vs 70 candidate bar."),
+  v("SENTINEL",sen.veto?"VETO":"PASS",sen.reasons.join(" ")||"No veto trigger."),
+  v("NEXUS",c===null||c<50?"OPPOSE":c>=70?"SUPPORT":"ABSTAIN",c===null?"Coverage unknown.":"Coverage "+Math.round(c)+"%."),
+  v("PULSE",l===null?"ABSTAIN":l>=60?"SUPPORT":l<40?"OPPOSE":"ABSTAIN",l===null?"No linked evidence — abstains.":"Linked score "+Math.round(l)+"; context only."),
+  v("RADAR",s!==null&&s>=70?"CANDIDATE":"ABSTAIN","Scanner threshold 70 (arbitrary, untested)."),
+  v("VAULT","ABSTAIN","Sizing from VAULT profile (phone-only)."),
+  v("CHRONOS","ABSTAIN","Records decisions; does not predict."),
+  v("ARGUS",r.stale||c===null||c<50?"OPPOSE":"SUPPORT",r.stale?"Stale evidence.":"Evidence labels present.")];}
+function gDecision(r){r=r||{};var sen=gSentinel(r);
+ if(sen.veto)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:true,vetoCodes:sen.codes,reasons:sen.reasons,
+  note:"SENTINEL veto. Doing nothing is a valid, often correct, answer.",version:GENESIS_VERSION};
+ var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),miss=[];
+ if(s===null||s<70)miss.push("score "+(s===null?"missing":Math.round(s))+" < 70");
+ if(c===null||c<70)miss.push("coverage "+(c===null?"missing":Math.round(c)+"%")+" < 70%");
+ if(l===null||l<60)miss.push("linked "+(l===null?"missing (abstain ≠ support)":Math.round(l))+" < 60");
+ if(miss.length)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:false,vetoCodes:[],
+  reasons:["Below candidate bar: "+miss.join("; ")+"."],note:"No candidate cleared the bar. Paper-watch only.",version:GENESIS_VERSION};
+ return{verdict:"PAPER CANDIDATE — UNTESTED",vetoed:false,vetoCodes:[],
+  reasons:["Cleared SENTINEL + candidate bar. Still unproven: paper-trade and ledger it, do not fund it."],
+  note:GENESIS_BANNER,version:GENESIS_VERSION};}
+function gScan(list){var rows=(list||[]).map(function(r){var d=gDecision(r);
+  return{symbol:String(r.symbol||"?").toUpperCase(),score:gNum(r.score),verdict:d.verdict,vetoed:d.vetoed,reasons:d.reasons};});
+ rows.sort(function(a,b){var sa=a.score===null?-1:a.score,sb=b.score===null?-1:b.score;
+  return sb!==sa?sb-sa:(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);});
+ var q=rows.filter(function(x){return x.verdict==="PAPER CANDIDATE — UNTESTED";});
+ return{ranked:rows,qualifying:q.map(function(x){return x.symbol;}),
+  alternatives:q.length?[]:["CASH — hold, record the cash decision",
+   "PASSIVE INDEX REFERENCE — the benchmark that won validation",
+   "WATCH — re-scan after fresh data, do not lower the bar"],
+  note:q.length?"Paper candidates only — untested.":"NO QUALIFYING OPPORTUNITY. Alternatives are the honest answer."};}
+function gVault(inp){inp=inp||{};var cash=+inp.cashCAD||750,monthly=+inp.monthlyCAD||0,months=+inp.months||12;
+ if(inp.monthlyCAD===0)monthly=0; if(inp.cashCAD===0)cash=0;
+ var contributed=cash+monthly*months;
+ function fv(rate){var m=Math.pow(1+rate,1/12)-1,v=cash;for(var i=0;i<months;i++)v=v*(1+m)+monthly;return Math.round(v*100)/100;}
+ return{cashCAD:cash,monthlyCAD:monthly,months:months,contributedCAD:contributed,
+  scenarios:[{name:"Cash (0%)",valueCAD:fv(0)},{name:"Illustrative 5%/yr",valueCAD:fv(0.05)},
+   {name:"Illustrative 10%/yr (optimistic)",valueCAD:fv(0.10)},{name:"-20% drawdown year",valueCAD:fv(-0.20)}],
+  note:"Illustrative arithmetic, not a forecast. On $500-$1,000 contributions matter more than picks; whole shares, fees, spreads, FX reduce every number. Profile stays on this phone."};}
+function gSize(inp){inp=inp||{};var cash=+inp.cashCAD||0,priceCAD=+inp.priceCAD||0,
+ cap=gNum(inp.maxPositionPct)===null?25:inp.maxPositionPct;
+ if(!(priceCAD>0)||!(cash>0))return{ok:false,reason:"Enter cash and a CAD price."};
+ var budget=cash*cap/100,shares=Math.floor(budget/priceCAD);
+ return{ok:true,budgetCAD:Math.round(budget*100)/100,wholeShares:shares,costCAD:Math.round(shares*priceCAD*100)/100,
+  note:shares===0?"One whole share exceeds your "+cap+"% cap — that is the answer, not a reason to raise the cap.":"Whole shares only; cap "+cap+"% of cash."};}
+function gPaperTrade(inp){inp=inp||{};var cash=+inp.cashCAD||0,price=+inp.price||0,
+ shares=Math.floor(+inp.shares||0),fee=+inp.feeCAD||0,fxSpread=+inp.fxSpreadPct||0,
+ fx=+inp.fx||1.36,cur=inp.currency||"CAD",side=inp.side||"BUY";
+ if(!(price>0)||shares<=0)return{ok:false,reason:"Enter a valid price and whole shares."};
+ var priceCAD=cur==="USD"?price*fx*(1+(side==="BUY"?fxSpread:-fxSpread)/100):price;
+ var gross=shares*priceCAD,total=side==="BUY"?gross+fee:gross-fee;
+ total=Math.round(total*100)/100;
+ if(side==="BUY"&&total>cash)return{ok:false,reason:"Paper cost $"+total.toFixed(2)+" CAD exceeds paper cash $"+cash.toFixed(2)+"."};
+ return{ok:true,side:side,shares:shares,priceCAD:Math.round(priceCAD*10000)/10000,totalCAD:total,
+  cashAfterCAD:Math.round((side==="BUY"?cash-total:cash+total)*100)/100,version:GENESIS_VERSION,
+  note:"Paper only. Fee + FX spread assumption included; real costs differ."};}
+function gHash(str){var h=5381;for(var i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))>>>0;return h.toString(16);}
+function gLedgerAppend(ledger,entry){ledger=Array.isArray(ledger)?ledger.slice():[];
+ var prev=ledger.length?ledger[ledger.length-1].hash:"GENESIS";
+ var e={ts:entry.ts||new Date().toISOString(),portfolio:entry.portfolio||"genesis",
+  symbol:String(entry.symbol||"CASH").toUpperCase(),decision:String(entry.decision||"NO_TRADE_CASH"),
+  verdict:String(entry.verdict||"NO QUALIFYING OPPORTUNITY"),score:gNum(entry.score),
+  version:GENESIS_VERSION,prev:prev};
+ e.hash=gHash(JSON.stringify(e));ledger.push(Object.freeze(e));return ledger;}
+function gLedgerVerify(ledger){var prev="GENESIS";
+ for(var i=0;i<(ledger||[]).length;i++){var e=ledger[i];if(e.prev!==prev)return{ok:false,at:i,reason:"prev mismatch"};
+  var copy={ts:e.ts,portfolio:e.portfolio,symbol:e.symbol,decision:e.decision,verdict:e.verdict,score:e.score,version:e.version,prev:e.prev};
+  if(gHash(JSON.stringify(copy))!==e.hash)return{ok:false,at:i,reason:"hash mismatch — entry altered"};
+  prev=e.hash;}return{ok:true,count:(ledger||[]).length,
+  honesty:"Tamper-evident only against a separately kept head hash. NOT independent, NOT notarized."};}
+function gPaperPortfolios(){return Object.keys(GENESIS_FROZEN).map(function(k){
+ return{name:k,frozenVersion:GENESIS_FROZEN[k],startingCashCAD:1000,cashCAD:1000,positions:{},
+  startUTC:GENESIS_PAPER_START_UTC};});}
+function gElapsedDays(nowMs){var start=Date.parse(GENESIS_PAPER_START_UTC);
+ var ms=(nowMs||Date.now())-start;return Math.max(0,Math.round(ms/864000)/100);}
+if(typeof module!=="undefined"&&module.exports)module.exports={GENESIS_VERSION,GENESIS_BANNER,GENESIS_SERVICES,
+ GENESIS_PAPER_START_UTC,GENESIS_FROZEN,gSentinel,gVotes,gDecision,gScan,gVault,gSize,gPaperTrade,
+ gHash,gLedgerAppend,gLedgerVerify,gPaperPortfolios,gElapsedDays};
+</script>
+<script>/* GENESIS app shell — deterministic, offline-first. VAULT profile: phone localStorage ONLY. */
+(function(){
+"use strict";
+var TABS=["HOME","OPPORTUNITIES","PORTFOLIO","INTELLIGENCE","GENESIS CHAT","PAPER LAB","CONTROL"];
+var $=function(id){return document.getElementById(id);};
+var store={get:function(k,d){try{var v=localStorage.getItem("genesis:"+k);return v?JSON.parse(v):d;}catch(e){return d;}},
+ set:function(k,v){try{localStorage.setItem("genesis:"+k,JSON.stringify(v));}catch(e){}}};
+var vault=store.get("vault",{cashCAD:750,monthlyCAD:100,months:12,maxPositionPct:25,maxDrawdownPct:15});
+var control=store.get("control",{killSwitch:false});
+var ledger=store.get("ledger",[]);
+var theme=store.get("theme","dark");
+document.documentElement.setAttribute("data-theme",theme);
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function candidate(){return{symbol:($("c-sym").value||"—").toUpperCase(),
+ score:parseFloat($("c-score").value),coverage:parseFloat($("c-cov").value),
+ bars:parseFloat($("c-bars").value),linkedScore:parseFloat($("c-linked").value),
+ stale:$("c-stale").checked,killSwitch:control.killSwitch,
+ maxDrawdownPct:vault.maxDrawdownPct,maxPositionPct:vault.maxPositionPct};}
+function renderDecision(){var r=candidate(),d=gDecision(r),votes=gVotes(r);
+ $("verdict").innerHTML='<div class="verdict '+(d.vetoed||d.verdict.indexOf("NO ")===0?"no":"ok")+'">'+esc(d.verdict)+"</div>"+
+  "<p>"+esc(d.reasons.join(" "))+"</p><p class='mut'>"+esc(d.note)+"</p>";
+ $("votes").innerHTML=votes.map(function(v){return'<div class="row"><span><b>'+esc(v.name)+'</b> <span class="tag">'+
+  esc(v.status)+'</span><br><span class="mut">'+esc(v.why)+'</span></span><b>'+esc(v.stance)+"</b></div>";}).join("");
+ return d;}
+function renderScan(){var demo=[candidate(),
+ {symbol:"DEMO-A",score:82,coverage:90,bars:250,linkedScore:75},
+ {symbol:"DEMO-B",score:61,coverage:80,bars:250,linkedScore:50}];
+ var s=gScan(demo);
+ $("scan").innerHTML=s.ranked.map(function(x){return'<div class="row"><span><b>'+esc(x.symbol)+
+  '</b> <span class="mut">score '+(x.score===null?"—":Math.round(x.score))+'</span></span><span>'+esc(x.verdict)+"</span></div>";}).join("")+
+  (s.alternatives.length?"<p><b>Alternatives:</b></p>"+s.alternatives.map(function(a){return"<p class='mut'>• "+esc(a)+"</p>";}).join(""):"")+
+  "<p class='mut'>DEMO rows are synthetic, labelled, not market data. "+esc(s.note)+"</p>";}
+function renderVault(){var v=gVault(vault);
+ $("vault-out").innerHTML="<p>Contributed over "+v.months+" mo: <b>$"+v.contributedCAD.toLocaleString()+" CAD</b></p>"+
+  v.scenarios.map(function(s){return'<div class="row"><span>'+esc(s.name)+"</span><b>$"+s.valueCAD.toLocaleString()+"</b></div>";}).join("")+
+  "<p class='mut'>"+esc(v.note)+"</p>";}
+function renderPaper(){var pfs=gPaperPortfolios(),ver=gLedgerVerify(ledger);
+ $("paper-out").innerHTML="<p>Prospective start: <b>"+GENESIS_PAPER_START_UTC+"</b> · elapsed <b>"+
+  gElapsedDays()+" days</b> (computed, never backfilled)</p>"+
+  pfs.map(function(p){return'<div class="row"><span><b>'+esc(p.name)+'</b><br><span class="mut">'+
+   esc(p.frozenVersion)+'</span></span><span>$'+p.cashCAD.toLocaleString()+" CAD paper</span></div>";}).join("")+
+  "<p class='mut'>Ledger entries on this phone: "+ledger.length+" · verify: "+(ver.ok?"OK":"FAILED at "+ver.at)+
+  ". "+esc(ver.honesty||"")+"</p>";}
+function renderServices(){$("services").innerHTML=GENESIS_SERVICES.map(function(s){
+ return'<div class="row"><span><b>'+esc(s[0])+'</b><br><span class="mut">'+esc(s[1])+
+ '</span></span><span class="tag">DETERMINISTIC · UNTESTED</span></div>';}).join("");}
+function chat(q){q=(q||"").toLowerCase();var d=gDecision(candidate());
+ if(q.indexOf("why")>=0||q.indexOf("verdict")>=0)return d.verdict+" — "+d.reasons.join(" ");
+ if(q.indexOf("cash")>=0)return "Cash is the default and a recorded decision. NO QUALIFYING OPPORTUNITY means stay there.";
+ if(q.indexOf("proven")>=0||q.indexOf("trust")>=0)return "Nothing here is proven. Original engine failed validation (-28% vs +128.7%). GENESIS is paper-only until the prospective ledger says otherwise.";
+ if(q.indexOf("sentinel")>=0)return "SENTINEL is a hard veto: data error, kill switch, stale, <60 bars, <50% coverage, score <55, drawdown or position cap. GENESIS PRIME cannot override it.";
+ return "Deterministic GENESIS guidance (not an LLM, no live data): current verdict is "+d.verdict+". Ask about why, cash, sentinel, or proven.";}
+function show(tab){TABS.forEach(function(t){$("tab-"+t).classList.toggle("on",t===tab);});
+ Array.prototype.forEach.call(document.querySelectorAll("nav button"),function(b){
+  b.classList.toggle("on",b.textContent===tab);});window.scrollTo(0,0);}
+document.addEventListener("DOMContentLoaded",function(){
+ var nav=$("nav");TABS.forEach(function(t){var b=document.createElement("button");b.textContent=t;
+  b.onclick=function(){show(t);};nav.appendChild(b);});
+ ["c-sym","c-score","c-cov","c-bars","c-linked","c-stale"].forEach(function(id){
+  $(id).addEventListener("input",function(){renderDecision();renderScan();});});
+ $("v-cash").value=vault.cashCAD;$("v-monthly").value=vault.monthlyCAD;$("v-months").value=vault.months;
+ $("v-save").onclick=function(){vault={cashCAD:+$("v-cash").value||0,monthlyCAD:+$("v-monthly").value||0,
+  months:+$("v-months").value||12,maxPositionPct:25,maxDrawdownPct:15};
+  store.set("vault",vault);renderVault();renderDecision();};
+ $("kill").checked=control.killSwitch;
+ $("kill").onchange=function(){control.killSwitch=$("kill").checked;store.set("control",control);renderDecision();};
+ $("theme").onclick=function(){theme=theme==="dark"?"light":"dark";
+  document.documentElement.setAttribute("data-theme",theme);store.set("theme",theme);};
+ $("chat-send").onclick=function(){$("chat-out").textContent=chat($("chat-in").value);};
+ $("paper-run").onclick=function(){var d=renderDecision();
+  gPaperPortfolios().forEach(function(p){
+   ledger=gLedgerAppend(ledger,{portfolio:p.name,symbol:"CASH",decision:"NO_TRADE_CASH",
+    verdict:d.verdict,score:candidate().score});});
+  store.set("ledger",ledger);renderPaper();};
+ $("export").onclick=function(){var blob=new Blob([JSON.stringify(
+   {format:"genesis-export-v1",version:GENESIS_VERSION,vault:vault,ledger:ledger,
+    note:"Phone-only export. Ledger is tamper-evident, NOT independent."},null,2)],
+   {type:"application/json"});var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="genesis-backup.json";a.click();};
+ renderDecision();renderScan();renderVault();renderPaper();renderServices();show("HOME");
+ if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(function(){});
+});
+})();
+</script>
+</body></html>
