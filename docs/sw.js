@@ -4,8 +4,8 @@
    requests are NEVER cached here (the app caches bars itself with stale labels). */
 const CACHE = "stockscope-omega-v1";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest",
-  "./icons/icon-192.png", "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
+  "./icons/icon.svg", "./icons/icon.svg",
+  "./icons/icon.svg", "./icons/icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
