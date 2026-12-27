@@ -14,6 +14,7 @@ def append(ledger,ts,portfolio="genesis",symbol="CASH",decision="NO_TRADE_CASH",
 def verify(ledger):
     prev="GENESIS"
     for i,e in enumerate(ledger or []):
+        if not isinstance(e,dict) or any(k not in e for k in FIELDS+("hash",)): return {"ok":False,"at":i,"reason":"malformed entry"}
         if e.get("prev")!=prev: return {"ok":False,"at":i,"reason":"prev mismatch"}
         if _hash({k:e[k] for k in FIELDS})!=e.get("hash"):
             return {"ok":False,"at":i,"reason":"hash mismatch — entry altered"}

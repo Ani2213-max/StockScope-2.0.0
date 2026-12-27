@@ -7,6 +7,8 @@ def sentinel(r=None):
     def add(c,m): codes.append(c); reasons.append(m)
     if r.get("error"): add("DATA_ERROR",f"Data error: {r['error']}")
     if r.get("killSwitch"): add("KILL_SWITCH","Kill switch ON in CONTROL.")
+    _cov,_lnk=_num(r.get("coverage")),_num(r.get("linkedScore"))
+    if (_cov is not None and not 0<=_cov<=100) or (_lnk is not None and not 0<=_lnk<=100): add("INVALID_RANGE","Coverage/linked evidence must be 0-100.")
     if r.get("stale"): add("STALE","Stale/snapshot data — refresh required.")
     bars=_num(r.get("bars"))
     if bars is None or bars<60: add("BARS",f"Bars {'unknown' if bars is None else bars} (<60 gate).")
@@ -61,7 +63,7 @@ def vault(cash_cad=750,monthly_cad=100,months=12):
             "note":"Illustrative arithmetic, not a forecast."}
 def paper_trade(cash_cad,price,shares,currency="CAD",fee_cad=0.0,fx=1.36,fx_spread_pct=0.0,side="BUY"):
     shares=int(shares)  # floor for positive; whole shares only
-    if price<=0 or shares<=0: return {"ok":False,"reason":"Enter a valid price and whole shares."}
+    if price<=0 or shares<=0 or fee_cad<0 or fx_spread_pct<0: return {"ok":False,"reason":"Enter a valid price, whole shares, and non-negative fee/spread."}
     price_cad=price*fx*(1+(fx_spread_pct if side=="BUY" else -fx_spread_pct)/100) if currency=="USD" else price
     gross=shares*price_cad; total=round(gross+fee_cad if side=="BUY" else gross-fee_cad,2)
     if side=="BUY" and total>cash_cad:

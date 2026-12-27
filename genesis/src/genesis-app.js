@@ -23,7 +23,7 @@ function renderDecision(){var r=candidate(),d=gDecision(r),votes=gVotes(r);
   esc(v.status)+'</span><br><span class="mut">'+esc(v.why)+'</span></span><b>'+esc(v.stance)+"</b></div>";}).join("");
  return d;}
 function renderScan(){var demo=[candidate(),
- {symbol:"DEMO-A",score:82,coverage:90,bars:250,linkedScore:75},
+ {symbol:"DEMO-A",score:82,coverage:90,bars:250,linkedScore:50},
  {symbol:"DEMO-B",score:61,coverage:80,bars:250,linkedScore:50}];
  var s=gScan(demo);
  $("scan").innerHTML=s.ranked.map(function(x){return'<div class="row"><span><b>'+esc(x.symbol)+

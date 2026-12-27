@@ -21,6 +21,7 @@ function gSentinel(r){r=r||{};var codes=[],reasons=[];
  function add(c,m){codes.push(c);reasons.push(m);}
  if(r.error)add("DATA_ERROR","Data error: "+r.error);
  if(r.killSwitch)add("KILL_SWITCH","Kill switch ON in CONTROL.");
+ if((gNum(r.coverage)!==null&&(r.coverage<0||r.coverage>100))||(gNum(r.linkedScore)!==null&&(r.linkedScore<0||r.linkedScore>100)))add("INVALID_RANGE","Coverage/linked evidence must be 0-100.");
  if(r.stale)add("STALE","Stale/snapshot data — refresh required.");
  if(gNum(r.bars)===null||r.bars<60)add("BARS","Bars "+(gNum(r.bars)===null?"unknown":r.bars)+" (<60 gate).");
  if(gNum(r.coverage)===null||r.coverage<50)add("COVERAGE","Coverage "+(gNum(r.coverage)===null?"unknown":Math.round(r.coverage)+"%")+" (<50% gate).");
@@ -61,7 +62,7 @@ function gScan(list){var rows=(list||[]).map(function(r){var d=gDecision(r);
    "PASSIVE INDEX REFERENCE — the benchmark that won validation",
    "WATCH — re-scan after fresh data, do not lower the bar"],
   note:q.length?"Paper candidates only — untested.":"NO QUALIFYING OPPORTUNITY. Alternatives are the honest answer."};}
-function gVault(inp){inp=inp||{};var cash=+inp.cashCAD||750,monthly=+inp.monthlyCAD||0,months=+inp.months||12;
+function gVault(inp){inp=inp||{};var cash=Math.max(0,+inp.cashCAD||750),monthly=Math.max(0,+inp.monthlyCAD||0),months=Math.max(0,Math.floor(+inp.months||12));
  if(inp.monthlyCAD===0)monthly=0; if(inp.cashCAD===0)cash=0;
  var contributed=cash+monthly*months;
  function fv(rate){var m=Math.pow(1+rate,1/12)-1,v=cash;for(var i=0;i<months;i++)v=v*(1+m)+monthly;return Math.round(v*100)/100;}
@@ -78,7 +79,8 @@ function gSize(inp){inp=inp||{};var cash=+inp.cashCAD||0,priceCAD=+inp.priceCAD|
 function gPaperTrade(inp){inp=inp||{};var cash=+inp.cashCAD||0,price=+inp.price||0,
  shares=Math.floor(+inp.shares||0),fee=+inp.feeCAD||0,fxSpread=+inp.fxSpreadPct||0,
  fx=+inp.fx||1.36,cur=inp.currency||"CAD",side=inp.side||"BUY";
- if(!(price>0)||shares<=0)return{ok:false,reason:"Enter a valid price and whole shares."};
+ if(!(price>0)||shares<=0||fee<0||fxSpread<0)return{ok:false,reason:"Enter a valid price, whole shares, and non-negative fee/spread."};
+ if(side==="SELL"&&gNum(inp.holdings)!==null&&shares>inp.holdings)return{ok:false,reason:"Paper sell exceeds holdings."};
  var priceCAD=cur==="USD"?price*fx*(1+(side==="BUY"?fxSpread:-fxSpread)/100):price;
  var gross=shares*priceCAD,total=side==="BUY"?gross+fee:gross-fee;
  total=Math.round(total*100)/100;
