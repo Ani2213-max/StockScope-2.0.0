@@ -27,7 +27,7 @@ function renderScan(){var demo=[candidate(),
  {symbol:"DEMO-B",score:61,coverage:80,bars:250,linkedScore:50}];
  var s=gScan(demo);
  $("scan").innerHTML=s.ranked.map(function(x){return'<div class="row"><span><b>'+esc(x.symbol)+
-  '</b> <span class="mut">score '+(x.score===null?"—":Math.round(x.score))+'</span></span><span>'+esc(x.verdict)+"</span></div>";}).join("")+
+  '</b> <span class="mut">coverage '+(x.coverage===null?"—":Math.round(x.coverage)+'%')+'</span></span><span>'+esc(x.verdict)+"</span></div>";}).join("")+
   (s.alternatives.length?"<p><b>Alternatives:</b></p>"+s.alternatives.map(function(a){return"<p class='mut'>• "+esc(a)+"</p>";}).join(""):"")+
   "<p class='mut'>DEMO rows are synthetic, labelled, not market data. "+esc(s.note)+"</p>";}
 function renderVault(){var v=gVault(vault);
@@ -48,7 +48,7 @@ function chat(q){q=(q||"").toLowerCase();var d=gDecision(candidate());
  if(q.indexOf("why")>=0||q.indexOf("verdict")>=0)return d.verdict+" — "+d.reasons.join(" ");
  if(q.indexOf("cash")>=0)return "Cash is the default and a recorded decision. NO QUALIFYING OPPORTUNITY means stay there.";
  if(q.indexOf("proven")>=0||q.indexOf("trust")>=0)return "Nothing here is proven. Original engine failed validation (-28% vs +128.7%). GENESIS is paper-only until the prospective ledger says otherwise.";
- if(q.indexOf("sentinel")>=0)return "SENTINEL is a hard veto: data error, kill switch, stale, <60 bars, <50% coverage, score <55, drawdown or position cap. GENESIS PRIME cannot override it.";
+ if(q.indexOf("sentinel")>=0)return "SENTINEL is a hard veto: data error, kill switch, stale, <60 bars, <50% coverage , drawdown (failed composite score is NOT a gate — IC~0) or position cap. GENESIS PRIME cannot override it.";
  return "Deterministic GENESIS guidance (not an LLM, no live data): current verdict is "+d.verdict+". Ask about why, cash, sentinel, or proven.";}
 function show(tab){TABS.forEach(function(t){$("tab-"+t).classList.toggle("on",t===tab);});
  Array.prototype.forEach.call(document.querySelectorAll("nav button"),function(b){

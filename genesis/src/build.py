@@ -23,7 +23,7 @@ html = f"""<!DOCTYPE html>
 
 <section id="tab-OPPORTUNITIES"><div class="card"><h2>Candidate (manual / synthetic demo)</h2>
 <label>Symbol</label><input id="c-sym" value="DEMO" autocomplete="off">
-<label>Score 0–100</label><input id="c-score" type="number" inputmode="decimal" placeholder="missing = veto">
+<label>Legacy score 0–100 (record only — IC~0, NOT a gate)</label><input id="c-score" type="number" inputmode="decimal" placeholder="optional, never gates">
 <label>Coverage %</label><input id="c-cov" type="number" inputmode="decimal" placeholder="missing = veto">
 <label>Bars of history</label><input id="c-bars" type="number" inputmode="numeric" placeholder="missing = veto">
 <label>Linked evidence score</label><input id="c-linked" type="number" inputmode="decimal" placeholder="missing = abstain">

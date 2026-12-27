@@ -5,7 +5,7 @@ var GENESIS_VERSION="genesis-rc1";
 var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
 var GENESIS_SERVICES=[
  ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
- ["QUANTUM","Composite score interpretation (deterministic thresholds, untested)"],
+ ["QUANTUM","Forecast/uncertainty display — failed composite score is NOT a gate (IC~0)"],
  ["SENTINEL","Risk veto — hard gate, can block any candidate"],
  ["NEXUS","Data-source health, coverage, staleness"],
  ["PULSE","News/social context, rumor-labelled, never a trigger"],
@@ -24,7 +24,6 @@ function gSentinel(r){r=r||{};var codes=[],reasons=[];
  if(r.stale)add("STALE","Stale/snapshot data — refresh required.");
  if(gNum(r.bars)===null||r.bars<60)add("BARS","Bars "+(gNum(r.bars)===null?"unknown":r.bars)+" (<60 gate).");
  if(gNum(r.coverage)===null||r.coverage<50)add("COVERAGE","Coverage "+(gNum(r.coverage)===null?"unknown":Math.round(r.coverage)+"%")+" (<50% gate).");
- if(gNum(r.score)===null||r.score<55)add("SCORE_FLOOR","Score "+(gNum(r.score)===null?"missing":Math.round(r.score))+" below 55 candidate floor.");
  var maxDD=gNum(r.maxDrawdownPct)===null?15:r.maxDrawdownPct;
  if(gNum(r.drawdownPct)!==null&&r.drawdownPct>=maxDD)add("DRAWDOWN","Paper drawdown limit reached ("+r.drawdownPct+"% >= "+maxDD+"%).");
  var maxPos=gNum(r.maxPositionPct)===null?25:r.maxPositionPct;
@@ -34,11 +33,11 @@ function gVotes(r){r=r||{};var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linke
  function v(n,st,why){return{name:n,stance:st,why:why,status:"UNTESTED"};}
  return[
   v("GENESIS PRIME",gDecision(r).verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"NO QUALIFYING OPPORTUNITY","Coordinator; SENTINEL veto is final."),
-  v("QUANTUM",s===null?"ABSTAIN":s>=70?"SUPPORT":s<55?"OPPOSE":"ABSTAIN",s===null?"No score — missing is never neutral-filled.":"Score "+Math.round(s)+" vs 70 candidate bar."),
+  v("QUANTUM","ABSTAIN","Composite score has IC~0 — displayed for record only, never a gate or rank."),
   v("SENTINEL",sen.veto?"VETO":"PASS",sen.reasons.join(" ")||"No veto trigger."),
   v("NEXUS",c===null||c<50?"OPPOSE":c>=70?"SUPPORT":"ABSTAIN",c===null?"Coverage unknown.":"Coverage "+Math.round(c)+"%."),
   v("PULSE",l===null?"ABSTAIN":l>=60?"SUPPORT":l<40?"OPPOSE":"ABSTAIN",l===null?"No linked evidence — abstains.":"Linked score "+Math.round(l)+"; context only."),
-  v("RADAR",s!==null&&s>=70?"CANDIDATE":"ABSTAIN","Scanner threshold 70 (arbitrary, untested)."),
+  v("RADAR",gDecision(r).verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"ABSTAIN","Ranks by evidence coverage/linked evidence, never by failed score."),
   v("VAULT","ABSTAIN","Sizing from VAULT profile (phone-only)."),
   v("CHRONOS","ABSTAIN","Records decisions; does not predict."),
   v("ARGUS",r.stale||c===null||c<50?"OPPOSE":"SUPPORT",r.stale?"Stale evidence.":"Evidence labels present.")];}
@@ -46,7 +45,6 @@ function gDecision(r){r=r||{};var sen=gSentinel(r);
  if(sen.veto)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:true,vetoCodes:sen.codes,reasons:sen.reasons,
   note:"SENTINEL veto. Doing nothing is a valid, often correct, answer.",version:GENESIS_VERSION};
  var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),miss=[];
- if(s===null||s<70)miss.push("score "+(s===null?"missing":Math.round(s))+" < 70");
  if(c===null||c<70)miss.push("coverage "+(c===null?"missing":Math.round(c)+"%")+" < 70%");
  if(l===null||l<60)miss.push("linked "+(l===null?"missing (abstain ≠ support)":Math.round(l))+" < 60");
  if(miss.length)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:false,vetoCodes:[],
@@ -55,9 +53,8 @@ function gDecision(r){r=r||{};var sen=gSentinel(r);
   reasons:["Cleared SENTINEL + candidate bar. Still unproven: paper-trade and ledger it, do not fund it."],
   note:GENESIS_BANNER,version:GENESIS_VERSION};}
 function gScan(list){var rows=(list||[]).map(function(r){var d=gDecision(r);
-  return{symbol:String(r.symbol||"?").toUpperCase(),score:gNum(r.score),verdict:d.verdict,vetoed:d.vetoed,reasons:d.reasons};});
- rows.sort(function(a,b){var sa=a.score===null?-1:a.score,sb=b.score===null?-1:b.score;
-  return sb!==sa?sb-sa:(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);});
+  return{symbol:String(r.symbol||"?").toUpperCase(),score:gNum(r.score),coverage:gNum(r.coverage),linkedScore:gNum(r.linkedScore),verdict:d.verdict,vetoed:d.vetoed,reasons:d.reasons};});
+ rows.sort(function(a,b){var ca=a.coverage===null?-1:a.coverage,cb=b.coverage===null?-1:b.coverage;if(cb!==ca)return cb-ca;var la=a.linkedScore===null?-1:a.linkedScore,lb=b.linkedScore===null?-1:b.linkedScore;return lb!==la?lb-la:(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);});
  var q=rows.filter(function(x){return x.verdict==="PAPER CANDIDATE — UNTESTED";});
  return{ranked:rows,qualifying:q.map(function(x){return x.symbol;}),
   alternatives:q.length?[]:["CASH — hold, record the cash decision",

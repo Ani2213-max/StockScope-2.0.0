@@ -12,8 +12,6 @@ def sentinel(r=None):
     if bars is None or bars<60: add("BARS",f"Bars {'unknown' if bars is None else bars} (<60 gate).")
     cov=_num(r.get("coverage"))
     if cov is None or cov<50: add("COVERAGE",f"Coverage {'unknown' if cov is None else str(round(cov))+'%'} (<50% gate).")
-    score=_num(r.get("score"))
-    if score is None or score<55: add("SCORE_FLOOR",f"Score {'missing' if score is None else round(score)} below 55 candidate floor.")
     max_dd=_num(r.get("maxDrawdownPct")); max_dd=15 if max_dd is None else max_dd
     dd=_num(r.get("drawdownPct"))
     if dd is not None and dd>=max_dd: add("DRAWDOWN",f"Paper drawdown limit reached ({dd}% >= {max_dd}%).")
@@ -28,7 +26,6 @@ def decide(r=None):
                 "reasons":sen["reasons"],"note":"SENTINEL veto. Doing nothing is a valid, often correct, answer.",
                 "version":VERSION,"banner":BANNER}
     s,c,l=_num(r.get("score")),_num(r.get("coverage")),_num(r.get("linkedScore")); miss=[]
-    if s is None or s<70: miss.append(f"score {'missing' if s is None else round(s)} < 70")
     if c is None or c<70: miss.append(f"coverage {'missing' if c is None else str(round(c))+'%'} < 70%")
     if l is None or l<60: miss.append(f"linked {'missing (abstain is not support)' if l is None else round(l)} < 60")
     if miss:
@@ -42,9 +39,9 @@ def scan(rows):
     out=[]
     for r in rows or []:
         d=decide(r)
-        out.append({"symbol":str(r.get("symbol","?")).upper(),"score":_num(r.get("score")),
+        out.append({"symbol":str(r.get("symbol","?")).upper(),"score":_num(r.get("score")),"coverage":_num(r.get("coverage")),"linkedScore":_num(r.get("linkedScore")),
                     "verdict":d["verdict"],"vetoed":d["vetoed"],"reasons":d["reasons"]})
-    out.sort(key=lambda x:(-(x["score"] if x["score"] is not None else -1),x["symbol"]))
+    out.sort(key=lambda x:(-(x["coverage"] if x["coverage"] is not None else -1),-(x["linkedScore"] if x["linkedScore"] is not None else -1),x["symbol"]))
     q=[x["symbol"] for x in out if x["verdict"]=="PAPER CANDIDATE — UNTESTED"]
     return {"ranked":out,"qualifying":q,
             "alternatives":[] if q else ["CASH — hold, record the cash decision",

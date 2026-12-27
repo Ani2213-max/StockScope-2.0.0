@@ -35,7 +35,7 @@ button.ghost{background:none;border:1px solid var(--line);color:var(--tx);border
 
 <section id="tab-OPPORTUNITIES"><div class="card"><h2>Candidate (manual / synthetic demo)</h2>
 <label>Symbol</label><input id="c-sym" value="DEMO" autocomplete="off">
-<label>Score 0–100</label><input id="c-score" type="number" inputmode="decimal" placeholder="missing = veto">
+<label>Legacy score 0–100 (record only — IC~0, NOT a gate)</label><input id="c-score" type="number" inputmode="decimal" placeholder="optional, never gates">
 <label>Coverage %</label><input id="c-cov" type="number" inputmode="decimal" placeholder="missing = veto">
 <label>Bars of history</label><input id="c-bars" type="number" inputmode="numeric" placeholder="missing = veto">
 <label>Linked evidence score</label><input id="c-linked" type="number" inputmode="decimal" placeholder="missing = abstain">
@@ -76,7 +76,7 @@ var GENESIS_VERSION="genesis-rc1";
 var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
 var GENESIS_SERVICES=[
  ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
- ["QUANTUM","Composite score interpretation (deterministic thresholds, untested)"],
+ ["QUANTUM","Forecast/uncertainty display — failed composite score is NOT a gate (IC~0)"],
  ["SENTINEL","Risk veto — hard gate, can block any candidate"],
  ["NEXUS","Data-source health, coverage, staleness"],
  ["PULSE","News/social context, rumor-labelled, never a trigger"],
@@ -95,7 +95,6 @@ function gSentinel(r){r=r||{};var codes=[],reasons=[];
  if(r.stale)add("STALE","Stale/snapshot data — refresh required.");
  if(gNum(r.bars)===null||r.bars<60)add("BARS","Bars "+(gNum(r.bars)===null?"unknown":r.bars)+" (<60 gate).");
  if(gNum(r.coverage)===null||r.coverage<50)add("COVERAGE","Coverage "+(gNum(r.coverage)===null?"unknown":Math.round(r.coverage)+"%")+" (<50% gate).");
- if(gNum(r.score)===null||r.score<55)add("SCORE_FLOOR","Score "+(gNum(r.score)===null?"missing":Math.round(r.score))+" below 55 candidate floor.");
  var maxDD=gNum(r.maxDrawdownPct)===null?15:r.maxDrawdownPct;
  if(gNum(r.drawdownPct)!==null&&r.drawdownPct>=maxDD)add("DRAWDOWN","Paper drawdown limit reached ("+r.drawdownPct+"% >= "+maxDD+"%).");
  var maxPos=gNum(r.maxPositionPct)===null?25:r.maxPositionPct;
@@ -105,11 +104,11 @@ function gVotes(r){r=r||{};var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linke
  function v(n,st,why){return{name:n,stance:st,why:why,status:"UNTESTED"};}
  return[
   v("GENESIS PRIME",gDecision(r).verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"NO QUALIFYING OPPORTUNITY","Coordinator; SENTINEL veto is final."),
-  v("QUANTUM",s===null?"ABSTAIN":s>=70?"SUPPORT":s<55?"OPPOSE":"ABSTAIN",s===null?"No score — missing is never neutral-filled.":"Score "+Math.round(s)+" vs 70 candidate bar."),
+  v("QUANTUM","ABSTAIN","Composite score has IC~0 — displayed for record only, never a gate or rank."),
   v("SENTINEL",sen.veto?"VETO":"PASS",sen.reasons.join(" ")||"No veto trigger."),
   v("NEXUS",c===null||c<50?"OPPOSE":c>=70?"SUPPORT":"ABSTAIN",c===null?"Coverage unknown.":"Coverage "+Math.round(c)+"%."),
   v("PULSE",l===null?"ABSTAIN":l>=60?"SUPPORT":l<40?"OPPOSE":"ABSTAIN",l===null?"No linked evidence — abstains.":"Linked score "+Math.round(l)+"; context only."),
-  v("RADAR",s!==null&&s>=70?"CANDIDATE":"ABSTAIN","Scanner threshold 70 (arbitrary, untested)."),
+  v("RADAR",gDecision(r).verdict==="PAPER CANDIDATE — UNTESTED"?"CANDIDATE":"ABSTAIN","Ranks by evidence coverage/linked evidence, never by failed score."),
   v("VAULT","ABSTAIN","Sizing from VAULT profile (phone-only)."),
   v("CHRONOS","ABSTAIN","Records decisions; does not predict."),
   v("ARGUS",r.stale||c===null||c<50?"OPPOSE":"SUPPORT",r.stale?"Stale evidence.":"Evidence labels present.")];}
@@ -117,7 +116,6 @@ function gDecision(r){r=r||{};var sen=gSentinel(r);
  if(sen.veto)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:true,vetoCodes:sen.codes,reasons:sen.reasons,
   note:"SENTINEL veto. Doing nothing is a valid, often correct, answer.",version:GENESIS_VERSION};
  var s=gNum(r.score),c=gNum(r.coverage),l=gNum(r.linkedScore),miss=[];
- if(s===null||s<70)miss.push("score "+(s===null?"missing":Math.round(s))+" < 70");
  if(c===null||c<70)miss.push("coverage "+(c===null?"missing":Math.round(c)+"%")+" < 70%");
  if(l===null||l<60)miss.push("linked "+(l===null?"missing (abstain ≠ support)":Math.round(l))+" < 60");
  if(miss.length)return{verdict:"NO QUALIFYING OPPORTUNITY",vetoed:false,vetoCodes:[],
@@ -126,9 +124,8 @@ function gDecision(r){r=r||{};var sen=gSentinel(r);
   reasons:["Cleared SENTINEL + candidate bar. Still unproven: paper-trade and ledger it, do not fund it."],
   note:GENESIS_BANNER,version:GENESIS_VERSION};}
 function gScan(list){var rows=(list||[]).map(function(r){var d=gDecision(r);
-  return{symbol:String(r.symbol||"?").toUpperCase(),score:gNum(r.score),verdict:d.verdict,vetoed:d.vetoed,reasons:d.reasons};});
- rows.sort(function(a,b){var sa=a.score===null?-1:a.score,sb=b.score===null?-1:b.score;
-  return sb!==sa?sb-sa:(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);});
+  return{symbol:String(r.symbol||"?").toUpperCase(),score:gNum(r.score),coverage:gNum(r.coverage),linkedScore:gNum(r.linkedScore),verdict:d.verdict,vetoed:d.vetoed,reasons:d.reasons};});
+ rows.sort(function(a,b){var ca=a.coverage===null?-1:a.coverage,cb=b.coverage===null?-1:b.coverage;if(cb!==ca)return cb-ca;var la=a.linkedScore===null?-1:a.linkedScore,lb=b.linkedScore===null?-1:b.linkedScore;return lb!==la?lb-la:(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);});
  var q=rows.filter(function(x){return x.verdict==="PAPER CANDIDATE — UNTESTED";});
  return{ranked:rows,qualifying:q.map(function(x){return x.symbol;}),
   alternatives:q.length?[]:["CASH — hold, record the cash decision",
@@ -212,7 +209,7 @@ function renderScan(){var demo=[candidate(),
  {symbol:"DEMO-B",score:61,coverage:80,bars:250,linkedScore:50}];
  var s=gScan(demo);
  $("scan").innerHTML=s.ranked.map(function(x){return'<div class="row"><span><b>'+esc(x.symbol)+
-  '</b> <span class="mut">score '+(x.score===null?"—":Math.round(x.score))+'</span></span><span>'+esc(x.verdict)+"</span></div>";}).join("")+
+  '</b> <span class="mut">coverage '+(x.coverage===null?"—":Math.round(x.coverage)+'%')+'</span></span><span>'+esc(x.verdict)+"</span></div>";}).join("")+
   (s.alternatives.length?"<p><b>Alternatives:</b></p>"+s.alternatives.map(function(a){return"<p class='mut'>• "+esc(a)+"</p>";}).join(""):"")+
   "<p class='mut'>DEMO rows are synthetic, labelled, not market data. "+esc(s.note)+"</p>";}
 function renderVault(){var v=gVault(vault);
@@ -233,7 +230,7 @@ function chat(q){q=(q||"").toLowerCase();var d=gDecision(candidate());
  if(q.indexOf("why")>=0||q.indexOf("verdict")>=0)return d.verdict+" — "+d.reasons.join(" ");
  if(q.indexOf("cash")>=0)return "Cash is the default and a recorded decision. NO QUALIFYING OPPORTUNITY means stay there.";
  if(q.indexOf("proven")>=0||q.indexOf("trust")>=0)return "Nothing here is proven. Original engine failed validation (-28% vs +128.7%). GENESIS is paper-only until the prospective ledger says otherwise.";
- if(q.indexOf("sentinel")>=0)return "SENTINEL is a hard veto: data error, kill switch, stale, <60 bars, <50% coverage, score <55, drawdown or position cap. GENESIS PRIME cannot override it.";
+ if(q.indexOf("sentinel")>=0)return "SENTINEL is a hard veto: data error, kill switch, stale, <60 bars, <50% coverage , drawdown (failed composite score is NOT a gate — IC~0) or position cap. GENESIS PRIME cannot override it.";
  return "Deterministic GENESIS guidance (not an LLM, no live data): current verdict is "+d.verdict+". Ask about why, cash, sentinel, or proven.";}
 function show(tab){TABS.forEach(function(t){$("tab-"+t).classList.toggle("on",t===tab);});
  Array.prototype.forEach.call(document.querySelectorAll("nav button"),function(b){
