@@ -37,12 +37,28 @@ def _path(path: str | Path | None) -> Path:
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(_path(path), timeout=15)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=15000")
+    # Switching journal mode does not honour the busy timeout: concurrent
+    # starters on a fresh database can get "database is locked" here even
+    # though the winner finishes in milliseconds. Retry briefly so they
+    # serialize instead of failing (CI flake, 2026-12-26).
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            break
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc) and "busy" not in str(exc):
+                conn.close()
+                raise
+            if time.monotonic() >= deadline:
+                conn.close()
+                raise
+            time.sleep(0.05)
     conn.execute("PRAGMA foreign_keys=ON")
     # FULL (not WAL's NORMAL default): a committed finance/session write
     # must survive power loss, not just a process crash.
     conn.execute("PRAGMA synchronous=FULL")
-    conn.execute("PRAGMA busy_timeout=15000")
     return conn
 
 
