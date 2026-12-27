@@ -578,6 +578,86 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script>
 "use strict";
 /* ================= Decision Engine v2 (pure, Node-testable) ================= */
+/* NEXUS authority (pure): MUST live outside the if(document) app block;
+   analyse() below calls nxAuthority. Block-scoping it broke every
+   Research/Discover analysis at 3ffaed3 (ReferenceError). */
+const NEXUS_VERSION="nexus-2 · single verdict authority · security hardening + ORACLE base rate";
+function nxIsCA(sym){return /\.(TO|NE|V|CN)$/i.test(String(sym||""));}
+function nxAttainable(sym,etf){
+  if(etf)return 100; /* ETF coverage denominator is news+social only */
+  /* CA non-ETF: insider(30)+filings(15) have no free SEDI/SEDAR+ source;
+     attainable = news25+social15 = 40 (fundamentals occasionally answers,
+     which can only raise coverage above attainable, never lower the bar). */
+  return nxIsCA(sym)?40:100;
+}
+function nxAuthority(inp){
+  inp=inp||{};
+  const now=inp.now||Date.now();
+  const sym=String(inp.symbol||"").toUpperCase();
+  const attainable=inp.attainable||nxAttainable(sym,inp.etf);
+  const coverage=(inp.coverage===null||inp.coverage===undefined||!isFinite(inp.coverage))?null:Math.max(0,Math.min(100,inp.coverage));
+  const attainablePct=coverage===null?null:Math.min(100,Math.round(coverage/attainable*100));
+  const linked=(inp.linkedScore===null||inp.linkedScore===undefined||!isFinite(inp.linkedScore))?null:inp.linkedScore;
+  const legacyCode=inp.legacyCode||"HOLD",legacyHeadline=inp.legacyHeadline||legacyCode;
+  const reasons=[],vetoes=[];
+  if(inp.killSwitch)vetoes.push("SENTINEL kill switch is on");
+  if(inp.error)vetoes.push("Data error: "+inp.error);
+  if(inp.stale)vetoes.push("Stale/snapshot prices — refresh required");
+  if(inp.bars!==null&&inp.bars!==undefined&&inp.bars<60)vetoes.push("Only "+inp.bars+" daily bars (<60 gate)");
+  if(inp.planValid===false)vetoes.push("Entry/stop/target plan is invalid");
+  const caGap=nxIsCA(sym)&&!inp.etf;
+  const researchReady=coverage!==null&&attainablePct>=70&&linked!==null;
+  const researchThin=coverage!==null&&attainablePct>=40&&linked!==null;
+  let verdict,research,execution;
+  const riskCode=["SELL","TRIM"].includes(legacyCode);
+  if(vetoes.length){
+    verdict="NO QUALIFYING OPPORTUNITY";research="BLOCKED";execution="BLOCKED";
+    reasons.push(...vetoes);
+  }else if(riskCode){
+    verdict=inp.holder?(legacyCode==="TRIM"?"REVIEW — TRIM RISK":"REVIEW — EXIT RISK"):"AVOID — WEAK TREND";
+    research=researchThin?"ELIGIBLE":"THIN";execution="NOT APPLICABLE — RISK REVIEW";
+    reasons.push("Daily trend risk flag (legacy setup, research-only). Risk warnings survive thin coverage; entries do not.");
+    if(!researchThin)reasons.push("Evidence is thin ("+(coverage===null?"unknown":coverage+"%")+" coverage) — confirm before acting on the warning.");
+  }else if(!researchThin){
+    verdict="INSUFFICIENT EVIDENCE";research="INSUFFICIENT";execution="BLOCKED";
+    reasons.push(coverage===null?"Linked research has not run yet — price setup alone never qualifies.":
+      "Coverage "+coverage+"% is "+attainablePct+"% of the "+attainable+"% attainable for this listing; 40% of attainable is the research floor.");
+    if(linked===null&&coverage!==null)reasons.push("No scored linked evidence — abstention is not support.");
+  }else{
+    research=researchReady?"ELIGIBLE":"THIN";
+    const execBlocks=[];
+    if(coverage<70)execBlocks.push("absolute coverage "+coverage+"% < 70% candidate bar"+(caGap?" (Canadian insider/filings have no free source — execution stays blocked, research does not)":""));
+    if(linked<60)execBlocks.push("linked evidence "+linked+"/100 < 60");
+    if(!["BUY_NOW","BUY_THE_DIP"].includes(legacyCode))execBlocks.push("daily setup is not an entry setup");
+    if(inp.stretched)execBlocks.push("price is stretched — do not chase");
+    if(inp.inZone===false)execBlocks.push("price is outside the hypothetical entry zone");
+    if((inp.agentsAgainst||0)>=3)execBlocks.push(inp.agentsAgainst+" review agents flag risks");
+    if(inp.cash!==null&&inp.cash!==undefined&&!(inp.cash>0))execBlocks.push("no free cash recorded — sizing is 0 shares");
+    else if(inp.shares!==null&&inp.shares!==undefined&&!(inp.shares>0))execBlocks.push("whole-share sizing is 0 under the position cap");
+    if(!execBlocks.length){
+      verdict="PAPER CANDIDATE — UNTESTED";execution="PAPER-ELIGIBLE (UNTESTED)";
+      reasons.push("Cleared SENTINEL, 70% absolute coverage, linked ≥60, entry setup, zone and sizing. Still unproven — paper only.");
+    }else{
+      verdict=researchReady?"RESEARCH WATCH — NOT EXECUTABLE":"RESEARCH ONLY — THIN EVIDENCE";
+      execution="BLOCKED";reasons.push(...execBlocks);
+    }
+  }
+  const legacyBuy=["BUY_NOW","BUY_THE_DIP"].includes(legacyCode);
+  const disagreement=legacyBuy&&verdict!=="PAPER CANDIDATE — UNTESTED";
+  const fetchedAt=inp.fetchedAt?+new Date(inp.fetchedAt):null;
+  return{version:NEXUS_VERSION,symbol:sym,verdict,research,execution,
+    sentinelVeto:vetoes.length>0||execution==="BLOCKED",vetoes,reasons,
+    coverage,attainable,attainablePct,linkedScore:linked,
+    legacy:{code:legacyCode,headline:legacyHeadline,score:(inp.legacyScore===undefined?null:inp.legacyScore),
+      label:"Legacy score — research-only (IC~0, failed validation; never ranks or gates)"},
+    disagreement,
+    disagreementText:disagreement?("Disagreement shown, not hidden: legacy setup said “"+legacyHeadline+
+      "”; NEXUS authority says “"+verdict+"”. The authority answer is the app's answer."):"",
+    provenance:inp.provenance||"Delayed daily bars + linked research via free relays; missing sources labelled, never scored neutral.",
+    issuedAt:new Date(now).toISOString(),
+    expiresAt:new Date((fetchedAt&&fetchedAt<=now?fetchedAt:now)+10*60000).toISOString(),
+    expired:fetchedAt?now-fetchedAt>10*60000:false};
+}
 function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
 function sma(a,n,end){end=end===undefined?a.length-1:end;if(end+1<n)return null;let s=0;for(let i=end-n+1;i<=end;i++)s+=a[i];return s/n;}
 function emaSeries(a,n){const k=2/(n+1),out=[];let e=a[0];for(let i=0;i<a.length;i++){e=i===0?a[0]:a[i]*k+e*(1-k);out.push(e);}return out;}
@@ -1928,7 +2008,7 @@ function makePanel(host,sym,imported){
     const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=1d&interval=5m";
     dayMessage="Loading delayed 5-minute bars…";refresh();
     try{
-      const res=await relayFetch(url,["net","site","hexo"],s=>readIntraday(s,sym),4000,1400,request.signal);
+      const res=await relayFetch(url,["fortress","net","site","hexo"],s=>readIntraday(s,sym),4000,1400,request.signal);
       if(request.signal.aborted)return;
       if((dayRows.at(-1)?.time||0)<=res.value.at(-1).time)dayRows=res.value;
       dayMessage="Yahoo via "+res.relay+" · Delayed 5-minute bars";
@@ -2065,85 +2145,8 @@ function makePanel(host,sym,imported){
    validation) is research-only context: it never classifies, ranks, gates
    or headlines. Research eligibility != execution eligibility. SENTINEL
    veto is final for execution. Paper only; no proven edge; promote nothing. */
-const NEXUS_VERSION="nexus-2 · single verdict authority · security hardening + ORACLE base rate";
 const NX_STATS={requests:0,failed:0,startedAt:Date.now()};
 const NX_BUDGET={evidencePerScan:24,concurrent:2,minGapMs:2500,evidenceCacheMs:30*60000,cooldownMs:45000,missesBeforeCooldown:2};
-function nxIsCA(sym){return /\.(TO|NE|V|CN)$/i.test(String(sym||""));}
-function nxAttainable(sym,etf){
-  if(etf)return 100; /* ETF coverage denominator is news+social only */
-  /* CA non-ETF: insider(30)+filings(15) have no free SEDI/SEDAR+ source;
-     attainable = news25+social15 = 40 (fundamentals occasionally answers,
-     which can only raise coverage above attainable, never lower the bar). */
-  return nxIsCA(sym)?40:100;
-}
-function nxAuthority(inp){
-  inp=inp||{};
-  const now=inp.now||Date.now();
-  const sym=String(inp.symbol||"").toUpperCase();
-  const attainable=inp.attainable||nxAttainable(sym,inp.etf);
-  const coverage=(inp.coverage===null||inp.coverage===undefined||!isFinite(inp.coverage))?null:Math.max(0,Math.min(100,inp.coverage));
-  const attainablePct=coverage===null?null:Math.min(100,Math.round(coverage/attainable*100));
-  const linked=(inp.linkedScore===null||inp.linkedScore===undefined||!isFinite(inp.linkedScore))?null:inp.linkedScore;
-  const legacyCode=inp.legacyCode||"HOLD",legacyHeadline=inp.legacyHeadline||legacyCode;
-  const reasons=[],vetoes=[];
-  if(inp.killSwitch)vetoes.push("SENTINEL kill switch is on");
-  if(inp.error)vetoes.push("Data error: "+inp.error);
-  if(inp.stale)vetoes.push("Stale/snapshot prices — refresh required");
-  if(inp.bars!==null&&inp.bars!==undefined&&inp.bars<60)vetoes.push("Only "+inp.bars+" daily bars (<60 gate)");
-  if(inp.planValid===false)vetoes.push("Entry/stop/target plan is invalid");
-  const caGap=nxIsCA(sym)&&!inp.etf;
-  const researchReady=coverage!==null&&attainablePct>=70&&linked!==null;
-  const researchThin=coverage!==null&&attainablePct>=40&&linked!==null;
-  let verdict,research,execution;
-  const riskCode=["SELL","TRIM"].includes(legacyCode);
-  if(vetoes.length){
-    verdict="NO QUALIFYING OPPORTUNITY";research="BLOCKED";execution="BLOCKED";
-    reasons.push(...vetoes);
-  }else if(riskCode){
-    verdict=inp.holder?(legacyCode==="TRIM"?"REVIEW — TRIM RISK":"REVIEW — EXIT RISK"):"AVOID — WEAK TREND";
-    research=researchThin?"ELIGIBLE":"THIN";execution="NOT APPLICABLE — RISK REVIEW";
-    reasons.push("Daily trend risk flag (legacy setup, research-only). Risk warnings survive thin coverage; entries do not.");
-    if(!researchThin)reasons.push("Evidence is thin ("+(coverage===null?"unknown":coverage+"%")+" coverage) — confirm before acting on the warning.");
-  }else if(!researchThin){
-    verdict="INSUFFICIENT EVIDENCE";research="INSUFFICIENT";execution="BLOCKED";
-    reasons.push(coverage===null?"Linked research has not run yet — price setup alone never qualifies.":
-      "Coverage "+coverage+"% is "+attainablePct+"% of the "+attainable+"% attainable for this listing; 40% of attainable is the research floor.");
-    if(linked===null&&coverage!==null)reasons.push("No scored linked evidence — abstention is not support.");
-  }else{
-    research=researchReady?"ELIGIBLE":"THIN";
-    const execBlocks=[];
-    if(coverage<70)execBlocks.push("absolute coverage "+coverage+"% < 70% candidate bar"+(caGap?" (Canadian insider/filings have no free source — execution stays blocked, research does not)":""));
-    if(linked<60)execBlocks.push("linked evidence "+linked+"/100 < 60");
-    if(!["BUY_NOW","BUY_THE_DIP"].includes(legacyCode))execBlocks.push("daily setup is not an entry setup");
-    if(inp.stretched)execBlocks.push("price is stretched — do not chase");
-    if(inp.inZone===false)execBlocks.push("price is outside the hypothetical entry zone");
-    if((inp.agentsAgainst||0)>=3)execBlocks.push(inp.agentsAgainst+" review agents flag risks");
-    if(inp.cash!==null&&inp.cash!==undefined&&!(inp.cash>0))execBlocks.push("no free cash recorded — sizing is 0 shares");
-    else if(inp.shares!==null&&inp.shares!==undefined&&!(inp.shares>0))execBlocks.push("whole-share sizing is 0 under the position cap");
-    if(!execBlocks.length){
-      verdict="PAPER CANDIDATE — UNTESTED";execution="PAPER-ELIGIBLE (UNTESTED)";
-      reasons.push("Cleared SENTINEL, 70% absolute coverage, linked ≥60, entry setup, zone and sizing. Still unproven — paper only.");
-    }else{
-      verdict=researchReady?"RESEARCH WATCH — NOT EXECUTABLE":"RESEARCH ONLY — THIN EVIDENCE";
-      execution="BLOCKED";reasons.push(...execBlocks);
-    }
-  }
-  const legacyBuy=["BUY_NOW","BUY_THE_DIP"].includes(legacyCode);
-  const disagreement=legacyBuy&&verdict!=="PAPER CANDIDATE — UNTESTED";
-  const fetchedAt=inp.fetchedAt?+new Date(inp.fetchedAt):null;
-  return{version:NEXUS_VERSION,symbol:sym,verdict,research,execution,
-    sentinelVeto:vetoes.length>0||execution==="BLOCKED",vetoes,reasons,
-    coverage,attainable,attainablePct,linkedScore:linked,
-    legacy:{code:legacyCode,headline:legacyHeadline,score:(inp.legacyScore===undefined?null:inp.legacyScore),
-      label:"Legacy score — research-only (IC~0, failed validation; never ranks or gates)"},
-    disagreement,
-    disagreementText:disagreement?("Disagreement shown, not hidden: legacy setup said “"+legacyHeadline+
-      "”; NEXUS authority says “"+verdict+"”. The authority answer is the app's answer."):"",
-    provenance:inp.provenance||"Delayed daily bars + linked research via free relays; missing sources labelled, never scored neutral.",
-    issuedAt:new Date(now).toISOString(),
-    expiresAt:new Date((fetchedAt&&fetchedAt<=now?fetchedAt:now)+10*60000).toISOString(),
-    expired:fetchedAt?now-fetchedAt>10*60000:false};
-}
 function nxForResult(r,linked,extra){
   if(!r)return nxAuthority({symbol:(extra&&extra.symbol)||"",error:"No analysis loaded"});
   const L=linked||r.linked||null;
@@ -3134,7 +3137,7 @@ async function fallbackNews(listing,profile,signal){
     if(!scoreNews(rows).items.length)throw new Error("No recent matching stories");
     return rows;
   }
-  const y=relayTasks(rss,["site","hexo"],parse,3500);
+  const y=relayTasks(rss,["fortress","site","hexo"],parse,3500);
   const g=relayTasks(google,["net","link"],parse,3500);
   return (await hedgedRace([y[0],g[0],y[1],g[1]],1000,signal,5200)).value;
 }
@@ -3340,7 +3343,10 @@ async function fetchSEC(sym,signal,force=false){
       throw new Error("Unverified SEC listing");
     return j;
   };
-  const sub=await hedgedRace([...relayTasks(target,["direct"],validate,5200),
+  /* data.sec.gov sends no CORS headers, so "direct" always fails in a
+     browser; Data Fortress is allowlisted for it and fastest. XBRL
+     companyfacts stays on hexo/site: the Worker caps body size (502). */
+  const sub=await hedgedRace([...relayTasks(target,["fortress"],validate,5200),
     ...relayTasks(target,["hexo"],validate,5200)],1500,signal,6800);
   const rec=sub.value.filings.recent,rows=[];
   for(let i=0;i<rec.form.length;i++)rows.push({form:rec.form[i],date:rec.filingDate[i],
