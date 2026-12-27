@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StockScope GENESIS (Experimental/Paper) — Buy, hold or sell?</title>
 <meta name="description" content="Single-file, no-server stock decision tool for iPhone Safari. Paper / educational only. Optional live US prices and delayed research.">
@@ -784,7 +785,8 @@ function analyse(bars,opts){
 }
 /* CSV import: Yahoo / Stooq / generic Date,Open,High,Low,Close,Volume */
 function parseCSV(text){
-  const lines=text.trim().split(/\r?\n/);if(lines.length<2)return[];
+  if(typeof text!=="string"||text.length>2000000)return[];
+  const lines=text.trim().split(/\r?\n/).slice(0,20001);if(lines.length<2)return[];
   const head=lines[0].toLowerCase().split(/[,\t;]/).map(s=>s.trim().replace(/["']/g,""));
   const idx=n=>head.findIndex(h=>h.indexOf(n)>=0);
   const di=Math.max(0,idx("date")),oi=idx("open"),hi=idx("high"),li=idx("low"),ci=idx("close"),vi=idx("vol");
@@ -1031,29 +1033,85 @@ function priceMovedLine(r){
   if(r.ind.distHi!==null&&r.ind.distHi!==undefined)bits.push(Math.abs(r.ind.distHi*100).toFixed(1)+"% from the 52-week high");
   return bits.join(" · ");
 }
-/* Duplicate-safe import merge: pins/setups/holdings/journal union, never duplicates. */
+/* Duplicate-safe import merge: pins/setups/holdings/journal union, never duplicates.
+   Hardened (nexus-2): size/schema limits, prototype-key rejection, whitelisted
+   profile/portfolio/plan/screener fields, finite-number checks, string/array caps.
+   Existing on-phone entries win union order, so caps can never evict local data. */
+const IMPORT_LIMITS={bytes:1000000,watchlist:500,removed:500,mutedStories:500,holdings:500,setups:500,priceAlerts:500,journal:2000,inbox:80,string:2000};
+function importBadKey(o){return !!o&&typeof o==="object"&&Object.keys(o).some(k=>["__proto__","constructor","prototype"].includes(k));}
+function validateImport(data,byteLength){
+  if(byteLength>IMPORT_LIMITS.bytes)throw new Error("Backup too large (max 1 MB).");
+  if(!data||typeof data!=="object"||Array.isArray(data)||importBadKey(data))throw new Error("Not a StockScope backup.");
+  for(const k of ["watchlist","removed","mutedStories","holdings","setups","journal","inbox","priceAlerts"])
+    if(data[k]!==undefined&&(!Array.isArray(data[k])||data[k].length>(IMPORT_LIMITS[k]||500)))
+      throw new Error("Backup field "+k+" is invalid or too large.");
+  if(!Array.isArray(data.watchlist))throw new Error("Not a StockScope backup.");
+  for(const k of ["profile","portfolio","plan","screener","lastVerdicts","_backup"])
+    if(data[k]!==undefined&&(typeof data[k]!=="object"||data[k]===null||Array.isArray(data[k])||importBadKey(data[k])))
+      throw new Error("Backup field "+k+" is invalid.");
+  const numeric={profile:["cash","riskPct"],portfolio:["settledCAD","settledUSD","reserved","tradeBudget","longBudget","lossBudget"],
+    plan:["bank","bills","billsDay","protectedAmt","cap","payAmount","monthlyTarget"],screener:["minScore","maxPrice"]};
+  for(const [obj,keys] of Object.entries(numeric))
+    if(data[obj])for(const k of keys)
+      if(data[obj][k]!==undefined&&!Number.isFinite(data[obj][k]))throw new Error("Backup number "+k+" is invalid.");
+  return true;
+}
+function sanitizeImportValue(v,depth){
+  if(typeof v==="string")return v.slice(0,IMPORT_LIMITS.string);
+  if(typeof v==="number")return Number.isFinite(v)?v:null;
+  if(v===null||typeof v==="boolean")return v;
+  if(depth>=4)return null;
+  if(Array.isArray(v))return v.slice(0,500).map(x=>sanitizeImportValue(x,depth+1));
+  if(typeof v==="object"){const out={};
+    for(const k of Object.keys(v)){if(["__proto__","constructor","prototype"].includes(k)||k.length>64)continue;
+      out[k]=sanitizeImportValue(v[k],depth+1);}
+    return out;}
+  return null;
+}
 function mergeImport(current,incoming){
   const out=JSON.parse(JSON.stringify(current||{}));
-  const inc=incoming||{};
-  const union=(a,b,key)=>{const seen=new Set((a||[]).map(key));const res=(a||[]).slice();
-    (b||[]).forEach(x=>{const k=key(x);if(k&&!seen.has(k)){seen.add(k);res.push(x);}});return res;};
-  out.watchlist=union(out.watchlist,inc.watchlist,x=>x);
-  out.setups=union(out.setups,inc.setups,x=>x&&x.sym);
-  out.priceAlerts=union(out.priceAlerts,(inc.priceAlerts||[]).filter(a=>a&&Number.isFinite(a.price)&&a.price>0&&["above","below"].includes(a.side)),a=>a&&a.sym);
-  out.holdings=union(out.holdings,inc.holdings,x=>x&&(x.id||x.sym));
-  out.journal=union(out.journal,inc.journal,x=>x&&(x.id||x.text));
-  out.inbox=union(out.inbox,inc.inbox,x=>x&&x.id).slice(0,80);
-  ["profile","portfolio","plan","screener"].forEach(k=>{if(inc[k])out[k]=Object.assign({},out[k],inc[k]);});
+  const inc=(incoming&&typeof incoming==="object"&&!Array.isArray(incoming))?incoming:{};
+  const union=(a,b,key,cap)=>{const seen=new Set((a||[]).map(key));const res=(a||[]).slice();
+    (Array.isArray(b)?b:[]).forEach(x=>{const k=key(x);if(k&&!seen.has(k)){seen.add(k);res.push(x);}});
+    return res.slice(0,cap);};
+  const objs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object"&&!Array.isArray(x)).map(x=>sanitizeImportValue(x,0));
+  out.watchlist=union(out.watchlist,(Array.isArray(inc.watchlist)?inc.watchlist:[]).filter(x=>typeof x==="string"&&x.length<=20),x=>x,IMPORT_LIMITS.watchlist);
+  out.setups=union(out.setups,objs(inc.setups),x=>x&&x.sym,IMPORT_LIMITS.setups);
+  out.priceAlerts=union(out.priceAlerts,objs(inc.priceAlerts).filter(a=>a&&Number.isFinite(a.price)&&a.price>0&&["above","below"].includes(a.side)),a=>a&&a.sym,IMPORT_LIMITS.priceAlerts);
+  out.holdings=union(out.holdings,objs(inc.holdings),x=>x&&(x.id||x.sym),IMPORT_LIMITS.holdings);
+  out.journal=union(out.journal,objs(inc.journal),x=>x&&(x.id||x.text),IMPORT_LIMITS.journal);
+  out.inbox=union(out.inbox,objs(inc.inbox),x=>x&&x.id,IMPORT_LIMITS.inbox);
+  const fields={profile:{name:"s",cash:"n",riskPct:"n"},
+    portfolio:{settledCAD:"n",settledUSD:"n",reserved:"n",tradeBudget:"n",longBudget:"n",lossBudget:"n"},
+    plan:{bank:"n",bills:"n",billsDay:"n",protectedAmt:"n",cap:"n",payAmount:"n",monthlyTarget:"n",payFreq:"s",nextPay:"s"},
+    screener:{minScore:"n",maxPrice:"n",verdict:"s"}};
+  for(const [k,spec] of Object.entries(fields)){
+    if(!inc[k]||typeof inc[k]!=="object"||Array.isArray(inc[k]))continue;
+    const next=Object.assign({},out[k]);
+    for(const [f,t] of Object.entries(spec)){
+      const v=inc[k][f];if(v===undefined)continue;
+      if(t==="n"&&Number.isFinite(v))next[f]=v;
+      if(t==="s"&&typeof v==="string")next[f]=v.slice(0,200);
+    }
+    out[k]=next;
+  }
   return out;
 }
-if(typeof module!=="undefined"&&module.exports){module.exports={analyse:analyse,parseCSV:parseCSV,normalizeSymbol:normalizeSymbol,stooqSymbol:stooqSymbol,isCanadian:isCanadian,rsi:rsi,atr:atr,sma:sma,isETF:isETF,headlineSentiment:headlineSentiment,parseRSS:parseRSS,dedupeNews:dedupeNews,scoreNews:scoreNews,parseForm4:parseForm4,insiderScore:insiderScore,linkedComposite:linkedComposite,mapPool:mapPool,hedgedRace:hedgedRace,classifyHeadline:classifyHeadline,dedupeStories:dedupeStories,evidenceStateFor:evidenceStateFor,setupStateFor:setupStateFor,nextTriggerFor:nextTriggerFor,mergeImport:mergeImport,storyKey:storyKey};}
+if(typeof module!=="undefined"&&module.exports){module.exports={analyse:analyse,parseCSV:parseCSV,normalizeSymbol:normalizeSymbol,stooqSymbol:stooqSymbol,isCanadian:isCanadian,rsi:rsi,atr:atr,sma:sma,isETF:isETF,headlineSentiment:headlineSentiment,parseRSS:parseRSS,dedupeNews:dedupeNews,scoreNews:scoreNews,parseForm4:parseForm4,insiderScore:insiderScore,linkedComposite:linkedComposite,mapPool:mapPool,hedgedRace:hedgedRace,classifyHeadline:classifyHeadline,dedupeStories:dedupeStories,evidenceStateFor:evidenceStateFor,setupStateFor:setupStateFor,nextTriggerFor:nextTriggerFor,mergeImport:mergeImport,validateImport:validateImport,IMPORT_LIMITS:IMPORT_LIMITS,storyKey:storyKey};}
 /* ================= App state (browser only) ================= */
 if(typeof document!=="undefined"){
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const x=localStorage.getItem("ss_"+k);return x?JSON.parse(x):d;}catch(e){return d;}},
-             set(k,v){try{localStorage.setItem("ss_"+k,JSON.stringify(v));}catch(e){}},
+             set(k,v){try{localStorage.setItem("ss_"+k,JSON.stringify(v));return true;}catch(e){return false;}},
              del(k){try{localStorage.removeItem("ss_"+k);}catch(e){}}};
-function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+/* Provider URLs are untrusted: only https links without credentials may be clickable.
+   javascript:/data:/vbscript:/protocol-relative URLs render as plain text, never href. */
+function safeHref(v){
+  if(typeof v!=="string"||v.length>2048||!/^https:\/\//i.test(v))return null;
+  try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null;}
+  catch(e){return null;}
+}
 const DISCOVER_UNIVERSE={CA:[["SHOP.TO", "Shopify", "Tech"], ["RY.TO", "Royal Bank of Canada", "Banks"], ["TD.TO", "Toronto-Dominion Bank", "Banks"], ["BNS.TO", "Bank of Nova Scotia", "Banks"], ["BMO.TO", "Bank of Montreal", "Banks"], ["CM.TO", "CIBC", "Banks"], ["NA.TO", "National Bank", "Banks"], ["MFC.TO", "Manulife", "Insurance"], ["SLF.TO", "Sun Life", "Insurance"], ["BN.TO", "Brookfield Corporation", "Finance"], ["BAM.TO", "Brookfield Asset Management", "Finance"], ["ENB.TO", "Enbridge", "Energy"], ["CNQ.TO", "Canadian Natural Resources", "Energy"], ["SU.TO", "Suncor Energy", "Energy"], ["TRP.TO", "TC Energy", "Energy"], ["PPL.TO", "Pembina Pipeline", "Energy"], ["IMO.TO", "Imperial Oil", "Energy"], ["CVE.TO", "Cenovus Energy", "Energy"], ["TOU.TO", "Tourmaline Oil", "Energy"], ["WCP.TO", "Whitecap Resources", "Energy"], ["CNR.TO", "Canadian National Railway", "Transport"], ["CP.TO", "Canadian Pacific Kansas City", "Transport"], ["AC.TO", "Air Canada", "Transport"], ["WCN.TO", "Waste Connections", "Industrials"], ["MG.TO", "Magna International", "Industrials"], ["ATD.TO", "Alimentation Couche-Tard", "Consumer"], ["DOL.TO", "Dollarama", "Consumer"], ["L.TO", "Loblaw", "Consumer"], ["MRU.TO", "Metro", "Consumer"], ["QSR.TO", "Restaurant Brands", "Consumer"], ["CTC-A.TO", "Canadian Tire", "Consumer"], ["CSU.TO", "Constellation Software", "Tech"], ["OTEX.TO", "Open Text", "Tech"], ["GIB-A.TO", "CGI", "Tech"], ["TRI.TO", "Thomson Reuters", "Tech"], ["KXS.TO", "Kinaxis", "Tech"], ["LSPD.TO", "Lightspeed Commerce", "Tech"], ["DCBO.TO", "Docebo", "Tech"], ["HUT.TO", "Hut 8", "Crypto"], ["HIVE.TO", "HIVE Digital", "Crypto"], ["DEFI.NE", "DeFi Technologies", "Crypto"], ["BCE.TO", "BCE", "Telecom"], ["T.TO", "Telus", "Telecom"], ["RCI-B.TO", "Rogers Communications", "Telecom"], ["FTS.TO", "Fortis", "Utilities"], ["EMA.TO", "Emera", "Utilities"], ["H.TO", "Hydro One", "Utilities"], ["ABX.TO", "Barrick Mining", "Materials"], ["AEM.TO", "Agnico Eagle Mines", "Materials"], ["FNV.TO", "Franco-Nevada", "Materials"], ["WPM.TO", "Wheaton Precious Metals", "Materials"], ["K.TO", "Kinross Gold", "Materials"], ["TECK-B.TO", "Teck Resources", "Materials"], ["NTR.TO", "Nutrien", "Materials"], ["XIU.TO", "iShares S&P/TSX 60 ETF", "ETF"], ["XIC.TO", "iShares Core S&P/TSX ETF", "ETF"], ["VFV.TO", "Vanguard S&P 500 ETF", "ETF"], ["XEQT.TO", "iShares Core Equity ETF", "ETF"], ["VDY.TO", "Vanguard FTSE Cdn High Dividend ETF", "ETF"], ["ZEB.TO", "BMO Equal Weight Banks ETF", "ETF"], ["XBB.TO", "iShares Core Canadian Bond ETF", "ETF"]],US:[["AAPL", "Apple", "Tech"], ["MSFT", "Microsoft", "Tech"], ["NVDA", "Nvidia", "Tech"], ["AMZN", "Amazon", "Consumer"], ["GOOGL", "Alphabet (Google)", "Tech"], ["META", "Meta Platforms (Facebook)", "Tech"], ["AVGO", "Broadcom", "Tech"], ["AMD", "Advanced Micro Devices", "Tech"], ["MU", "Micron Technology", "Tech"], ["INTC", "Intel", "Tech"], ["CRM", "Salesforce", "Tech"], ["ORCL", "Oracle", "Tech"], ["CSCO", "Cisco", "Tech"], ["IBM", "IBM", "Tech"], ["PLTR", "Palantir", "Tech"], ["ARM", "Arm Holdings", "Tech"], ["MRVL", "Marvell Technology", "Tech"], ["PANW", "Palo Alto Networks", "Tech"], ["CRWD", "CrowdStrike", "Tech"], ["SNOW", "Snowflake", "Tech"], ["NOW", "ServiceNow", "Tech"], ["INTU", "Intuit", "Tech"], ["AMAT", "Applied Materials", "Tech"], ["LRCX", "Lam Research", "Tech"], ["QCOM", "Qualcomm", "Tech"], ["TXN", "Texas Instruments", "Tech"], ["SMCI", "Super Micro Computer", "Tech"], ["TSLA", "Tesla", "Consumer"], ["NFLX", "Netflix", "Consumer"], ["COST", "Costco", "Consumer"], ["HD", "Home Depot", "Consumer"], ["WMT", "Walmart", "Consumer"], ["MCD", "McDonald's", "Consumer"], ["NKE", "Nike", "Consumer"], ["SBUX", "Starbucks", "Consumer"], ["DIS", "Disney", "Consumer"], ["UBER", "Uber", "Consumer"], ["ABNB", "Airbnb", "Consumer"], ["BKNG", "Booking Holdings", "Consumer"], ["TJX", "TJX Companies", "Consumer"], ["F", "Ford", "Consumer"], ["GM", "General Motors", "Consumer"], ["PG", "Procter & Gamble", "Consumer"], ["KO", "Coca-Cola", "Consumer"], ["PEP", "PepsiCo", "Consumer"], ["JPM", "JPMorgan Chase", "Banks"], ["BAC", "Bank of America", "Banks"], ["WFC", "Wells Fargo", "Banks"], ["GS", "Goldman Sachs", "Finance"], ["MS", "Morgan Stanley", "Finance"], ["SCHW", "Charles Schwab", "Finance"], ["BLK", "BlackRock", "Finance"], ["AXP", "American Express", "Finance"], ["V", "Visa", "Finance"], ["MA", "Mastercard", "Finance"], ["PYPL", "PayPal", "Finance"], ["COIN", "Coinbase", "Crypto"], ["MSTR", "Strategy (MicroStrategy)", "Crypto"], ["DEFT", "DeFi Technologies", "Crypto"], ["SHOP", "Shopify", "Tech"], ["UNH", "UnitedHealth", "Health"], ["LLY", "Eli Lilly", "Health"], ["JNJ", "Johnson & Johnson", "Health"], ["ABBV", "AbbVie", "Health"], ["TMO", "Thermo Fisher", "Health"], ["AMGN", "Amgen", "Health"], ["GILD", "Gilead Sciences", "Health"], ["ISRG", "Intuitive Surgical", "Health"], ["XOM", "Exxon Mobil", "Energy"], ["CVX", "Chevron", "Energy"], ["CAT", "Caterpillar", "Industrials"], ["GE", "GE Aerospace", "Industrials"], ["BA", "Boeing", "Industrials"], ["HON", "Honeywell", "Industrials"], ["UNP", "Union Pacific", "Transport"], ["BRK-B", "Berkshire Hathaway", "Finance"], ["SPY", "SPDR S&P 500 ETF", "ETF"], ["QQQ", "Invesco QQQ ETF", "ETF"], ["VOO", "Vanguard S&P 500 ETF", "ETF"], ["IWM", "iShares Russell 2000 ETF", "ETF"]]};
 const PRESETS={CA:DISCOVER_UNIVERSE.CA.map(x=>x[0]),US:DISCOVER_UNIVERSE.US.map(x=>x[0])};
 const SECTOR_OF={};Object.values(DISCOVER_UNIVERSE).flat().forEach(x=>SECTOR_OF[x[0]]=x[2]);
@@ -1080,7 +1138,7 @@ S.screener=Object.assign(defaultState().screener,S.screener);
   const inp=store.get("inputs",null);
   if(inp&&!S.profile.cash){S.profile.cash=parseFloat(inp.cash)||0;S.profile.riskPct=parseFloat(inp.risk)||1;}
 })();
-function save(){store.set("state",S);}
+function save(){return store.set("state",S);}
 function money(n,cur){const sym=cur==="USD"?"US$":"C$";return(n<0?"−":"")+sym+fmt(Math.abs(n));}
 function curOf(sym){return isCanadian(sym)&&!/-U\.(TO|V|CN|NE)$/.test(sym)?"CAD":"USD";}
 function freeCAD(){return Math.max(0,(+S.portfolio.settledCAD||0)-(+S.portfolio.reserved||0));}
@@ -1309,8 +1367,6 @@ const RELAYS={
   site:{name:"corsproxy.site",wrap:u=>"https://corsproxy.site/?"+encodeURIComponent(u),unwrap:null},
   net:{name:"corsproxy.net",wrap:u=>"https://corsproxy.net/?"+encodeURIComponent(u),unwrap:null},
   link:{name:"corsproxy.link",wrap:u=>"https://corsproxy.link/?"+encodeURIComponent(u),unwrap:null},
-  aoGet:{name:"AllOrigins",wrap:u=>"https://api.allorigins.win/get?url="+encodeURIComponent(u),unwrap:"contents"},
-  aoRaw:{name:"AllOrigins raw",wrap:u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),unwrap:null},
   hexo:{name:"AllOrigins (hexocode)",wrap:u=>"https://allorigins.hexocode.com/get?url="+encodeURIComponent(u),unwrap:"contents"},
   direct:{name:"direct",wrap:u=>u,unwrap:null}
 };
@@ -1365,9 +1421,9 @@ function priceRoutes(sym,range){
     (range==="1y"?"1Y":"5Y"),MARKET_RELAYS,t=>stockAnalysisBars(t,sym,range),6200):[];
   const yahoo=(host,keys)=>relayTasks("https://"+host+".finance.yahoo.com/v8/finance/chart/"+
     encodeURIComponent(sym)+"?range="+range+"&interval=1d",keys,t=>yahooBars(JSON.parse(t),sym),5500);
-  const y1=yahoo("query1",MARKET_RELAYS),y2=yahoo("query2",["aoGet","hexo"]);
+  const y1=yahoo("query1",MARKET_RELAYS),y2=yahoo("query2",["net","hexo"]);
   const stooq=relayTasks("https://stooq.com/q/d/l/?s="+encodeURIComponent(stooqSymbol(sym))+"&i=d",
-    ["link","aoRaw"],text=>{
+    ["link","site"],text=>{
       if(!/^Date,Open,High,Low,Close/im.test(text))throw new Error("No Stooq history");
       return{bars:validHistory(parseCSV(text)).slice(range==="1y"?-260:-520),currency:curOf(sym)};
     },5000);
@@ -1866,7 +1922,7 @@ function makePanel(host,sym,imported){
     const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=1d&interval=5m";
     dayMessage="Loading delayed 5-minute bars…";refresh();
     try{
-      const res=await relayFetch(url,["aoRaw","site","hexo"],s=>readIntraday(s,sym),4000,1400,request.signal);
+      const res=await relayFetch(url,["net","site","hexo"],s=>readIntraday(s,sym),4000,1400,request.signal);
       if(request.signal.aborted)return;
       if((dayRows.at(-1)?.time||0)<=res.value.at(-1).time)dayRows=res.value;
       dayMessage="Yahoo via "+res.relay+" · Delayed 5-minute bars";
@@ -2003,7 +2059,7 @@ function makePanel(host,sym,imported){
    validation) is research-only context: it never classifies, ranks, gates
    or headlines. Research eligibility != execution eligibility. SENTINEL
    veto is final for execution. Paper only; no proven edge; promote nothing. */
-const NEXUS_VERSION="nexus-1 · single verdict authority";
+const NEXUS_VERSION="nexus-2 · single verdict authority · security hardening + ORACLE base rate";
 const NX_STATS={requests:0,failed:0,startedAt:Date.now()};
 const NX_BUDGET={evidencePerScan:24,concurrent:2,minGapMs:2500,evidenceCacheMs:30*60000,cooldownMs:45000,missesBeforeCooldown:2};
 function nxIsCA(sym){return /\.(TO|NE|V|CN)$/i.test(String(sym||""));}
@@ -2436,7 +2492,7 @@ async function searchSymbols(q,signal){
     MARKET_RELAYS,valid(stockAnalysisListings),3700);
   const yahoo=relayTasks("https://query2.finance.yahoo.com/v1/finance/search?q="+query+"&quotesCount=16&newsCount=0",
     MARKET_RELAYS,valid(yahooListings),3600);
-  const sec=relayTasks("https://www.sec.gov/files/company_tickers.json",["hexo","aoRaw"],valid(t=>secListings(t,q)),4000);
+  const sec=relayTasks("https://www.sec.gov/files/company_tickers.json",["hexo","site"],valid(t=>secListings(t,q)),4000);
   try{
     const out=await hedgedRace([sa[0],yahoo[0],sa[1],yahoo[1],sa[2],sec[0],sa[3]],1100,signal,6500);
     if(listingCache.size>=50)listingCache.delete(listingCache.keys().next().value);
@@ -2997,7 +3053,7 @@ function verifyQuote(info,listing){
   if(info?.archived||String(info?.uid||"").toUpperCase()!==listing.uid)throw new Error("Wrong listing");
 }
 function sourceURL(value,relative=false){
-  if(typeof value!=="string"||!(/^https:\/\//i.test(value)||relative&&/^\/[^/\\]/.test(value)))return null;
+  if(typeof value!=="string"||value.length>2048||!(/^https:\/\//i.test(value)||relative&&/^\/[^/\\]/.test(value)))return null;
   try{
     const u=new URL(value,SA_ORIGIN);
     return u.protocol==="https:"&&!u.username&&!u.password?u.href:null;
@@ -3468,8 +3524,9 @@ function linkedHtml(r){
       (has?'<div class="barTrack" aria-hidden="true"><div class="barFill '+cls+'" style="width:'+c.score+'%"></div></div>':"")+
       '<p class="muted">'+esc([c.status,...(c.notes||[])].join(" · "))+"</p>"+
       (evidence.length?'<details><summary>Evidence · '+esc(c.label)+"</summary>"+
-        evidence.map(e=>'<div class="ev"><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">'+
-          esc(e.title)+'</a><small>'+esc(e.meta||"")+"</small></div>").join("")+"</details>":"")+"</div>";
+        evidence.map(e=>{const u=safeHref(e.url),t=esc(String(e.title||"").slice(0,300));
+          return '<div class="ev">'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+t+"</a>":t)+
+          "<small>"+esc(e.meta||"")+"</small></div>";}).join("")+"</details>":"")+"</div>";
   }).join("");
   const summary=L.composite===null?"<b>Price only · "+r.score+"/100</b> · 0% coverage. No linked evidence qualified for scoring.":
     "<b>Linked score "+L.composite+"/100</b> · "+L.coverage+"% coverage. Research carries "+r.linkedWeight+
@@ -3522,6 +3579,7 @@ function renderResearch(sym){
   $("view").querySelectorAll("[data-sym]").forEach(b=>b.addEventListener("click",()=>{$("ticker").value=b.dataset.sym;runResearch(b.dataset.sym);}));
   $("csvFile").addEventListener("change",e=>{
     const f=e.target.files[0];if(!f)return;
+    if(f.size>2000000){setStatus("CSV too large (max 2 MB / 20,000 rows). Trim it and retry.",true);return;}
     const signal=startLookup(),reader=new FileReader();
     reader.onload=()=>{
       if(signal.aborted)return;
@@ -3816,7 +3874,7 @@ function paintResearch(r){
   '<section class="panel"><h2 style="margin-top:0">When to sell — checklist</h2><ul class="check">'+
     r.sellRules.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></section>"+
   '<details class="panel"><summary>Why this score? (breakdown)</summary>'+barsHtml+
-    (r.flags.length?'<p class="warn"><b>Confidence '+r.confidence+"% — limits:</b> "+esc(r.flags.join(" · "))+"</p>":"")+"</details>"+
+    (r.flags.length?'<p class="warn"><b>Confidence '+r.confidence+"% (evidence coverage, not a probability of profit) — limits:</b> "+esc(r.flags.join(" · "))+"</p>":"")+"</details>"+
   '<details class="panel"><summary>Bull case vs bear case</summary><h3 class="pos">Bull case</h3><ul>'+
     r.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul><h3 class="neg">Bear case</h3><ul>'+
     r.bear.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>"+
@@ -3980,6 +4038,24 @@ function planEvents(){
   return{events:events,lowest:lowest,lowestNoPay:lowestNoPay,endBalance:bal};
 }
 
+
+/* ORACLE replacement (EXP-016): both ORACLE models had negative Brier skill, so
+   model weight is 0 and no model probability is shown. Only measured base rates
+   with n and intervals. Score/confidence elsewhere are coverage context, never
+   a probability of profit. Research/paper only; in-sample 2020-26, not a forecast. */
+function nxOracleHtml(){
+  return '<section class="panel"><p class="eyebrow">ORACLE — base rate, not a model</p>'+
+   '<p><b>No probability is quoted for any stock.</b> The ORACLE models failed validation '+
+   '(Brier skill \u22120.15% cross-sectional, IC t=\u22120.18; \u221211.87% portfolio; legacy score-as-probability \u221233.1%), '+
+   'so model weight is <b>0</b> until a prospective log shows skill &gt; 0 and IC t &gt; 2. '+
+   'What history actually says:</p>'+
+   '<div class="kv"><span>A stock beats SPY-CAD next month</span><b>48.6% (month-cluster 95% 45.4\u201351.8%, n=39,983 stock-months)</b></div>'+
+   '<div class="kv"><span>Top-20 pick beats SPY-CAD</span><b>49.9% (47.1\u201352.8%, n=1,180) \u2014 +1.3pp, noise</b></div>'+
+   '<div class="kv"><span>Combined portfolio beats SPY-CAD</span><b>68.8% (Wilson 54.7\u201380.1%, n=48 months)</b></div>'+
+   '<div class="kv"><span>SPY-CAD positive month</span><b>65.5% (54.8\u201374.8%, n=84 months)</b></div>'+
+   '<p class="muted"><small>Base rates describe inspected, survivorship-biased 2020\u201326 history \u2014 they are not forward probabilities. '+
+   'Legacy score and confidence % elsewhere measure evidence coverage only, never chance of profit. Paper only. No proven edge. Promote nothing.</small></p></section>';
+}
 function renderNexus(){
   const known=omKnownResults().slice().sort((a,b)=>rankScore(b)-rankScore(a));
   const lead=known[0]||null;
@@ -3994,6 +4070,7 @@ function renderNexus(){
    '<div class="kv"><span>Discover evidence budget</span><b>'+NX_BUDGET.evidencePerScan+' checks/scan · max '+NX_BUDGET.concurrent+' concurrent · '+(NX_BUDGET.minGapMs/1000)+'s gap · 30-min cache</b></div>'+
    '<div class="kv"><span>Requests this session</span><b>'+NX_STATS.requests+' ('+NX_STATS.failed+' failed) in '+secs+'s</b></div>'+
    '<p class="muted"><small>Paper only. No proven edge. Promote nothing. Verdicts expire 10 minutes after evidence was fetched.</small></p></section>'+
+   nxOracleHtml()+
    (lead?nxHtml(lead)+nxPlanSvg(lead):'<section class="panel"><p class="muted">No stock loaded yet — run Discover or search in Research; the authority verdict and hypothetical plan chart will appear here.</p></section>')+
    (known.length>1?'<section class="panel"><h2 style="margin-top:0">Loaded names — authority order</h2>'+
      known.slice(0,18).map(r=>stockRow(r,"")).join("")+"</section>":"")+
@@ -4096,7 +4173,7 @@ function paintFeed(stories,who,syms,done){
     (deduped.length?deduped.slice(0,30).map(s=>{
       const cls=classifyHeadline(s.title);
       return '<div class="story"><span class="pill"><b>'+esc(s.sym)+'</b> · '+esc(cls.label)+(s.origins>1?" · "+s.origins+" copies counted once":"")+'</span>'+
-      '<p style="margin:6px 0"><a href="'+esc(s.link)+'" target="_blank" rel="noopener noreferrer">'+esc(s.title)+'</a></p>'+
+      '<p style="margin:6px 0">'+(safeHref(s.link)?'<a href="'+esc(safeHref(s.link))+'" target="_blank" rel="noopener noreferrer">'+esc(String(s.title||"").slice(0,300))+"</a>":esc(String(s.title||"").slice(0,300)))+"</p>"+
       '<small>'+esc(s.meta||"")+'</small> <button type="button" class="link" data-mute="'+esc(storyKey(s.title))+'">Mute story</button> '+
       '<button type="button" class="link" data-open="'+esc(s.sym)+'">Open '+esc(s.sym)+' →</button></div>';
     }).join(""):'<p class="muted">'+(done?"No stories answered from the free relays. That is missing coverage, not a negative finding — retry, or check the source links in Research.":"Pulling evidence…")+"</p>")+"</section>";
@@ -4187,30 +4264,37 @@ function openSheet(feedOnly=false){
     Object.keys(scanCache).forEach(k=>delete scanCache[k]);
     close();setStatus("Settings saved.");go(view==="alerts"?"today":view);});
   $("exportBtn").addEventListener("click",()=>{
-    const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+    const blob=new Blob([JSON.stringify(Object.assign({},S,{_backup:{format:"stockscope-backup-v2",app:GENESIS_VERSION,exportedAt:new Date().toISOString()}}),null,2)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);
     a.download="stockscope-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);});
   $("importBtn").addEventListener("click",()=>$("importFile").click());
   $("importFile").addEventListener("change",e=>{
     const f=e.target.files[0];if(!f)return;
+    if(f.size>IMPORT_LIMITS.bytes){setStatus("Import failed: backup too large (max 1 MB). Nothing changed.",true);return;}
     const reader=new FileReader();
+    reader.onerror=()=>setStatus("Import failed: could not read that file. Nothing changed.",true);
     reader.onload=()=>{try{
       const data=JSON.parse(String(reader.result));
-      if(!data||typeof data!=="object"||!("watchlist" in data))throw new Error("Not a StockScope backup.");
+      validateImport(data,f.size);
       const merged=mergeImport(S,data);
       const added=(merged.watchlist.length-S.watchlist.length)+" new pin(s), "+
         (merged.holdings.length-S.holdings.length)+" new holding(s), "+
         (merged.setups.length-S.setups.length)+" new setup(s). Duplicates are skipped; nothing on this phone is deleted.";
       if(!confirm("Import preview: "+added+" Continue?")){setStatus("Import cancelled — nothing changed.");return;}
-      S=Object.assign(defaultState(),merged);save();close();updateBadge();go("today");
-      setStatus("Backup merged. "+added);
+      const prev=S;S=Object.assign(defaultState(),merged);
+      if(!save()){S=prev;save();throw new Error("phone storage is full — merged backup could not be saved, so nothing was changed. Export/free space and retry.");}
+      close();updateBadge();go("today");
+      setStatus("Backup merged and saved. "+added);
     }catch(err){setStatus("Import failed: "+err.message,true);}};
     reader.readAsText(f);});
   $("resetBtn").addEventListener("click",()=>{
-    if(confirm("Reset ALL StockScope data on this device? Watchlist, holdings, cash, plan and inbox will be erased.")){
-      prices.configure("");S=defaultState();save();store.del("watch");store.del("inputs");
+    if(confirm("Reset ALL StockScope data on this device? Watchlist, holdings, cash, plan, inbox, settings and saved endpoint keys will be erased.")){
+      prices.configure("");S=defaultState();
       Object.keys(scanCache).forEach(k=>delete scanCache[k]);
-      close();updateBadge();go("today");setStatus("All local data reset.");}});
+      try{const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+        if(k&&k.startsWith("ss_"))keys.push(k);}
+        keys.forEach(k=>localStorage.removeItem(k));}catch(e){}
+      close();location.reload();}});
   const first=feedOnly===true?(prices.enabled?$("feedToggle"):$("feedKey")):$("sheetClose");first.focus({preventScroll:true});
 }
 /* ==== OMEGA pure engine (deterministic, Node-testable) ==== */
@@ -4519,7 +4603,7 @@ function omBadge(kind,label){return '<span class="om-badge om-'+esc(kind)+'">'+e
 function omFindingHtml(f){
   return '<div class="om-finding"><div class="row spread"><span>'+omBadge(f.kind,f.label)+'</span>'+
     '<small>'+esc(f.confidence)+' confidence</small></div>'+
-    '<p style="margin:6px 0">'+(f.url?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener noreferrer">'+esc(f.title)+"</a>":esc(f.title))+"</p>"+
+    '<p style="margin:6px 0">'+(safeHref(f.url)?'<a href="'+esc(safeHref(f.url))+'" target="_blank" rel="noopener noreferrer">'+esc(String(f.title||"").slice(0,300))+"</a>":esc(String(f.title||"").slice(0,300)))+"</p>"+
     '<p class="om-meta">Source: '+esc(f.source)+" · Date: "+esc(f.date)+"<br>Impact: "+esc(f.impact)+'</p></div>';
 }
 function omHeatHtml(results,title){
@@ -4951,7 +5035,7 @@ function omInit(){
 /* GENESIS core — EXPERIMENTAL/PAPER ONLY, deterministic, Node-testable.
    Implements spec/genesis-spec.json (single source of truth). Parity: spec/parity-vectors.json.
    Original engine FAILED validation (-28% vs +128.7%). Default: NO QUALIFYING OPPORTUNITY. */
-var GENESIS_VERSION="nexus-1 · single verdict authority (from genesis-live-3)";
+var GENESIS_VERSION="nexus-2 · single verdict authority · security hardening + ORACLE base rate (from nexus-1)";
 var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
 var GENESIS_SERVICES=[
  ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
