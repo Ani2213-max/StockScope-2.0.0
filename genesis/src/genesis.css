@@ -17,3 +17,9 @@ button.act{background:var(--acc);color:#04201c;border:0;border-radius:12px;paddi
 button.ghost{background:none;border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:10px 14px;width:100%;margin:6px 0}
 .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border:0}.tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--mut)}
+/* GENESIS live polish: light theme completeness, safe-area, touch targets */
+[data-theme=light] body{background:var(--bg)}
+[data-theme=light] nav{background:var(--card)}
+button.act,button.ghost{min-height:48px}
+input,select{min-height:44px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

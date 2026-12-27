@@ -1,1 +1,592 @@
-{"decision_vectors": [{"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": ["BARS", "COVERAGE"], "vetoed": true}, "input": {}, "name": "missing everything defaults to no opportunity"}, {"expect": {"verdict": "PAPER CANDIDATE \u2014 UNTESTED", "veto_codes": [], "vetoed": false}, "input": {"bars": 250, "coverage": 90, "linkedScore": 75, "score": 82}, "name": "strong candidate clears"}, {"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": ["KILL_SWITCH"], "vetoed": true}, "input": {"bars": 500, "coverage": 100, "killSwitch": true, "linkedScore": 90, "score": 95}, "name": "kill switch vetoes a strong candidate"}, {"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": ["STALE", "COVERAGE"], "vetoed": true}, "input": {"bars": 250, "coverage": 40, "linkedScore": 80, "score": 80, "stale": true}, "name": "stale + thin coverage veto"}, {"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": [], "vetoed": false}, "input": {"bars": 250, "coverage": 80, "score": 10}, "name": "passes sentinel but below candidate bar (linked missing)"}, {"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": ["DRAWDOWN"], "vetoed": true}, "input": {"bars": 250, "coverage": 90, "drawdownPct": 15, "linkedScore": 80, "maxDrawdownPct": 15, "score": 85}, "name": "drawdown limit veto"}, {"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": ["POSITION_CAP"], "vetoed": true}, "input": {"bars": 250, "coverage": 90, "linkedScore": 80, "maxPositionPct": 25, "proposedPositionPct": 40, "score": 85}, "name": "position cap veto"}, {"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": ["DATA_ERROR"], "vetoed": true}, "input": {"bars": 999, "coverage": 100, "error": "relay 502", "linkedScore": 99, "score": 99}, "name": "data error vetoes everything"}, {"expect": {"verdict": "PAPER CANDIDATE \u2014 UNTESTED", "veto_codes": [], "vetoed": false}, "input": {"bars": 60, "coverage": 70, "linkedScore": 60, "score": 70}, "name": "boundary: exactly at candidate bar clears"}, {"expect": {"verdict": "PAPER CANDIDATE \u2014 UNTESTED", "veto_codes": [], "vetoed": false}, "input": {"bars": 250, "coverage": 90, "linkedScore": 80, "score": 54.9}, "name": "score 54.9 no longer vetoes (IC~0, record only)"}, {"expect": {"verdict": "NO QUALIFYING OPPORTUNITY", "veto_codes": ["INVALID_RANGE"], "vetoed": true}, "input": {"bars": 250, "coverage": 999, "linkedScore": 999}, "name": "invalid range veto"}], "note": "Executed by tests/genesis.test.js AND tests/test_genesis_backend.py. Expected values hand-derived from spec/genesis-spec.json.", "paper_vectors": [{"expect": {"cashAfterCAD": 800, "ok": true, "totalCAD": 200}, "input": {"cashCAD": 1000, "currency": "CAD", "price": 100, "shares": 2}, "name": "CAD buy 2 @ 100 fee 0"}, {"expect": {"cashAfterCAD": 861.96, "ok": true, "totalCAD": 138.04}, "input": {"cashCAD": 1000, "currency": "USD", "fx": 1.36, "fxSpreadPct": 1.5, "price": 100, "shares": 1}, "name": "USD buy includes fx spread"}, {"expect": {"ok": false}, "input": {"cashCAD": 100, "currency": "CAD", "price": 100, "shares": 2}, "name": "unaffordable rejected"}, {"expect": {"ok": true, "shares": 2, "totalCAD": 200}, "input": {"cashCAD": 1000, "currency": "CAD", "price": 100, "shares": 2.9}, "name": "fractional shares floored to whole"}], "scanner_vectors": [{"expect": {"alternatives_count": 3, "qualifying": [], "ranked": ["AAA", "BBB"]}, "input": [{"bars": 250, "coverage": 80, "linkedScore": 50, "score": 60, "symbol": "BBB"}, {"bars": 250, "coverage": 80, "linkedScore": 50, "score": 60, "symbol": "AAA"}], "name": "none qualify -> alternatives, deterministic order"}, {"expect": {"alternatives_count": 0, "qualifying": ["ZZZ"], "ranked": ["ZZZ", "AAA"]}, "input": [{"bars": 250, "coverage": 90, "linkedScore": 80, "score": 85, "symbol": "ZZZ"}, {"bars": 250, "coverage": 80, "linkedScore": 50, "score": 60, "symbol": "AAA"}], "name": "one qualifies"}], "vault_vectors": [{"expect": {"cashScenarioCAD": 1950, "contributedCAD": 1950}, "input": {"cashCAD": 750, "monthlyCAD": 100, "months": 12}, "name": "750 + 100x12 contributed"}, {"expect": {"cashScenarioCAD": 500, "contributedCAD": 500}, "input": {"cashCAD": 500, "monthlyCAD": 0, "months": 12}, "name": "zero monthly"}]}
+{
+ "candidate_vectors": [
+  {
+   "expect": {
+    "bars": 260,
+    "coverage": 72,
+    "linkedScore": 68,
+    "maxDrawdownPct": 10,
+    "maxPositionPct": 20,
+    "score": 74,
+    "symbol": "NVDA"
+   },
+   "linked": {
+    "composite": 68,
+    "coverage": 72
+   },
+   "name": "live mapping",
+   "result": {
+    "bars": 260,
+    "price": 182,
+    "score": 74,
+    "stale": false,
+    "symbol": "nvda"
+   },
+   "vault": {
+    "maxDrawdownPct": 10,
+    "maxPositionPct": 20
+   }
+  },
+  {
+   "expect": {
+    "coverage": null,
+    "error": "relay 502",
+    "linkedScore": null,
+    "score": null,
+    "symbol": "ZZZ"
+   },
+   "linked": null,
+   "name": "live unavailable mapping",
+   "result": {
+    "error": "relay 502",
+    "symbol": "ZZZ"
+   },
+   "vault": {}
+  }
+ ],
+ "coverage_vectors": [
+  {
+   "expect": {
+    "availableCount": 1,
+    "coverage": 60,
+    "note_contains": "SEDAR",
+    "states": [
+     "AVAILABLE",
+     "UNAVAILABLE",
+     "UNAVAILABLE",
+     "UNAVAILABLE",
+     "UNAVAILABLE"
+    ],
+    "total": 5
+   },
+   "input": {
+    "components": [
+     {
+      "evidence": [
+       {}
+      ],
+      "key": "news",
+      "score": 70,
+      "status": "ok"
+     }
+    ],
+    "coverage": 60
+   },
+   "name": "canadian partial coverage",
+   "symbol": "SHOP.TO"
+  },
+  {
+   "expect": {
+    "availableCount": 0,
+    "coverage": 0,
+    "note_contains": "13F",
+    "states": [
+     "UNAVAILABLE",
+     "UNAVAILABLE",
+     "UNAVAILABLE",
+     "UNAVAILABLE",
+     "UNAVAILABLE"
+    ],
+    "total": 5
+   },
+   "input": {},
+   "name": "us no linked",
+   "symbol": "NVDA"
+  }
+ ],
+ "decision_vectors": [
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [
+     "BARS",
+     "COVERAGE"
+    ],
+    "vetoed": true
+   },
+   "input": {},
+   "name": "missing everything defaults to no opportunity"
+  },
+  {
+   "expect": {
+    "verdict": "PAPER CANDIDATE \u2014 UNTESTED",
+    "veto_codes": [],
+    "vetoed": false
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 90,
+    "linkedScore": 75,
+    "score": 82
+   },
+   "name": "strong candidate clears"
+  },
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [
+     "KILL_SWITCH"
+    ],
+    "vetoed": true
+   },
+   "input": {
+    "bars": 500,
+    "coverage": 100,
+    "killSwitch": true,
+    "linkedScore": 90,
+    "score": 95
+   },
+   "name": "kill switch vetoes a strong candidate"
+  },
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [
+     "STALE",
+     "COVERAGE"
+    ],
+    "vetoed": true
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 40,
+    "linkedScore": 80,
+    "score": 80,
+    "stale": true
+   },
+   "name": "stale + thin coverage veto"
+  },
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [],
+    "vetoed": false
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 80,
+    "score": 10
+   },
+   "name": "passes sentinel but below candidate bar (linked missing)"
+  },
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [
+     "DRAWDOWN"
+    ],
+    "vetoed": true
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 90,
+    "drawdownPct": 15,
+    "linkedScore": 80,
+    "maxDrawdownPct": 15,
+    "score": 85
+   },
+   "name": "drawdown limit veto"
+  },
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [
+     "POSITION_CAP"
+    ],
+    "vetoed": true
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 90,
+    "linkedScore": 80,
+    "maxPositionPct": 25,
+    "proposedPositionPct": 40,
+    "score": 85
+   },
+   "name": "position cap veto"
+  },
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [
+     "DATA_ERROR"
+    ],
+    "vetoed": true
+   },
+   "input": {
+    "bars": 999,
+    "coverage": 100,
+    "error": "relay 502",
+    "linkedScore": 99,
+    "score": 99
+   },
+   "name": "data error vetoes everything"
+  },
+  {
+   "expect": {
+    "verdict": "PAPER CANDIDATE \u2014 UNTESTED",
+    "veto_codes": [],
+    "vetoed": false
+   },
+   "input": {
+    "bars": 60,
+    "coverage": 70,
+    "linkedScore": 60,
+    "score": 70
+   },
+   "name": "boundary: exactly at candidate bar clears"
+  },
+  {
+   "expect": {
+    "verdict": "PAPER CANDIDATE \u2014 UNTESTED",
+    "veto_codes": [],
+    "vetoed": false
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 90,
+    "linkedScore": 80,
+    "score": 54.9
+   },
+   "name": "score 54.9 no longer vetoes (IC~0, record only)"
+  },
+  {
+   "expect": {
+    "verdict": "NO QUALIFYING OPPORTUNITY",
+    "veto_codes": [
+     "INVALID_RANGE"
+    ],
+    "vetoed": true
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 999,
+    "linkedScore": 999
+   },
+   "name": "invalid range veto"
+  }
+ ],
+ "note": "Executed by tests/genesis.test.js AND tests/test_genesis_backend.py. Expected values hand-derived from spec/genesis-spec.json.",
+ "paper_vectors": [
+  {
+   "expect": {
+    "cashAfterCAD": 800,
+    "ok": true,
+    "totalCAD": 200
+   },
+   "input": {
+    "cashCAD": 1000,
+    "currency": "CAD",
+    "price": 100,
+    "shares": 2
+   },
+   "name": "CAD buy 2 @ 100 fee 0"
+  },
+  {
+   "expect": {
+    "cashAfterCAD": 861.96,
+    "ok": true,
+    "totalCAD": 138.04
+   },
+   "input": {
+    "cashCAD": 1000,
+    "currency": "USD",
+    "fx": 1.36,
+    "fxSpreadPct": 1.5,
+    "price": 100,
+    "shares": 1
+   },
+   "name": "USD buy includes fx spread"
+  },
+  {
+   "expect": {
+    "ok": false
+   },
+   "input": {
+    "cashCAD": 100,
+    "currency": "CAD",
+    "price": 100,
+    "shares": 2
+   },
+   "name": "unaffordable rejected"
+  },
+  {
+   "expect": {
+    "ok": true,
+    "shares": 2,
+    "totalCAD": 200
+   },
+   "input": {
+    "cashCAD": 1000,
+    "currency": "CAD",
+    "price": 100,
+    "shares": 2.9
+   },
+   "name": "fractional shares floored to whole"
+  }
+ ],
+ "relay_vectors": [
+  {
+   "expect": {
+    "action": "USE_CACHE",
+    "waitMs": 0
+   },
+   "name": "cache fresh",
+   "now": 2000,
+   "state": {
+    "cacheTtlMs": 600000,
+    "cachedAt": 1000,
+    "cooldownUntil": 9999999
+   }
+  },
+  {
+   "expect": {
+    "action": "COOLDOWN",
+    "waitMs": 3000
+   },
+   "name": "cooldown",
+   "now": 2000,
+   "state": {
+    "cachedAt": 0,
+    "cooldownUntil": 5000
+   }
+  },
+  {
+   "expect": {
+    "action": "FETCH",
+    "waitMs": 0
+   },
+   "name": "fetch",
+   "now": 2000,
+   "state": {}
+  }
+ ],
+ "scanner_vectors": [
+  {
+   "expect": {
+    "alternatives_count": 3,
+    "qualifying": [],
+    "ranked": [
+     "AAA",
+     "BBB"
+    ]
+   },
+   "input": [
+    {
+     "bars": 250,
+     "coverage": 80,
+     "linkedScore": 50,
+     "score": 60,
+     "symbol": "BBB"
+    },
+    {
+     "bars": 250,
+     "coverage": 80,
+     "linkedScore": 50,
+     "score": 60,
+     "symbol": "AAA"
+    }
+   ],
+   "name": "none qualify -> alternatives, deterministic order"
+  },
+  {
+   "expect": {
+    "alternatives_count": 0,
+    "qualifying": [
+     "ZZZ"
+    ],
+    "ranked": [
+     "ZZZ",
+     "AAA"
+    ]
+   },
+   "input": [
+    {
+     "bars": 250,
+     "coverage": 90,
+     "linkedScore": 80,
+     "score": 85,
+     "symbol": "ZZZ"
+    },
+    {
+     "bars": 250,
+     "coverage": 80,
+     "linkedScore": 50,
+     "score": 60,
+     "symbol": "AAA"
+    }
+   ],
+   "name": "one qualifies"
+  }
+ ],
+ "vault_complete_vectors": [
+  {
+   "expect": {
+    "capitalFor1000MonthlyAt7PctCAD": 171429,
+    "capitalFor500MonthlyAt7PctCAD": 85714,
+    "contributedCAD": 1950,
+    "debtToAnnualIncomePct": 3.3,
+    "emergencyMonths": 0.5,
+    "monthlyNeededCAD": 354.17,
+    "netWorthCAD": 50,
+    "requiredReturnPct": 156.4
+   },
+   "input": {
+    "cashCAD": 750,
+    "debtCAD": 1200,
+    "expensesCAD": 1500,
+    "goalCAD": 5000,
+    "holdingsCAD": 500,
+    "incomeCAD": 3000,
+    "monthlyCAD": 100,
+    "months": 12
+   },
+   "name": "vault complete"
+  }
+ ],
+ "vault_vectors": [
+  {
+   "expect": {
+    "cashScenarioCAD": 1950,
+    "contributedCAD": 1950
+   },
+   "input": {
+    "cashCAD": 750,
+    "monthlyCAD": 100,
+    "months": 12
+   },
+   "name": "750 + 100x12 contributed"
+  },
+  {
+   "expect": {
+    "cashScenarioCAD": 500,
+    "contributedCAD": 500
+   },
+   "input": {
+    "cashCAD": 500,
+    "monthlyCAD": 0,
+    "months": 12
+   },
+   "name": "zero monthly"
+  }
+ ],
+ "vote_vectors": [
+  {
+   "expect": {
+    "metrics": [
+     "PAPER CANDIDATE \u2014 UNTESTED",
+     82,
+     "0 vetoes",
+     90,
+     75,
+     "coverage>=70 & linked>=60: met",
+     25,
+     null,
+     "none"
+    ],
+    "stances": [
+     "CANDIDATE",
+     "ABSTAIN",
+     "PASS",
+     "SUPPORT",
+     "SUPPORT",
+     "CANDIDATE",
+     "ABSTAIN",
+     "ABSTAIN",
+     "SUPPORT"
+    ]
+   },
+   "input": {
+    "bars": 250,
+    "coverage": 90,
+    "linkedScore": 75,
+    "score": 82
+   },
+   "name": "strong candidate measurable votes"
+  },
+  {
+   "expect": {
+    "metrics": [
+     "NO QUALIFYING OPPORTUNITY",
+     "unavailable",
+     "BARS,COVERAGE",
+     "unavailable",
+     "unavailable",
+     "coverage>=70 & linked>=60: not met",
+     25,
+     null,
+     "bars,coverage,linkedScore"
+    ],
+    "stances": [
+     "NO QUALIFYING OPPORTUNITY",
+     "ABSTAIN",
+     "VETO",
+     "OPPOSE",
+     "ABSTAIN",
+     "ABSTAIN",
+     "ABSTAIN",
+     "ABSTAIN",
+     "OPPOSE"
+    ]
+   },
+   "input": {},
+   "name": "missing everything votes"
+  }
+ ],
+ "yahoo_vectors": [
+  {
+   "expect": {
+    "bars": 2,
+    "changePct": 10,
+    "lastClose": 110
+   },
+   "input": {
+    "chart": {
+     "result": [
+      {
+       "indicators": {
+        "quote": [
+         {
+          "close": [
+           100,
+           null,
+           110
+          ]
+         }
+        ]
+       },
+       "meta": {
+        "currency": "USD",
+        "exchangeName": "NMS"
+       }
+      }
+     ]
+    }
+   },
+   "name": "yahoo chart parse"
+  },
+  {
+   "expect": {
+    "error_contains": "unavailable"
+   },
+   "input": {
+    "chart": {
+     "result": [
+      {
+       "indicators": {
+        "quote": [
+         {
+          "close": [
+           null
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "name": "yahoo empty unavailable"
+  }
+ ]
+}

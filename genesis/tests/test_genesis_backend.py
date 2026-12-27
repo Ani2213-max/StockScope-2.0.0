@@ -35,6 +35,39 @@ class Parity(unittest.TestCase):
     def test_nine_services(self):
         self.assertEqual(len(engine.SERVICES), 9); self.assertIn("SENTINEL", engine.SERVICES)
 
+    def test_votes_measurable(self):
+        for v in V["vote_vectors"]:
+            votes=engine.votes(v["input"])
+            self.assertEqual([x["stance"] for x in votes],v["expect"]["stances"],v["name"])
+            for x,exp in zip(votes,v["expect"]["metrics"]):
+                self.assertTrue(x["metricLabel"])
+                if exp is not None: self.assertEqual(x["metricValue"],exp,x["name"])
+    def test_vault_complete(self):
+        for v in V["vault_complete_vectors"]:
+            r=engine.vault_complete(v["input"])
+            for k,exp in v["expect"].items(): self.assertEqual(r[k],exp,k)
+    def test_coverage_display(self):
+        for v in V["coverage_vectors"]:
+            r=engine.coverage_display(v["input"],v["symbol"])
+            self.assertEqual(r["coverage"],v["expect"]["coverage"])
+            self.assertEqual(r["availableCount"],v["expect"]["availableCount"])
+            self.assertEqual([x["state"] for x in r["rows"]],v["expect"]["states"])
+            self.assertIn(v["expect"]["note_contains"],r["institutionalNote"])
+    def test_candidate_from_live(self):
+        for v in V["candidate_vectors"]:
+            r=engine.candidate_from_live(v["result"],v["linked"],v["vault"])
+            for k,exp in v["expect"].items(): self.assertEqual(r[k],exp,k)
+    def test_relay_decision(self):
+        for v in V["relay_vectors"]:
+            r=engine.relay_decision(v["state"],v["now"])
+            self.assertEqual(r["action"],v["expect"]["action"]); self.assertEqual(r["waitMs"],v["expect"]["waitMs"])
+    def test_yahoo_parse(self):
+        for v in V["yahoo_vectors"]:
+            r=engine.parse_yahoo_chart(v["input"])
+            if "error_contains" in v["expect"]: self.assertIn(v["expect"]["error_contains"],r["error"])
+            else:
+                for k,exp in v["expect"].items(): self.assertEqual(r[k],exp,k)
+
 class Ledger(unittest.TestCase):
     def test_chain_and_tamper(self):
         l = ledger.append([], "2026-12-27T08:15:03Z")

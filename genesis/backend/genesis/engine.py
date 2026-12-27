@@ -71,3 +71,90 @@ def paper_trade(cash_cad,price,shares,currency="CAD",fee_cad=0.0,fx=1.36,fx_spre
     return {"ok":True,"side":side,"shares":shares,"priceCAD":round(price_cad,4),"totalCAD":total,
             "cashAfterCAD":round(cash_cad-total if side=="BUY" else cash_cad+total,2),
             "version":VERSION,"note":"Paper only. Fee + FX spread assumption included; real costs differ."}
+
+# --- GENESIS live completion mirrors (parity vectors executed JS+Py) ---
+import math, re
+from datetime import datetime, timezone
+COVERAGE_KEYS=[("news","Company news"),("social","Social sentiment (StockTwits)"),
+ ("insider","Insider / institutional (SEC Form 4, 13D/G; 13F delayed)"),
+ ("events","Filings & events (8-K, dilution)"),("fundamentals","Fundamentals (XBRL)")]
+RELAYS=["https://corsproxy.site/?","https://corsproxy.net/?","https://corsproxy.link/?"]
+def _round2(x): return math.floor(x*100+0.5)/100 if x>=0 else -math.floor(-x*100+0.5)/100
+def _elapsed_days():
+    start=datetime(2026,12,27,8,15,3,tzinfo=timezone.utc)
+    return max(0,round((datetime.now(timezone.utc)-start).total_seconds()/86400,2))
+def votes(r=None):
+    r=r or {}; s,c,l=_num(r.get("score")),_num(r.get("coverage")),_num(r.get("linkedScore"))
+    sen=sentinel(r); d=decide(r)
+    def v(n,st,why,ml,mv): return {"name":n,"stance":st,"why":why,"status":"UNTESTED","metricLabel":ml,"metricValue":mv}
+    missing=[k for k in ("bars","coverage","linkedScore") if _num(r.get(k)) is None]
+    cand=d["verdict"]=="PAPER CANDIDATE — UNTESTED"
+    return [
+     v("GENESIS PRIME","CANDIDATE" if cand else "NO QUALIFYING OPPORTUNITY","Coordinator; SENTINEL veto is final.","verdict",d["verdict"]),
+     v("QUANTUM","ABSTAIN","Composite score has IC~0 — displayed for record only, never a gate or rank.","legacy score (record only)","unavailable" if s is None else s),
+     v("SENTINEL","VETO" if sen["veto"] else "PASS"," ".join(sen["reasons"]) or "No veto trigger.","veto codes",",".join(sen["codes"]) if sen["codes"] else "0 vetoes"),
+     v("NEXUS","OPPOSE" if c is None or c<50 else "SUPPORT" if c>=70 else "ABSTAIN","Coverage unknown." if c is None else f"Coverage {round(c)}%.","coverage %","unavailable" if c is None else round(c)),
+     v("PULSE","ABSTAIN" if l is None else "SUPPORT" if l>=60 else "OPPOSE" if l<40 else "ABSTAIN","No linked evidence — abstains." if l is None else f"Linked score {round(l)}; context only, never a trigger.","linked score","unavailable" if l is None else round(l)),
+     v("RADAR","CANDIDATE" if cand else "ABSTAIN","Ranks by evidence coverage/linked evidence, never by failed score.","candidate bar","coverage>=70 & linked>=60: "+("met" if c is not None and c>=70 and l is not None and l>=60 else "not met")),
+     v("VAULT","ABSTAIN","Sizing from VAULT profile (phone-only).","position cap %",25 if _num(r.get("maxPositionPct")) is None else r["maxPositionPct"]),
+     v("CHRONOS","ABSTAIN","Records decisions; does not predict.","paper elapsed days",_elapsed_days()),
+     v("ARGUS","OPPOSE" if r.get("stale") or c is None or c<50 else "SUPPORT","Stale evidence." if r.get("stale") else "Evidence labels present.","missing fields",",".join(missing) if missing else "none")]
+def candidate_from_live(result=None,linked=None,vault_in=None):
+    result=result or {}; vault_in=vault_in or {}
+    return {"symbol":str(result.get("symbol","?")).upper(),"score":_num(result.get("score")),
+     "bars":_num(result.get("bars")),"stale":bool(result.get("stale")),
+     "error":str(result["error"]) if result.get("error") else None,"price":_num(result.get("price")),
+     "coverage":_num(linked.get("coverage")) if linked else None,
+     "linkedScore":_num(linked.get("composite")) if linked else None,
+     "maxDrawdownPct":15 if _num(vault_in.get("maxDrawdownPct")) is None else vault_in["maxDrawdownPct"],
+     "maxPositionPct":25 if _num(vault_in.get("maxPositionPct")) is None else vault_in["maxPositionPct"],
+     "proposedPositionPct":_num(result.get("proposedPositionPct"))}
+def coverage_display(linked=None,symbol=""):
+    linked=linked or {}; comps=linked.get("components") or []; rows=[]
+    for key,label in COVERAGE_KEYS:
+        comp=next((x for x in comps if x.get("key")==key),None)
+        score=_num(comp.get("score")) if comp else None
+        rows.append({"key":key,"label":label,"state":"UNAVAILABLE" if score is None else "AVAILABLE",
+         "score":score,"evidenceCount":len(comp.get("evidence") or []) if comp else 0,
+         "status":str(comp["status"]) if comp and comp.get("status") else "No evidence returned — unavailable, not negative."})
+    avail=sum(1 for r in rows if r["state"]=="AVAILABLE"); cov=_num(linked.get("coverage"))
+    canadian=bool(re.search(r"\.(TO|NE|V|CN)$",str(symbol or ""),re.I))
+    return {"coverage":round(avail/len(rows)*100) if cov is None else round(cov),
+     "availableCount":avail,"total":len(rows),"rows":rows,
+     "institutionalNote":("Canadian listing: SEDAR+/SEDI have no free API here — institutional/insider coverage is UNAVAILABLE unless a source above answered; never faked."
+      if canadian else "US listing: SEC Form 4/13D-G are filed evidence; 13F institutional holdings are quarterly and DELAYED — context only, positions may have changed.")}
+def vault_complete(inp=None):
+    inp=inp or {}; base=vault(inp.get("cashCAD",750) if inp.get("cashCAD") is not None else 750,
+        inp.get("monthlyCAD",100) if inp.get("monthlyCAD") is not None else 100,
+        inp.get("months",12) if inp.get("months") is not None else 12)
+    # JS gVault: explicit 0 stays 0; defaults only when missing/non-numeric handled by caller vectors
+    cash=base["cashCAD"]; expenses=max(0,inp.get("expensesCAD") or 0); income=max(0,inp.get("incomeCAD") or 0)
+    debt=max(0,inp.get("debtCAD") or 0); holdings=max(0,inp.get("holdingsCAD") or 0); goal=max(0,inp.get("goalCAD") or 0)
+    return {"cashCAD":cash,"monthlyCAD":base["monthlyCAD"],"months":base["months"],
+     "contributedCAD":base["contributedCAD"],"scenarios":base["scenarios"],
+     "netWorthCAD":_round2(cash+holdings-debt),
+     "emergencyMonths":_round2(cash/expenses) if expenses>0 else None,
+     "debtToAnnualIncomePct":math.floor(debt/(income*12)*1000+0.5)/10 if income>0 else None,
+     "requiredReturnPct":(math.floor((goal/base["contributedCAD"]-1)*1000+0.5)/10 if goal>0 and base["contributedCAD"]>0 else None),
+     "monthlyNeededCAD":_round2(max(0,(goal-cash)/base["months"])) if goal>0 and base["months"]>0 else None,
+     "capitalFor500MonthlyAt7PctCAD":round(500*12/0.07),
+     "capitalFor1000MonthlyAt7PctCAD":round(1000*12/0.07),
+     "note":"Phone-only profile. $500-$1,000/month income needs roughly $85,714/$171,429 CAD at a 7% average return — no GENESIS engine is proven to pay it. Illustrative arithmetic, not a forecast."}
+def relay_decision(state=None,now_ms=0):
+    state=state or {}; now=now_ms or 0
+    cooldown=state.get("cooldownUntil") or 0; cached=state.get("cachedAt") or 0; ttl=state.get("cacheTtlMs") or 600000
+    age=now-cached if cached else None
+    if age is not None and 0<=age<ttl: return {"action":"USE_CACHE","waitMs":0,"cacheAgeMs":age}
+    if now<cooldown: return {"action":"COOLDOWN","waitMs":cooldown-now,"cacheAgeMs":age}
+    return {"action":"FETCH","waitMs":0,"cacheAgeMs":age}
+def parse_yahoo_chart(payload):
+    try:
+        r=payload["chart"]["result"][0]
+        closes=[x for x in r["indicators"]["quote"][0]["close"] if _num(x) is not None]
+        if not closes: return {"error":"Yahoo chart returned no closes — unavailable, not neutral."}
+        meta=r.get("meta") or {}
+        return {"bars":len(closes),"lastClose":closes[-1],"firstClose":closes[0],
+         "changePct":_round2((closes[-1]/closes[0]-1)*100),
+         "currency":meta.get("currency"),"exchange":meta.get("exchangeName")}
+    except Exception:
+        return {"error":"Yahoo chart parse failed — unavailable, not neutral."}

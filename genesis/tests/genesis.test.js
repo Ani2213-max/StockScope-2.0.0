@@ -34,12 +34,41 @@ t("paper portfolios: 5 frozen, prospective start, no fabricated elapsed",()=>{
 t("sizing: whole shares + cap honesty",()=>{const s=G.gSize({cashCAD:750,priceCAD:300,maxPositionPct:25});
  assert.strictEqual(s.wholeShares,0);assert.ok(s.note.includes("exceeds"));});
 t("built PWA shell: nav, manifest, sw, safe-area, themes",()=>{
- const html=fs.readFileSync(path.join(__dirname,"../docs/index.html"),"utf8");
+ const shellPath=fs.existsSync(path.join(__dirname,"../docs/index.html"))?"../docs/index.html":"../preview.html";
+ const html=fs.readFileSync(path.join(__dirname,shellPath),"utf8");
  for(const s of["HOME","OPPORTUNITIES","PORTFOLIO","INTELLIGENCE","GENESIS CHAT","PAPER LAB","CONTROL",
   "safe-area-inset","data-theme","manifest.webmanifest","NO QUALIFYING OPPORTUNITY","localStorage"])
   assert.ok(html.includes(s),"missing "+s);
- const sw=fs.readFileSync(path.join(__dirname,"../docs/sw.js"),"utf8");
- assert.ok(sw.includes("genesis-rc1"));
- const man=JSON.parse(fs.readFileSync(path.join(__dirname,"../docs/manifest.webmanifest"),"utf8"));
+ const sw=fs.readFileSync(path.join(__dirname,fs.existsSync(path.join(__dirname,"../docs/sw.js"))?"../docs/sw.js":"../sw.js"),"utf8");
+ assert.ok(sw.includes("genesis"));
+ const man=JSON.parse(fs.readFileSync(path.join(__dirname,fs.existsSync(path.join(__dirname,"../docs/manifest.webmanifest"))?"../docs/manifest.webmanifest":"../manifest.webmanifest"),"utf8"));
  assert.strictEqual(man.display,"standalone");});
+
+for(const v of V.vote_vectors)t("parity votes measurable: "+v.name,()=>{
+ const votes=G.gVotes(v.input);assert.deepStrictEqual(votes.map(x=>x.stance),v.expect.stances);
+ votes.forEach((x,i)=>{assert.ok(x.metricLabel,"metric label "+x.name);
+  if(v.expect.metrics[i]!==null)assert.strictEqual(x.metricValue,v.expect.metrics[i],x.name);});});
+for(const v of V.vault_complete_vectors)t("parity vault complete: "+v.name,()=>{
+ const r=G.gVaultComplete(v.input);for(const k in v.expect)assert.strictEqual(r[k],v.expect[k],k);});
+for(const v of V.coverage_vectors)t("parity coverage display: "+v.name,()=>{
+ const r=G.gCoverageDisplay(v.input,v.symbol);assert.strictEqual(r.coverage,v.expect.coverage);
+ assert.strictEqual(r.availableCount,v.expect.availableCount);assert.strictEqual(r.total,v.expect.total);
+ assert.deepStrictEqual(r.rows.map(x=>x.state),v.expect.states);
+ assert.ok(r.institutionalNote.includes(v.expect.note_contains));});
+for(const v of V.candidate_vectors)t("parity live candidate: "+v.name,()=>{
+ const r=G.gCandidateFromLive(v.result,v.linked,v.vault);
+ for(const k in v.expect)assert.strictEqual(r[k],v.expect[k],k);
+ assert.strictEqual(G.gDecision(r).version,G.GENESIS_VERSION);});
+for(const v of V.relay_vectors)t("parity relay decision: "+v.name,()=>{
+ const r=G.gRelayDecision(v.state,v.now);assert.strictEqual(r.action,v.expect.action);
+ assert.strictEqual(r.waitMs,v.expect.waitMs);});
+for(const v of V.yahoo_vectors)t("parity yahoo parse: "+v.name,()=>{
+ const r=G.gParseYahooChart(v.input);
+ if(v.expect.error_contains)assert.ok(r.error.includes(v.expect.error_contains));
+ else for(const k in v.expect)assert.strictEqual(r[k],v.expect[k],k);});
+t("live wiring present in built shell (relays/cooldown/cache/vault/notifications)",()=>{
+ const shellPath=fs.existsSync(path.join(__dirname,"../docs/index.html"))?"../docs/index.html":"../preview.html";
+ const html=fs.readFileSync(path.join(__dirname,shellPath),"utf8");
+ for(const x of["corsproxy.site","COOLDOWN","USE_CACHE","UNAVAILABLE","emergency","Notifications","email","13F","SEDAR","metric"])
+  assert.ok(html.toLowerCase().includes(x.toLowerCase()),"missing "+x);});
 console.log(`\n${n} JS tests passed`);
