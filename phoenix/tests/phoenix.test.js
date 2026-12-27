@@ -1,0 +1,22 @@
+const assert=require("assert");
+const P=require("../src/phoenix-pure.js");
+let n=0;const t=(name,fn)=>{fn();n++;console.log("ok",name);};
+t("default NO QUALIFYING on missing data",()=>assert.strictEqual(P.phxDecision({}).verdict,"NO QUALIFYING OPPORTUNITY"));
+t("sentinel vetoes thin coverage",()=>assert.ok(P.phxDecision({score:90,coverage:20,bars:200}).vetoed));
+t("sentinel vetoes stale + kill switch",()=>{assert.ok(P.phxSentinel({score:90,coverage:90,bars:200,stale:true}).veto);
+  assert.ok(P.phxSentinel({score:90,coverage:90,bars:200,risk:{killSwitch:true}}).veto);});
+t("strong case = PAPER CANDIDATE UNTESTED only",()=>assert.strictEqual(
+  P.phxDecision({score:80,coverage:85,bars:250,linkedScore:70}).verdict,"PAPER CANDIDATE — UNTESTED"));
+t("14 agents all UNTESTED",()=>{const v=P.phxAgentVotes({score:80,coverage:85,bars:250});
+  assert.strictEqual(v.length,14);assert.ok(v.every(x=>x.status==="UNTESTED"));});
+t("original strategy labelled FAILED",()=>assert.strictEqual(P.PHOENIX_STRATEGIES[0].status,"FAILED VALIDATION"));
+t("vault realism math",()=>{const v=P.phxVaultRealism({cashCAD:750,monthlyCAD:100,months:12});
+  assert.strictEqual(v.contributedCAD,1950);assert.ok(v.scenarios[1].valueCAD>v.scenarios[0].valueCAD);});
+t("paper buy costs+FX, rejects over-cash",()=>{const b=P.phxPaperTrade({cashCAD:1000,price:100,shares:2,currency:"USD",feeCAD:1,fxSpreadPct:1.5});
+  assert.ok(b.ok&&b.totalCAD>272);assert.ok(!P.phxPaperTrade({cashCAD:10,price:100,shares:1}).ok);});
+t("ledger hash chain + tamper detection",()=>{let l=P.phxLedgerAppend([],{symbol:"aapl",verdict:"NO QUALIFYING OPPORTUNITY",score:40});
+  l=P.phxLedgerAppend(l,{symbol:"SHOP.TO",verdict:"PAPER CANDIDATE — UNTESTED",score:80,engine:"challenger"});
+  assert.ok(P.phxLedgerVerify(l).ok);const bad=JSON.parse(JSON.stringify(l));bad[0].score=99;
+  assert.ok(!P.phxLedgerVerify(bad).ok);});
+t("champion/challenger no promotion note",()=>assert.ok(/30/.test(P.phxChampionChallenger([],{}).note)));
+console.log(n+" node tests passed");
