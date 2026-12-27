@@ -1648,6 +1648,16 @@ function dailyPlot(bars,book){
   }
   return result;
 }
+function fiveMinuteBars(minutes){
+  const bars=[];
+  for(const m of minutes){
+    const time=Math.floor(m.time/300)*300,bar=bars.at(-1);
+    if(bar?.time!==time){bars.push({...m,time});continue;}
+    bar.high=Math.max(bar.high,m.high);bar.low=Math.min(bar.low,m.low);
+    bar.close=m.close;bar.volume+=m.volume;
+  }
+  return bars;
+}
 function readIntraday(raw,sym,now=Date.now()){
   const r=JSON.parse(raw)?.chart?.result?.[0],q=r?.indicators?.quote?.[0];
   if(!q||!Array.isArray(r.timestamp)||r.meta?.symbol!==sym||r.meta.currency!==curOf(sym)||
@@ -1773,16 +1783,17 @@ function makePanel(host,sym,imported){
       '<p><small>Only checks new Finnhub trades with StockScope open, visible and connected. One alert per US symbol.</small></p></form>':"")+
     '<details><summary>Chart details &amp; sources</summary><p id="mpDetail"></p>'+
     '<p>Drag to move, pinch to zoom or hold for exact values. Gold shows EMA 20. Bars show volume. The optional blue line shows RSI 14 or MACD (12, 26), with a gold 9-period signal. Indicators need enough candles to start.</p>'+
-    '<p>1m uses trades received while connected. The first minute and any gaps may be incomplete. 5m uses delayed Yahoo bars via public relays. Longer ranges use daily history. Displayed trades never change the daily research score.</p>'+
+    '<p>1m uses trades received while connected. The first minute and any gaps may be incomplete. 5m uses received trades when available, otherwise delayed Yahoo bars via public relays. Longer ranges use daily history. Displayed trades never change the daily research score.</p>'+
     '<p><a target="_blank" rel="noopener noreferrer" href="https://www.tradingview.com/">TradingView Lightweight Charts™</a><br>Copyright (с) 2025 TradingView, Inc. · v5.4.0 © 2026 TradingView, Inc.</p></details></section>';
-  let result=null,loading=true,span=String(researchRange),style="candles",study="none";
+  let result=null,loading=true,span=String(researchRange),style="candles",study="none",observed=false;
   let plot=null,renderKey="",lastData="",dayRows=[],dayMessage="",timer=0,ctl=null,paused=false,chosen=false;
   const graph=$("mpGraph"),empty=$("mpEmpty"),legend=$("mpLegend"),fallback=$("mpFallback");
   const disposePlot=()=>{plot?.remove();plot=null;renderKey=lastData="";};
   function stopDay(){clearTimeout(timer);ctl?.abort();ctl=null;}
   async function loadDay(){
     stopDay();
-    if(paused||document.hidden||navigator.onLine===false||span!=="day")return;
+    if(paused||document.hidden||navigator.onLine===false||span!=="day"||
+       (eligible&&prices.book(sym)?.minutes.length))return;
     const request=ctl=new AbortController();
     const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=1d&interval=5m";
     dayMessage="Loading delayed 5-minute bars…";refresh();
@@ -1793,7 +1804,7 @@ function makePanel(host,sym,imported){
       dayMessage="Yahoo via "+res.relay+" · Delayed 5-minute bars";
     }catch{
       if(request.signal.aborted)return;
-      dayMessage=dayRows.length?"Refresh failed · last available bars":"5-minute data unavailable. Try a daily range.";
+      dayMessage=dayRows.length?"Refresh failed · last delayed bars":"5m unavailable from Yahoo.";
     }
     ctl=null;refresh();
     function poll(){
@@ -1807,7 +1818,15 @@ function makePanel(host,sym,imported){
     const book=eligible?prices.book(sym):null,q=currentQuote(book),live=prices.live(q);
     const daily=result?.barsData||[],last=daily.at(-1);
     if(!chosen&&!daily.length&&q&&span!=="live"){stopDay();span="live";}
-    const delayed=span==="day",minute=span==="live",intra=delayed||minute;
+    // Keep delayed bars and subscribed trades in separate series, even in the same minute.
+    const five=span==="day"&&!!book?.minutes.length;
+    if(five&&!observed){stopDay();dayMessage="";}
+    const resume=observed&&!five&&span==="day";
+    observed=five;
+    if(resume)queueMicrotask(()=>{if(host.isConnected&&panel?.sym===sym)loadDay();});
+    const dailyFallback=span==="day"&&!five&&!dayRows.length&&!!last;
+    const range=dailyFallback?String(researchRange):span;
+    const delayed=range==="day"&&!five,minute=span==="live"||five,intra=delayed||minute;
     const d=delayed?dayRows.at(-1):null;
     const showQuote=!delayed&&q&&(!last||tradeDay(q.ts)>=last.date||minute);
     const price=delayed?d?.close:showQuote?q.price:last?.close;
@@ -1830,16 +1849,17 @@ function makePanel(host,sym,imported){
       $("mpConnect").textContent=prices.enabled?(prices.status==="Connected"?
         live?"Finnhub settings":sess.usOpen?"Waiting for trades":"US session closed":prices.status):prices.blocked?"Check Finnhub key":"Connect live US prices";
     }
-    host.querySelectorAll("[data-span]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.span===span)));
-    const note=delayed?dayMessage:minute?"1-minute candles · received trades only · ET":
+    host.querySelectorAll("[data-span]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.span===range)));
+    const note=dailyFallback?(dayMessage||"5m unavailable.")+" Showing daily history.":
+      delayed?dayMessage:minute?(five?"5":"1")+"-minute candles · received trades only · ET":
       book?.minutes.length?"Daily · latest candle includes observed trades. Volume may be partial.":
       imported?"Daily · imported data":result?.stale?"Saved daily history · may be out of date":isCanadian(sym)?"Daily · Canadian prices are delayed":"Daily candles · delayed history";
     $("mpNote").textContent=note;
-    const key=[span,style,study,price<1?4:2].join("/");
+    const key=[range,five?"trades":"history",style,study,price<1?4:2].join("/");
     const stamp=[key,daily.length,last?.date,book?.day,book?.last?.ts,book?.minutes.at(-1)?.volume,book?.last?.price,
       d?.time,d?.close,d?.volume].join("/");
     if(!force&&lastData===stamp)return;
-    const rows=minute?book?.minutes||[]:delayed?dayRows:dailyPlot(daily,book);
+    const rows=five?fiveMinuteBars(book.minutes):minute?book?.minutes||[]:delayed?dayRows:dailyPlot(daily,book);
     if(!rows.length){
       disposePlot();graph.hidden=fallback.hidden=$("mpTools").hidden=true;empty.hidden=false;
       legend.textContent="";
@@ -1856,19 +1876,19 @@ function makePanel(host,sym,imported){
         renderKey=key;force=true;
       }
       plot.draw(rows,force);
-      if(force&&!intra&&rows.length>+span)plot.range(+span,rows.length);
+      if(force&&!intra&&rows.length>+range)plot.range(+range,rows.length);
       lastData=stamp;
     }catch{
       disposePlot();graph.hidden=$("mpTools").hidden=true;
       legend.textContent="Interactive chart unavailable.";
-      if(result&&!intra){fallback.hidden=false;drawChart(fallback,result,+span,false);}
+      if(result&&!intra){fallback.hidden=false;drawChart(fallback,result,+range,false);}
       else{empty.hidden=false;empty.textContent="Chart unavailable. See the latest price above.";}
     }
   }
   host.querySelectorAll("[data-span]").forEach(b=>b.onclick=()=>{
     span=b.dataset.span;chosen=true;stopDay();
     if(+span)researchRange=+span;
-    if(span==="day")loadDay();
+    if(span==="day"&&!observed)loadDay();
     refresh(true);
   });
   $("mpStyle").onclick=e=>{style=style==="line"?"candles":"line";e.currentTarget.textContent=style==="line"?"Candles":"Line";refresh(true);};

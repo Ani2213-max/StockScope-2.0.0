@@ -33,7 +33,7 @@ function setup(response){
     setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout(id){timers.delete(id);}
   };
   vm.runInNewContext(code+`
-    globalThis.api={prices,S,usTicker,readIntraday,appendTrade,dailyPlot,holdingResult,
+    globalThis.api={prices,S,usTicker,fiveMinuteBars,readIntraday,appendTrade,dailyPlot,holdingResult,
       plotIndicators,freshTick,mergeImport,save,tradeDay,subscriptionList,analyseSymbol,scanCache};
   }`,ctx);
   function fire(ms){
@@ -181,4 +181,18 @@ test("imported prices do not modify cached analysis or generate daily alerts",as
   const bars=Array.from({length:60},(_,i)=>({date:new Date(now-i*86400000).toISOString().slice(0,10),open:100,high:105,low:95,close:101,volume:100}));
   await analyseSymbol("AAPL",{imported:true,bars,skipBench:true});
   assert.equal(scanCache.AAPL,undefined);assert.equal(S.lastVerdicts.AAPL,undefined);
+});
+test("5-minute candles use only observed trades, preserve gaps and never mutate minute data",()=>{
+  const {fiveMinuteBars}=setup();
+  const t=Math.floor(now/300000)*300;
+  const minutes=[
+    {time:t,open:104,high:110,low:98,close:109,volume:20},
+    {time:t+240,open:109,high:111,low:101,close:106,volume:18},
+    {time:t+600,open:102,high:104,low:99,close:100,volume:7}
+  ].map(x=>Object.freeze(x));
+  const out=fiveMinuteBars(minutes);
+  assert.equal(out.length,2);
+  assert.deepEqual({...out[0]},{time:t,open:104,high:111,low:98,close:106,volume:38});
+  assert.deepEqual({...out[1]},minutes[2]);
+  assert.equal(minutes[0].volume,20);
 });
