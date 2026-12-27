@@ -12,16 +12,19 @@ const script=html.split("<script>")[1].split("</script>")[0];
 function app(fetch=()=>{throw Error("offline");}){
   const elements={},storage=new Map();
   const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
-  const document={getElementById:id=>elements[id]??={innerHTML:"",setAttribute(){},
+  const document={getElementById:id=>elements[id]??={innerHTML:"",firstElementChild:id==="discProg"?{style:{}}:null,setAttribute(){},
     querySelectorAll(){return [];},addEventListener(){}}};
-  const ctx={setTimeout,clearTimeout,AbortController,URL,document,localStorage,fetch};
+  const ctx={setTimeout,clearTimeout,AbortController,URL,document,localStorage,fetch,
+    requestAnimationFrame:fn=>setTimeout(fn,1),cancelAnimationFrame:clearTimeout};
   vm.runInNewContext(script.split("/* --- Init --- */")[0]+`
     view="research";
     fetchLinked=()=>new Promise(()=>{});
     paintResearch=r=>{$("researchOut").innerHTML=r.symbol;};
     globalThis.api={normalizeSymbol,historyPath,stockAnalysisListings,stockAnalysisBars,yahooBars,
       rankListings,localSearch,fetchBars,hedgedRace,submitSearch,runResearch,relayCooldown,
-      PRESETS,store,$};
+      PRESETS,store,$,S,scanDiscover,
+      discover(mkt){view="discover";S.market=mkt;return renderDiscover();},
+      leave(){view="plan";},scan(){return discoverResults;}};
   }`,ctx);
   return ctx.api;
 }
@@ -133,4 +136,80 @@ test("late directory or chart responses cannot overwrite the next ticker",async(
   assert.equal(a.$("researchOut").innerHTML,"NEW.TO");
   assert.equal(a.$("searchResults").innerHTML,"");
   assert.equal(a.store.get("bars_OLD.TO",null),null);
+});
+
+test("leaving at 2 of 80 resumes the remaining US list and keeps all rows visible",async()=>{
+  const names=new Set(),prices=history();
+  let resume;
+  const gate=new Promise(resolve=>{resume=resolve;});
+  const a=app(async url=>{
+    const name=decodeURIComponent(url).match(/\/(?:s|e)\/([^/]+)\/history/)[1];
+    names.add(name);
+    if(!["AAPL","MSFT","SPY"].includes(name))await gate;
+    return response(url,prices);
+  });
+  const first=a.discover("US");
+  await new Promise(setImmediate);
+  assert.equal(a.scan().rows.size,2);
+  a.leave();
+  const second=a.discover("US");
+  assert.match(a.$("discNote").textContent,/2 of 80 US/);
+  assert.equal(a.$("discProg").hidden,false);
+  resume();
+  await Promise.all([first,second]);
+  assert.equal(names.size,80);
+  assert.equal(a.scan().rows.size,80);
+  assert.match(a.$("discNote").textContent,/80 of 80 US symbols · 80 loaded/);
+  assert.equal((a.$("discPicks").innerHTML.match(/data-open=/g)||[]).length,80);
+  assert.equal(a.$("discProg").hidden,true);
+});
+
+test("switching markets ignores late replies and counts only unique pins in that market",async()=>{
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;}),prices=history();
+  const a=app(async url=>{
+    if(!decodeURIComponent(url).includes("/symbol/a/"))await gate;
+    return response(url,prices);
+  });
+  a.S.watchlist=["AAPL","RY.TO","EXTRA","EXTRA","OTHER.V"];
+  const us=a.discover("US");
+  await new Promise(setImmediate);
+  await a.discover("CA");
+  release();await us;
+  assert.equal(a.scan().total,62);
+  assert.equal(a.scan().rows.size,62);
+  assert.ok(a.scan().rows.has("OTHER.V"));
+  assert.ok(!a.scan().rows.has("AAPL"));
+  await a.discover("US");
+  assert.equal(a.scan().rows.size,81);
+  assert.ok(a.scan().rows.has("EXTRA"));
+  a.S.watchlist.push("NEWPIN");
+  await a.discover("US");
+  assert.equal(a.scan().rows.size,82);
+  assert.ok(a.scan().rows.has("NEWPIN"));
+});
+
+test("filters do not reduce scan coverage and Retry fetches only missing or stale symbols",async()=>{
+  const prices=history(),requests=[];
+  let down=true;
+  const a=app(async url=>{
+    const target=decodeURIComponent(url);
+    requests.push(target);
+    if(down&&/ZZTEST|ZZOLD/i.test(target))return response(url,"timeout",408);
+    return response(url,prices);
+  });
+  a.S.screener.minScore=100;
+  a.S.watchlist=["ZZTEST","ZZOLD"];
+  const old=history(60,45).data.map(b=>({date:b.t,open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v})).reverse();
+  a.store.set("bars_ZZOLD",{bars:old,currency:"USD",ts:1});
+  await a.discover("US");
+  assert.match(a.$("discNote").textContent,/82 of 82 US symbols · 80 loaded · 1 stale · 1 unavailable/);
+  assert.equal(a.$("discFilters").hidden,false);
+  assert.equal(a.$("discRetry").hidden,false);
+  requests.length=0;down=false;
+  await a.scanDiscover("US","retry");
+  assert.equal(requests.length,2);
+  assert.ok(requests.every(url=>/ZZTEST|ZZOLD/.test(url)));
+  assert.match(a.$("discNote").textContent,/82 of 82 US symbols · 82 loaded/);
+  assert.equal(a.$("discRetry").hidden,true);
 });

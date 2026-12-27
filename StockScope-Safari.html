@@ -772,8 +772,7 @@ async function analyseSymbol(sym,opts){
   }
   return r;
 }
-/* Concurrent scan (default 4 at once, 1y bars) with progressive results.
-   Old behaviour was fully sequential 2y fetches — the Discover slowness. */
+/* Concurrent scan with progressive results. */
 async function scanMany(syms,opts){
   if(typeof opts==="function")opts={onProgress:opts};
   opts=opts||{};
@@ -893,10 +892,12 @@ async function relayOnce(relay,target,signal,ms){
 /* A Yahoo 429 on one relay says nothing about that relay's access to
    other providers. Ignore the old global ss_relay_cooldown keys. */
 const relayCooldown=store.get("route_cooldown",{})||{};
-let relayRotation=Math.floor(Math.random()*4);
+const relayTurns=new Map();
 function relayTasks(target,keys,validate,ms){
   const host=new URL(target).hostname.replace(/^query[12]\./,"");
-  const rot=relayRotation++%keys.length;
+  // Each provider rotates independently, even when a scan builds four routes per symbol.
+  const rot=(relayTurns.get(host)??Math.floor(Math.random()*keys.length))%keys.length;
+  relayTurns.set(host,rot+1);
   return keys.slice(rot).concat(keys.slice(0,rot)).map(k=>{
     const key=host+"|"+k;
     return{name:RELAYS[k].name,run:async signal=>{
@@ -1259,13 +1260,16 @@ async function searchSymbols(q,signal){
 }
 
 /* --- DISCOVER --- */
-let discoverToken=0,discoverShow=15,discoverSector="ALL";
-async function renderDiscover(){
-  const mkt=S.market||"CA",token=++discoverToken;discoverShow=15;
+let discoverSector="ALL";
+function renderDiscover(){
+  const mkt=S.market==="US"?"US":"CA";
   $("view").innerHTML="<h1>Discover</h1>"+
     '<div class="seg" role="group" aria-label="Market">'+
     '<button type="button" data-mkt="CA" aria-pressed="'+(mkt==="CA")+'">Canada · CAD</button>'+
     '<button type="button" data-mkt="US" aria-pressed="'+(mkt==="US")+'">US · USD</button></div>'+
+    '<p class="muted"><small id="discNote"></small></p>'+
+    '<div class="prog" id="discProg" role="progressbar" aria-label="Scan progress" aria-valuemin="0"><div style="width:0%"></div></div>'+
+    '<button type="button" class="wide" id="discRetry" hidden>Retry missing prices</button>'+
     "<h2>Pinned watchlist</h2><div id=\"discPinned\"><p class=\"muted\">"+(S.watchlist.length?"Checking…":"Nothing pinned yet. Daily Picks below is a good place to start.")+"</p></div>"+
     '<details id="screener"><summary>Screener — narrow the picks</summary>'+
     '<label><b>Minimum score</b> (0–100)<input id="scrScore" type="number" inputmode="numeric" min="0" max="100" value="'+(S.screener.minScore||0)+'"></label>'+
@@ -1276,89 +1280,98 @@ async function renderDiscover(){
     '<div class="row spread"><h2 style="margin-top:18px">Daily Picks</h2><button type="button" class="link" id="discRefresh">Refresh scan</button></div>'+
     '<label><b>Order</b><select id="discOrder"><option value="mine"'+(S.order==="mine"?" selected":"")+'>My ranking (pinned first, then best setup)</option><option value="score"'+(S.order==="score"?" selected":"")+">Score only</option></select></label>"+
     '<label><b>Sector</b><select id="discSector">'+["ALL","Tech","Banks","Finance","Energy","Consumer","Health","Crypto","Materials","Industrials","Transport","Telecom","Utilities","Insurance","ETF"].map(s=>'<option value="'+s+'"'+(discoverSector===s?" selected":"")+">"+(s==="ALL"?"All sectors":s)+"</option>").join("")+"</select></label>"+
-    '<p class="muted"><small id="discNote">Scanning '+(mkt==="CA"?"Canadian":"US")+' names — picks appear as they land. Signals are not guarantees and are not orders.</small></p>'+
-    '<div class="prog" id="discProg" role="progressbar" aria-label="Scan progress"><div style="width:0%"></div></div>'+
+    '<div id="discFilters" class="row spread" hidden><small id="discMatches"></small>'+
+    '<button type="button" id="discClear" class="link">Clear filters</button></div>'+
     '<div id="discPicks"></div>'+
     '<p class="muted"><small>Watching '+S.watchlist.length+" pinned · "+S.removed.length+" removed earlier. Removed names stay out of your pinned list until you pin them again.</small></p>";
-  $("view").querySelectorAll("[data-mkt]").forEach(b=>b.addEventListener("click",()=>{S.market=b.dataset.mkt;save();renderDiscover();}));
+  $("view").querySelectorAll("[data-mkt]").forEach(b=>b.addEventListener("click",()=>{
+    if(b.dataset.mkt===mkt)return;
+    S.market=b.dataset.mkt;save();renderDiscover();
+  }));
   $("discFeed").addEventListener("click",()=>go("feed"));
   $("discOrder").addEventListener("change",e=>{S.order=e.target.value;save();paintPicks();});
-  $("discSector").addEventListener("change",e=>{discoverSector=e.target.value;discoverShow=15;paintPicks();});
-  $("discRefresh").addEventListener("click",()=>{
-    Object.keys(scanCache).forEach(k=>delete scanCache[k]);
-    discoverResults=null;renderDiscover(true);});
+  $("discSector").addEventListener("change",e=>{discoverSector=e.target.value;paintPicks();});
+  $("discRefresh").addEventListener("click",()=>scanDiscover(mkt,"refresh"));
+  $("discRetry").addEventListener("click",()=>scanDiscover(mkt,"retry"));
   $("scrApply").addEventListener("click",()=>{
     S.screener={minScore:+$("scrScore").value||0,verdict:$("scrVerdict").value,maxPrice:+$("scrPrice").value||0};save();paintPicks();});
-  /* Pinned names scan first, then presets. */
-  const pinnedSyms=S.watchlist.filter(x=>mkt==="CA"?isCanadian(x):!isCanadian(x));
-  const syms=[...new Set(pinnedSyms.concat(PRESETS[mkt]))];
-  const force=arguments[0]===true;
-  /* Stale-while-revalidate: paint last scan instantly, refresh behind it. */
-  if(discoverResults&&discoverResults.mkt===mkt&&discoverResults.results.length){
-    paintPicks();
-    const ageMin=Math.round((Date.now()-(discoverResults.ts||0))/60000);
-    const note=$("discNote");
-    if(note)note.textContent="Showing last scan ("+(ageMin<1?"just now":ageMin+" min ago")+") — refreshing in the background…";
-    if(!force&&Date.now()-(discoverResults.ts||0)<5*60000){
-      const prog=$("discProg");if(prog)prog.hidden=true;
-      if(note)note.textContent="Scanned "+discoverResults.results.filter(r=>r&&!r.error).length+" of "+
-        discoverResults.results.length+" names "+(ageMin<1?"just now":ageMin+" min ago")+
-        " (delayed daily data). Tap Refresh scan for a fresh pull.";
-      return;
-    }
-  }else{
-    $("discPicks").innerHTML=syms.map(x=>'<div class="skel"><span class="spin" aria-hidden="true"></span>'+esc(x)+" — queued…</div>").join("");
-  }
-  const partial=new Array(syms.length);
-  const res=await scanMany(syms,{concurrency:2,range:"1y",force:force,
-    isCancelled:()=>token!==discoverToken||view!=="discover",
-    onResult:(r,i,done,total,soFar)=>{
-      if(token!==discoverToken||view!=="discover")return;
-      partial[i]=r;
-      discoverResults={mkt:mkt,results:partial.filter(Boolean),ts:Date.now(),partial:done<total,done:done,total:total};
-      const bar=$("discProg");if(bar)bar.firstElementChild.style.width=Math.round(done/total*100)+"%";
-      paintPicks();
-    }});
-  if(token!==discoverToken||view!=="discover")return;
-  discoverResults={mkt:mkt,results:res,ts:Date.now(),partial:false,done:syms.length,total:syms.length};
-  const prog=$("discProg");if(prog)prog.hidden=true;
-  paintPicks();
+  $("discClear").addEventListener("click",()=>{
+    S.screener=defaultState().screener;discoverSector="ALL";
+    $("scrScore").value=0;$("scrVerdict").value="ANY";$("scrPrice").value=0;$("discSector").value="ALL";
+    save();paintPicks();
+  });
+  return scanDiscover(mkt);
 }
+
+async function scanDiscover(mkt,mode="resume"){
+  // The market list defines the total. A partial set of replies is never a completed scan.
+  const pins=S.watchlist.filter(sym=>isCanadian(sym)===(mkt==="CA"));
+  const symbols=[...new Set(pins.concat(PRESETS[mkt]))];
+  const rows=new Map(),pending=[],now=Date.now();
+  for(const sym of symbols){
+    if(mode==="refresh")delete scanCache[sym];
+    const cached=scanCache[sym];
+    const previous=mode==="retry"&&discoverResults?.mkt===mkt?discoverResults.rows.get(sym):null;
+    const r=previous||(cached&&now-cached.cachedAt<5*60000?cached:null);
+    if(r&&!r.error&&!r.stale)rows.set(sym,r);
+    else pending.push(sym);
+  }
+  const scan={mkt,rows,total:symbols.length};
+  discoverResults=scan;
+  const cancelled=()=>view!=="discover"||discoverResults!==scan;
+  paintPicks();
+  if(!pending.length)return;
+  let frame=0;
+  await scanMany(pending,{concurrency:4,range:"1y",force:mode!=="resume",isCancelled:cancelled,
+    onResult:(result,index)=>{
+      if(cancelled())return;
+      rows.set(pending[index],result);
+      // Coalesce simultaneous replies, especially when restoring browser-cached prices.
+      if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(!cancelled())paintPicks();});
+    }});
+  if(frame)cancelAnimationFrame(frame);
+  if(!cancelled())paintPicks();
+}
+
 function paintPicks(){
   const host=$("discPicks");if(!host||!discoverResults)return;
-  let rows=discoverResults.results.slice();
-  const okCount=rows.filter(r=>r&&!r.error).length;
-  const note=$("discNote");
-  if(note){
-    note.textContent=discoverResults.partial
-      ?"Scanned "+discoverResults.done+" of "+discoverResults.total+" — picks below are live and re-rank as the rest land…"
-      :"Scanned "+okCount+" of "+rows.length+" names just now (delayed daily data, parallel scan). Signals are not guarantees and are not orders."+
-       (S.order==="mine"?" Pinned names first, then best setup.":" Sorted by score.");
-  }
-  const pinned=rows.filter(r=>S.watchlist.includes(r.symbol));
+  const {mkt,total,rows:bySymbol}=discoverResults;
+  const all=Array.from(bySymbol.values()),done=all.length,partial=done<total;
+  const failed=all.filter(r=>r.error);
+  const saved=all.filter(r=>r.stale).length;
+  const loaded=done-failed.length-saved;
+  const market=mkt==="CA"?"Canadian":"US";
+  $("discNote").textContent=(partial?"Scanning ":"Scanned ")+done+" of "+total+" "+market+" symbols · "+
+    loaded+" loaded"+(saved?" · "+saved+" stale":"")+(failed.length?" · "+failed.length+" unavailable":"")+
+    (partial?"…":" · Delayed daily prices");
+  const bar=$("discProg");
+  bar.hidden=!partial;
+  bar.setAttribute("aria-valuemax",total);bar.setAttribute("aria-valuenow",done);
+  bar.firstElementChild.style.width=(total?Math.round(done/total*100):100)+"%";
+  $("discRetry").hidden=partial||(!failed.length&&!saved);
+  $("discRetry").textContent="Retry missing or stale prices ("+(failed.length+saved)+")";
+  const pinned=all.filter(r=>S.watchlist.includes(r.symbol));
   const ph=$("discPinned");
-  if(ph&&pinned.length){ph.innerHTML=pinned.map(r=>stockRow(r)).join("");bindOpenRows(ph);}
-  else if(ph&&S.watchlist.length&&!discoverResults.partial)
-    ph.innerHTML='<p class="muted">Your pinned names are in the other market — switch the toggle above.</p>';
-  if(discoverSector!=="ALL")rows=rows.filter(r=>SECTOR_OF[r.symbol]===discoverSector);
-  rows=rows.filter(r=>r.error||(r.score>=(S.screener.minScore||0)&&
-    (S.screener.verdict==="ANY"||r.code===S.screener.verdict)&&
-    (!S.screener.maxPrice||r.price<=S.screener.maxPrice)));
+  if(pinned.length){ph.innerHTML=pinned.map(r=>stockRow(r)).join("");bindOpenRows(ph);}
+  else if(S.watchlist.length)ph.innerHTML=partial?'<p class="muted">Checking pins…</p>':
+    '<p class="muted">Your pinned names are in the other market. Switch markets above.</p>';
+  const {minScore,verdict,maxPrice}=S.screener;
+  const rows=all.filter(r=>!r.error&&(discoverSector==="ALL"||SECTOR_OF[r.symbol]===discoverSector)&&
+    r.score>=(minScore||0)&&(verdict==="ANY"||r.code===verdict)&&(!maxPrice||r.price<=maxPrice));
+  $("discFilters").hidden=!(discoverSector!=="ALL"||minScore||maxPrice||verdict!=="ANY");
+  $("discMatches").textContent=rows.length+" of "+(done-failed.length)+" match your filters";
   rows.sort((a,b)=>{
     if(S.order==="mine"){const pa=S.watchlist.includes(a.symbol)?0:1,pb=S.watchlist.includes(b.symbol)?0:1;if(pa!==pb)return pa-pb;return rankScore(b)-rankScore(a);}
     return (b.score||0)-(a.score||0);});
-  const totalRows=rows.length;rows=rows.slice(0,discoverShow);
-  host.innerHTML=(rows.length?rows.map((r,i)=>r.error?stockRow(r):
+  host.innerHTML=(rows.length?rows.map((r,i)=>
     '<button type="button" class="line" data-open="'+esc(r.symbol)+'" aria-label="Rank '+(i+1)+", "+esc(r.symbol)+", verdict "+esc(r.headline)+'">'+
     "<span><b>"+(i+1)+". "+esc(r.symbol)+"</b>"+(NAME_OF[r.symbol]?" <small>"+esc(NAME_OF[r.symbol])+"</small>":"")+(S.watchlist.includes(r.symbol)?' <span class="pill">Pinned</span>':"")+
     (r.stale?' <span class="badge">stale cache</span>':"")+
     "<small>"+esc(scoreLine(r))+"</small></span>"+
     '<span class="end">'+verdictTag(r)+"<small>"+money(r.price,curOf(r.symbol))+"</small></span></button>").join("")
-    :'<p class="muted">'+(discoverResults.partial?"First picks landing…":"No names pass your screener. Loosen the minimum score, verdict or sector filter above.")+"</p>")+
-    (totalRows>rows.length?'<button type="button" class="primary wide" id="discMore">Show more — '+rows.length+" of "+totalRows+' scanned names</button>':
-      (totalRows?'<p class="muted"><small>Showing all '+totalRows+" names that pass your filters, from "+discoverResults.total+" scanned in this market. Search any other company in Research.</small></p>":""));
+    :'<p class="muted">'+(partial?"Checking prices…":failed.length===total?"No prices available.":"No results match your filters.")+"</p>")+
+    (failed.length?'<details><summary>'+failed.length+' unavailable</summary>'+failed.map(r=>stockRow(r)).join("")+"</details>":"");
   bindOpenRows(host);
-  const more=$("discMore");if(more)more.addEventListener("click",()=>{discoverShow+=15;paintPicks();});
 }
 
 /* ================= Advanced linked research (JARVIS-style, free sources) =================
@@ -2302,7 +2315,8 @@ function openSheet(){
 $("bellBtn").addEventListener("click",()=>go("alerts"));
 $("profileBtn").addEventListener("click",openSheet);
 paydayEvent();save();updateBadge();
-go(window.location.hash==="#research"?"research":"today");
+if(window.location.hash==="#discover-us"){S.market="US";go("discover");}
+else go(window.location.hash==="#research"?"research":"today");
 }
 </script>
 </body>
