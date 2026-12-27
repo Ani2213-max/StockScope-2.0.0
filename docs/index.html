@@ -1364,6 +1364,7 @@ function yahooBars(json,sym){
   return{bars:validHistory(rows),currency:curOf(sym)};
 }
 const RELAYS={
+  fortress:{name:"Data Fortress (own Cloudflare)",wrap:u=>"https://stockscope-relay.stockscope-ani2213.workers.dev/relay?url="+encodeURIComponent(u),unwrap:null},
   site:{name:"corsproxy.site",wrap:u=>"https://corsproxy.site/?"+encodeURIComponent(u),unwrap:null},
   net:{name:"corsproxy.net",wrap:u=>"https://corsproxy.net/?"+encodeURIComponent(u),unwrap:null},
   link:{name:"corsproxy.link",wrap:u=>"https://corsproxy.link/?"+encodeURIComponent(u),unwrap:null},
@@ -1388,12 +1389,17 @@ async function relayOnce(relay,target,signal,ms){
    other providers. Ignore the old global ss_relay_cooldown keys. */
 const relayCooldown=store.get("route_cooldown",{})||{};
 const relayTurns=new Map();
+const FORTRESS_HOSTS=/^(query[12]\.finance\.yahoo\.com|feeds\.finance\.yahoo\.com|api\.stocktwits\.com|www\.bankofcanada\.ca|data\.sec\.gov|www\.sec\.gov)$/;
 function relayTasks(target,keys,validate,ms){
   const host=new URL(target).hostname.replace(/^query[12]\./,"");
+  /* Data Fortress is primary only where its allowlist applies; elsewhere it would
+     403, so drop it and keep the public relays. Fallback order otherwise unchanged. */
+  if(keys.includes("fortress")&&!FORTRESS_HOSTS.test(new URL(target).hostname))keys=keys.filter(k=>k!=="fortress");
   // Each provider rotates independently, even when a scan builds four routes per symbol.
   const rot=(relayTurns.get(host)??Math.floor(Math.random()*keys.length))%keys.length;
   relayTurns.set(host,rot+1);
-  return keys.slice(rot).concat(keys.slice(0,rot)).map(k=>{
+  const ordered=keys.includes("fortress")?["fortress"].concat(keys.filter(k=>k!=="fortress").slice(rot%Math.max(1,keys.length-1)).concat(keys.filter(k=>k!=="fortress").slice(0,rot%Math.max(1,keys.length-1)))):keys.slice(rot).concat(keys.slice(0,rot));
+  return ordered.map(k=>{
     const key=host+"|"+k;
     return{name:RELAYS[k].name,run:async signal=>{
       if(relayCooldown[key]>Date.now())throw new Error("rate limited");
@@ -1413,7 +1419,7 @@ async function relayFetch(target,relayKeys,validate,ms,staggerMs,signal){
   const out=await hedgedRace(relayTasks(target,relayKeys,validate,ms),staggerMs||2600,signal);
   return{value:out.value,relay:out.name};
 }
-const MARKET_RELAYS=["site","net","link","hexo"];
+const MARKET_RELAYS=["fortress","site","net","link","hexo"];
 function priceRoutes(sym,range){
   const path=historyPath(sym);
   // The history endpoint supports 1Y and 5Y. "2Y" silently yields one year.
