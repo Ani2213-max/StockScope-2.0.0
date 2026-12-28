@@ -57,8 +57,8 @@ function app(){
 test("GENESIS and Command Centre use a single blend, preserve raw data and share a dated paper plan",()=>{
   const a=app(),r=a.result(),L=linked(),before=JSON.stringify(r);
   const m=a.discoverSignal(r,L,"done");
-  assert.equal(m.kind,"entry");
-  assert.equal(m.decision.verdict,"PAPER CANDIDATE — UNTESTED");
+  assert.equal(m.kind,"watch");
+  assert.equal(m.authority.execution,"BLOCKED");
   assert.equal(m.report.agents.agents.length,12);
   assert.equal(m.report.score,Math.round((78*r.techScore+22*L.composite)/100));
   assert.equal(m.report.entry.zoneHigh,m.r.price);
@@ -67,9 +67,9 @@ test("GENESIS and Command Centre use a single blend, preserve raw data and share
   assert.equal(a.discoverSignal(m.r,L,"done").r.score,m.report.score);
   assert.equal(JSON.stringify(r),before);
   assert.equal(a.S.inbox.length,0);
-  assert.match(a.signalCard(m),/Paper entry/);
-  assert.match(a.signalCard(m),/US\$/);
-  assert.match(a.signalCard(a.discoverSignal(a.result("ABC.TO"),L,"done")),/C\$/);
+  assert.match(a.signalCard(m),/Research watch/);
+  assert.match(a.signalCard(m),/USD/);
+  assert.match(a.signalCard(a.discoverSignal(a.result("ABC.TO"),L,"done")),/CAD/);
 });
 
 test("a bullish daily setup cannot bypass missing research, minimum coverage or evidence thresholds",()=>{
@@ -77,8 +77,8 @@ test("a bullish daily setup cannot bypass missing research, minimum coverage or 
   assert.equal(r.code,"BUY_NOW");
   for(const [phase,evidence,kind] of [
     ["waiting",null,"pending"],["checking",null,"pending"],["failed",null,"blocked"],
-    ["done",linked(0,null),"blocked"],["done",linked(49),"blocked"],["done",linked(50),"watch"],
-    ["done",linked(69),"watch"],["done",linked(70,59),"watch"],["done",linked(95,null),"watch"],
+    ["done",linked(0,null),"blocked"],["done",linked(49),"watch"],["done",linked(50),"watch"],
+    ["done",linked(69),"watch"],["done",linked(70,59),"watch"],["done",linked(95,null),"blocked"],
     ["done",linked(101),"blocked"],["done",linked(100,123),"blocked"],
     ["done",linked(100,91,now-10*minute),"blocked"],["done",linked(100,91,now+1),"blocked"]
   ]){
@@ -87,7 +87,7 @@ test("a bullish daily setup cannot bypass missing research, minimum coverage or 
     assert.doesNotMatch(a.signalCard(m),/BUY NOW|Paper entry|Paper add/i);
   }
   const m=a.discoverSignal(r,linked(70,60),"done");
-  assert.equal(m.decision.verdict,"PAPER CANDIDATE — UNTESTED");
+  assert.equal(m.authority.execution,"BLOCKED");
 });
 
 test("SENTINEL, age, demo, bad history and offline checks fail closed",()=>{
@@ -111,7 +111,7 @@ test("Command Centre can withhold a GENESIS candidate on timing or conflicting e
   const a=app(),hot=a.discoverSignal(a.result("XYZ",fixture(260,.15)),linked(),"done");
   assert.equal(hot.decision.vetoed,false);
   assert.equal(hot.kind,"watch");
-  assert.match(hot.why,/pullback/);
+  assert.match(hot.why,/No prospectively validated single-stock forecast/);
   const L=linked();
   L.components.slice(0,3).forEach((c,i)=>c.score=i===0?40:39);
   L.composite=60;
@@ -140,11 +140,12 @@ test("shared evidence is reused, filtered, and removed when it expires while the
   a.PRESETS.US=["ABC","XYZ"];a.OM.linked.ABC=linked();a.OM.linked.XYZ=linked(0,null);
   await a.scanDiscover("US");
   assert.equal(a.network.length,0);
-  assert.equal(a.$("discCount-entry").textContent,1);
+  assert.equal(a.$("discCount-entry").textContent,0);
+  assert.equal(a.$("discCount-watch").textContent,1);
   a.filter("blocked");
   assert.match(a.$("discPicks").innerHTML,/data-open="XYZ"/);
   assert.doesNotMatch(a.$("discPicks").innerHTML,/data-open="ABC"/);
-  a.filter("entry");
+  a.filter("watch");
   const scan=a.scan();scan.selected="ABC";a.paintDiscoverDetails(scan);
   assert.match(a.$("discBody").innerHTML,/GENESIS votes/);
   assert.match(a.$("discBody").innerHTML,/Command Centre agents/);
@@ -174,10 +175,10 @@ test("checks are bounded and reprioritized without letting old US work write to 
   assert.equal(a.network.length,1);
   assert.equal(us.signals.get("GHI").kind,"pending");
   a.requestDiscoverCheck(us,"GHI",false);
-  a.advance(1500);
+  a.advance(2500);
   assert.equal(a.network[1].sym,"GHI");
   assert.equal(us.running.size,2);
-  a.advance(2000);
+  a.advance(2500);
   assert.equal(a.network.length,2);
   await a.scanDiscover("CA");
   assert.ok(a.network.slice(0,2).every(n=>n.signal.aborted));
@@ -199,21 +200,21 @@ test("hidden tabs suspend research, retry recovers from a failed request and lea
   await a.scanDiscover("US");
   a.document.hidden=true;a.checkDiscoverAge();
   assert.equal(a.network[0].signal.aborted,true);
-  a.advance(2000);
+  a.advance(2500);
   assert.equal(a.network.length,1);
   a.document.hidden=false;a.checkDiscoverAge();
   a.network[1].reject(Error("unreachable"));
-  await flush();a.advance(2000);
+  await flush();a.advance(2500);
   assert.equal(a.scan().signals.get("ABC").kind,"blocked");
   a.requestDiscoverCheck(a.scan(),"ABC",true);
   assert.equal(a.network[2].force,true);
-  a.network[2].resolve(linked());await flush();a.advance(2000);
-  assert.equal(a.scan().signals.get("ABC").kind,"entry");
+  a.network[2].resolve(linked());await flush();a.advance(2500);
+  assert.equal(a.scan().signals.get("ABC").kind,"watch");
   a.requestDiscoverCheck(a.scan(),"ABC",true);
   assert.equal(a.scan().signals.get("ABC").kind,"pending");
   a.closeDiscover();
   assert.equal(a.network[3].signal.aborted,true);
-  a.network[3].resolve(linked());await flush();a.advance(2000);
+  a.network[3].resolve(linked());await flush();a.advance(2500);
   assert.equal(a.OM.linked.ABC,undefined);
 });
 
@@ -221,14 +222,14 @@ test("repeated source failures back off while a requested ticker can still be ch
   const a=app();
   a.PRESETS.US=["ABC","DEF","GHI","JKL"];
   await a.scanDiscover("US");
-  for(let i=0;i<3;i++){
-    a.network[i].resolve(linked(0,null));await flush();a.advance(1600);
+  for(let i=0;i<2;i++){
+    a.network[i].resolve(linked(0,null));await flush();a.advance(2500);
   }
   a.advance(7000);
-  assert.equal(a.network.length,3);
+  assert.equal(a.network.length,2);
   const last=[...a.scan().signals.values()].find(m=>m.phase==="waiting");
   a.requestDiscoverCheck(a.scan(),last.sym,false);
-  assert.equal(a.network[3].sym,last.sym);
+  assert.equal(a.network[2].sym,last.sym);
   a.closeDiscover();
 });
 
@@ -247,7 +248,7 @@ test("a failed manual recheck cannot revive a cached positive result on reopenin
   const r=a.result(),L=linked();
   a.scanCache.ABC=a.discoverSignal(r,L,"done").r;
   await a.scanDiscover("US");
-  assert.equal(a.scan().signals.get("ABC").kind,"entry");
+  assert.equal(a.scan().signals.get("ABC").kind,"watch");
   a.requestDiscoverCheck(a.scan(),"ABC",true);
   a.network[0].reject(Error("timeout"));await flush();
   assert.equal(a.scan().signals.get("ABC").kind,"blocked");
