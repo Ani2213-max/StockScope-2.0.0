@@ -581,7 +581,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 /* NEXUS authority (pure): MUST live outside the if(document) app block;
    analyse() below calls nxAuthority. Block-scoping it broke every
    Research/Discover analysis at 3ffaed3 (ReferenceError). */
-const NEXUS_VERSION="nexus-2 · single verdict authority · security hardening + ORACLE base rate";
+const NEXUS_VERSION="nexus-3 · single verdict authority · Fortress-primary routing (PROMETHEUS)";
 function nxIsCA(sym){return /\.(TO|NE|V|CN)$/i.test(String(sym||""));}
 function nxAttainable(sym,etf){
   if(etf)return 100; /* ETF coverage denominator is news+social only */
@@ -1469,7 +1469,7 @@ async function relayOnce(relay,target,signal,ms){
    other providers. Ignore the old global ss_relay_cooldown keys. */
 const relayCooldown=store.get("route_cooldown",{})||{};
 const relayTurns=new Map();
-const FORTRESS_HOSTS=/^(query[12]\.finance\.yahoo\.com|feeds\.finance\.yahoo\.com|api\.stocktwits\.com|www\.bankofcanada\.ca|data\.sec\.gov|www\.sec\.gov)$/;
+const FORTRESS_HOSTS=/^(query[12]\.finance\.yahoo\.com|feeds\.finance\.yahoo\.com|api\.stocktwits\.com|www\.bankofcanada\.ca|data\.sec\.gov|www\.sec\.gov|stockanalysis\.com)$/; /* PROMETHEUS: SA price/search/profile via own Worker v3; public relays are fallback only */
 function relayTasks(target,keys,validate,ms){
   const host=new URL(target).hostname.replace(/^query[12]\./,"");
   /* Data Fortress is primary only where its allowlist applies; elsewhere it would
@@ -4068,6 +4068,23 @@ function nxOracleHtml(){
    '<p class="muted"><small>Base rates describe inspected, survivorship-biased 2020\u201326 history \u2014 they are not forward probabilities. '+
    'Legacy score and confidence % elsewhere measure evidence coverage only, never chance of profit. Paper only. No proven edge. Promote nothing.</small></p></section>';
 }
+
+/* Bank of Canada official daily USD/CAD (Valet, free, no key) — display only. */
+async function nxLoadFx(){
+  const el=document.getElementById("nxFx"); if(!el)return;
+  const cached=store.get("boc_fx",null);
+  const show=(v,d,stale)=>{el.textContent="US$1 = C$"+v.toFixed(4)+" · Bank of Canada daily rate "+d+(stale?" (cached)":"");};
+  if(cached&&Date.now()-cached.ts<6*3600000){show(cached.v,cached.d,false);return;}
+  try{
+    const out=await relayFetch("https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1",
+      ["fortress","site","hexo"],text=>{
+        const o=JSON.parse(text)?.observations?.at(-1),v=Number(o?.FXUSDCAD?.v);
+        if(!o?.d||!(v>0.5&&v<3))throw new Error("no BoC rate");
+        return{v,d:o.d};
+      },5000,1500);
+    store.set("boc_fx",{...out.value,ts:Date.now()});show(out.value.v,out.value.d,false);
+  }catch(e){ if(cached)show(cached.v,cached.d,true); else el.textContent="Bank of Canada USD/CAD unavailable right now — not estimated."; }
+}
 function renderNexus(){
   const known=omKnownResults().slice().sort((a,b)=>rankScore(b)-rankScore(a));
   const lead=known[0]||null;
@@ -4080,6 +4097,7 @@ function renderNexus(){
    '<div class="kv"><span>Canada attainable coverage</span><b>40% news+social</b></div>'+
    '<div class="kv"><span>Execution bar</span><b>70% coverage + linked ≥60 + zone + sizing</b></div>'+
    '<div class="kv"><span>Discover evidence budget</span><b>'+NX_BUDGET.evidencePerScan+' checks/scan · max '+NX_BUDGET.concurrent+' concurrent · '+(NX_BUDGET.minGapMs/1000)+'s gap · 30-min cache</b></div>'+
+   '<div class="kv"><span>USD/CAD (official)</span><b id="nxFx">Loading Bank of Canada rate…</b></div>'+
    '<div class="kv"><span>Requests this session</span><b>'+NX_STATS.requests+' ('+NX_STATS.failed+' failed) in '+secs+'s</b></div>'+
    '<p class="muted"><small>Paper only. No proven edge. Promote nothing. Verdicts expire 10 minutes after evidence was fetched.</small></p></section>'+
    nxOracleHtml()+
@@ -4090,7 +4108,7 @@ function renderNexus(){
    '<button type="button" class="wide" id="nxGenBtn" style="margin-top:10px">Open GENESIS paper lab →</button>';
   $("nxPlanBtn").addEventListener("click",()=>go("plan"));
   $("nxGenBtn").addEventListener("click",()=>go("genesis"));
-  bindOpenRows($("view"));
+  bindOpenRows($("view")); nxLoadFx();
 }
 function renderPlan(){
   const p=S.plan;
@@ -5047,7 +5065,7 @@ function omInit(){
 /* GENESIS core — EXPERIMENTAL/PAPER ONLY, deterministic, Node-testable.
    Implements spec/genesis-spec.json (single source of truth). Parity: spec/parity-vectors.json.
    Original engine FAILED validation (-28% vs +128.7%). Default: NO QUALIFYING OPPORTUNITY. */
-var GENESIS_VERSION="nexus-2 · single verdict authority · security hardening + ORACLE base rate (from nexus-1)";
+var GENESIS_VERSION="nexus-3 · single verdict authority · Fortress-primary routing (from nexus-2)";
 var GENESIS_BANNER="EXPERIMENTAL · PAPER ONLY · UNTESTED — original engine failed validation (-28% vs +128.7% benchmark). Not advice. No broker.";
 var GENESIS_SERVICES=[
  ["GENESIS PRIME","Coordinator — combines service votes, never overrides SENTINEL"],
