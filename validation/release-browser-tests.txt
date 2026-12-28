@@ -1,0 +1,2 @@
+Mobile webkit 26.5 390px: 42 visible OHLC candles, level legend, live-path mocked Research, forward panel, local observation, NEXUS ledger, no overflow or uncaught page errors. Synthetic fixture, not actual iPhone or live-provider verification.
+Mobile webkit 26.5 320px: 42 visible OHLC candles, level legend, live-path mocked Research, forward panel, local observation, NEXUS ledger, no overflow or uncaught page errors. Synthetic fixture, not actual iPhone or live-provider verification.

@@ -78,3 +78,14 @@ This is an isolated engineering branch derived from the agreed baseline. Run Nod
 real browser/mobile smoke on the exact resulting code before deploying/merging. Browser
 launch in current execution environment failed due to missing Chromium binary; no false
 claim of a fresh live-device test. Preserve original branch and baseline for Muse.
+
+## Release follow-up (NEXUS 6.2)
+The missing Chromium blocker was resolved using the available Playwright WebKit 26.5 engine.
+The release build passed 72 offline tests and mock-provider browser smoke checks at 390x844
+and 320x844. Both rendered 42 visible daily candles, labeled levels, local ledger, tagged
+prospective observations, and no horizontal overflow or uncaught page errors. These are
+automated browser checks, not a physical iPhone or real-provider reproduction.
+The new prospective paired Form 4 study protocol is in research/PAIRED_STUDY_PROTOCOL.md.
+Existing forward-v1 code and historical validation selections remain byte-identical. No
+strategy promoted, no background service or old paper portfolio changed. The PWA cache
+version is bumped to nexus-6.2 so online navigation can load the verified app shell.

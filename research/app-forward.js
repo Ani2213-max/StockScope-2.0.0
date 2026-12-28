@@ -74,10 +74,10 @@ function fwAttach(r){
   const next=rows.map(p=>{if(p.symbol!==r.symbol||p.benchmark!==benchmark)return p;
     const settled=fwGuardedSettle(p,r,day);if(settled!==p)changed=true;return settled;});
   const p=fwRecord(next,f,r.symbol,benchmark,now);
-  if(p){next.push({...p,benchmarkReference});changed=true;}
+  if(p){next.push({...p,benchmarkReference,study:fwStudyTag(p.symbol,p.benchmark)});changed=true;}
   const ev=r.linked?.components?.find(c=>c.key==="insider")?.forwardEvent;
   const e=fwRecordEvent(next,f,ev,r.symbol,benchmark,now);
-  if(e){next.push({...e,benchmarkReference});changed=true;}
+  if(e){next.push({...e,benchmarkReference,study:fwStudyTag(e.symbol,e.benchmark)});changed=true;}
   if(changed)fwWrite(next);
 }
 function fwResearchHtml(r){
@@ -109,7 +109,7 @@ function fwResearchHtml(r){
 function fwLedgerHtml(){
   const rows=fwLedger(),p=rows.filter(x=>x.version===FW_VERSION),e=rows.filter(x=>x.version===FW_EVENT_VERSION);
   const done=rows.filter(x=>x.status==="settled"),eventDone=e.filter(x=>x.status==="settled"),clusters=eventDone.filter(x=>x.selected),controls=eventDone.filter(x=>!x.selected);
-  const m=fwMetrics(p),cal=fwCalibration(p),mean=a=>a.length?pct(a.reduce((s,x)=>s+x.excess,0)/a.length):"—";
+  const m=fwMetrics(p),cal=fwCalibration(p),study=fwPairedStudy(rows),mean=a=>a.length?pct(a.reduce((s,x)=>s+x.excess,0)/a.length):"—";
   return '<section class="panel"><p class="eyebrow">Prospective evidence · local paper lab</p><h2 style="margin-top:0">Measured, not guessed</h2>'+
     '<div class="kv"><span>Observed forecasts &amp; events</span><b>'+rows.length+' / '+FW_MAX+'</b></div>'+
     '<div class="kv"><span>Mature / pending / gap reviews</span><b>'+done.length+' / '+rows.filter(x=>x.status==="pending").length+' / '+rows.filter(x=>x.status!=="pending"&&x.status!=="settled").length+'</b></div>'+
@@ -121,15 +121,31 @@ function fwLedgerHtml(){
     '<div class="kv"><span>Mean net excess — cluster / control</span><b>'+esc(mean(clusters))+' / '+esc(mean(controls))+'</b></div>'+
     '<p class="muted"><small>Positive excess means beating the matched benchmark after an assumed 0.30% round-trip cost. Observational, price-only, no cash invested. Multiple securities share market sessions; counts are not independent.</small></p>'+
     (rows.length?'<details><summary>Recent observations</summary>'+rows.slice(-12).reverse().map(x=>'<div class="kv"><span>'+esc(x.symbol+' · '+x.asOf+' · '+(x.version===FW_EVENT_VERSION?"Form 4":"Price"))+'</span><b>'+esc(x.status==="settled"?pct(x.excess):x.status)+'</b></div>').join("")+'</details>':'<p class="muted">Run a live Research lookup or Discover scan to collect the first observations. No past observations will be invented.</p>')+
-    '<button type="button" class="wide" id="fwRefresh">Check pending outcomes (up to 8 listings)</button><button type="button" class="wide" id="fwExport" style="margin-top:8px">Export observation ledger (JSON)</button>'+
+    '<h3 style="margin-top:16px">New prospective research — insider evidence</h3>'+
+    '<p class="muted">Does verified Form 4 buying add value beyond the price trend? Compare same-signal-date and same-trend US stocks, only from observations enrolled in this release. No historical backfill or new trading signal.</p>'+
+    '<div class="kv"><span>Mature matched listings (cluster / control)</span><b>'+study.clusters+' / '+study.controls+'</b></div>'+
+    '<div class="kv"><span>Pending pairs / unmatched / review</span><b>'+study.pending+' / '+study.unmatched+' / '+study.review+'</b></div>'+
+    '<div class="kv"><span>Non-overlapping matched windows</span><b>'+study.nonOverlappingWindows+' / '+study.minimumDates+'</b></div>'+
+    '<div class="kv"><span>Cluster minus control benchmark excess</span><b>'+(study.difference===null?"Not enough future evidence":esc(pct(study.difference)))+'</b></div>'+
+    '<p class="muted"><small>Open US Discover regularly and recheck pending outcomes on this device. This is observational, not causal; even when the minimum is reached it cannot authorize trading. Export before reaching the storage limit. Missing filings do not become controls.</small></p>'+
+    '<button type="button" class="wide" id="fwStudyScan">Open US Discover for study observations</button>'+
+    '<button type="button" class="wide" id="fwRefresh" style="margin-top:8px">Check pending outcomes (up to 8 listings)</button><button type="button" class="wide" id="fwExport" style="margin-top:8px">Export observation ledger (JSON)</button>'+
     '<p class="muted" id="fwStatus"><small>Local browser only. Export regularly; clearing site data removes this ledger. No passwords or portfolio details are included.</small></p></section>';
 }
+function fwPendingBatch(rows,cursor,limit=8){
+  const symbols=[...new Set(rows.filter(p=>p.status==="pending").map(p=>p.symbol))].sort();
+  if(!symbols.length)return{symbols:[],next:""};
+  const above=symbols.findIndex(s=>s>String(cursor||"")),start=above<0?0:above;
+  const batch=symbols.slice(start).concat(symbols.slice(0,start)).slice(0,limit);
+  return {symbols:batch,next:batch.at(-1)||""};
+}
 function fwBind(){
+  $("fwStudyScan")?.addEventListener("click",()=>{S.market="US";save();go("discover");});
   $("fwRefresh")?.addEventListener("click",async()=>{
     const btn=$("fwRefresh"),status=$("fwStatus");
-    const pending=[...new Set(fwLedger().filter(x=>x.status==="pending").map(x=>x.symbol))].slice(0,8);
+    const batch=fwPendingBatch(fwLedger(),store.get("forecast_refresh_cursor","")),pending=batch.symbols;
     if(!pending.length){status.textContent="No pending observations.";return;}
-    btn.disabled=true;let checked=0;
+    btn.disabled=true;store.set("forecast_refresh_cursor",batch.next);let checked=0;
     await mapPool(pending,2,async sym=>{
       try{await analyseSymbol(sym,{range:"2y",force:true});}catch(e){}
       checked++;if(status)status.textContent="Checked "+checked+" / "+pending.length+" listings; only complete matching bars settle outcomes.";
@@ -137,7 +153,7 @@ function fwBind(){
     if(view==="nexus")renderNexus();
   });
   $("fwExport")?.addEventListener("click",()=>{
-    const data=JSON.stringify({version:FW_VERSION,exportedAt:new Date().toISOString(),observations:fwLedger()},null,2);
+    const data=JSON.stringify({version:FW_VERSION,study:FW_STUDY_ID,exportedAt:new Date().toISOString(),observations:fwLedger()},null,2);
     const url=URL.createObjectURL(new Blob([data],{type:"application/json"})),a=document.createElement("a");
     a.href=url;a.download="stockscope-forward-observations.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
