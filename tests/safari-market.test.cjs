@@ -22,7 +22,7 @@ function app(fetch=()=>{throw Error("offline");}){
     fetchLinked=()=>new Promise(()=>{});
     paintResearch=r=>{$("researchOut").innerHTML=r.symbol;};
     globalThis.api={normalizeSymbol,historyPath,stockAnalysisListings,stockAnalysisBars,yahooBars,
-      rankListings,localSearch,fetchBars,hedgedRace,submitSearch,runResearch,relayCooldown,
+      parseCSV,rankListings,localSearch,fetchBars,hedgedRace,submitSearch,runResearch,relayCooldown,
       PRESETS,store,$,S,scanDiscover,linked,linkedHtml,researchListing,quoteTime,analyse,headlineSentiment,
       discover(mkt){view="discover";S.market=mkt;return renderDiscover();},
       leave(){view="plan";},scan(){return discoverResults;}};
@@ -398,4 +398,28 @@ test("funds only use news and social coverage and a cancelled lookup cannot over
   const pending=a.linked("SHOP.TO",stop.signal);
   stop.abort();
   await assert.rejects(pending,/superseded/);
+});
+
+test("price parser rejects conflicting duplicates and excludes invalid OHLC",()=>{
+ const a=app(),h=history(60);
+ h.data.push({...h.data[0],c:10.5});
+ assert.throws(()=>a.stockAnalysisBars(JSON.stringify(h),"ABC","2y"),/Conflicting daily bars/);
+ const x=history(60);x.data[0].c=20;
+ assert.equal(a.stockAnalysisBars(JSON.stringify(x),"ABC","2y").bars.length,59);
+});
+test("adjusted close is separate from quoted close in Yahoo and CSV",()=>{
+ const a=app(),data=yahoo("ABC",60);
+ data.chart.result[0].indicators.adjclose=[{adjclose:Array(60).fill(8)}];
+ const b=a.yahooBars(data,"ABC").bars[0];
+ assert.equal(b.close,11);assert.equal(b.adjClose,8);
+ const rows=a.parseCSV("Date,Adj Close,Open,High,Low,Close,Volume\n2024-01-02,8,10,12,9,11,30");
+ assert.equal(rows[0].close,11);assert.equal(rows[0].adjClose,8);
+ assert.equal(a.parseCSV("Date,Adj Close,Open,High,Low,Volume\n2024-01-02,8,10,12,9,30").length,0);
+});
+test("short requests do not downgrade a fresh long-history cache",async()=>{
+ const a=app(async url=>response(url,history(600)));
+ await a.fetchBars("ABC",{range:"2y",force:true});
+ await a.fetchBars("ABC",{range:"1y",force:true});
+ const b=a.store.get("bars_ABC",null);
+ assert.equal(b.range,"2y");assert.equal(b.bars.length,520);
 });

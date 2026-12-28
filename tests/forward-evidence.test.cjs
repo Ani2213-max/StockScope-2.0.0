@@ -36,3 +36,47 @@ test("browser app integration: forecast panel and ledger render frozen real-path
  env.testApp.fwAttach({...r,symbol:"OTHER",imported:true});assert.equal(env.testApp.fwLedger().length,1);
  env.testApp.fwAttach({...r,symbol:"OTHER",stale:true});assert.equal(env.testApp.fwLedger().length,1);
 });
+
+test("data/ledger safeguards preserve original price units and refuse mismatched sessions",()=>{
+ const now=Date.parse("2026-12-27T18:00:00Z"),DateMock=class extends Date{static now(){return now;}};
+ const env={Date:DateMock,recentHistory:()=>true,nxIsCA:()=>false,curOf:()=>"USD"};
+ vm.runInNewContext(fs.readFileSync(path.join(root,"research/forecast-v1.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"research/app-forward.js"),"utf8")+"\nglobalThis.guard={fwDataState,fwGuardedSettle,fwAdjustedSeries,fwCalibration};",env);
+ const g=env.guard,stock=[{date:"2026-12-24",open:100,high:103,low:98,close:102,adjClose:51,volume:200}],bench=stock.map(b=>({...b}));
+ const r={symbol:"AAPL",barsData:stock,benchBars:bench};
+ assert.equal(g.fwDataState(r),null);
+ assert.match(g.fwDataState({...r,benchBars:[{...bench[0],date:"2026-12-23"}]}),/do not match/);
+ assert.match(g.fwDataState({...r,stale:true}),/stale/);
+ const adj=g.fwAdjustedSeries(stock);assert.equal(adj[0].open,50);assert.equal(adj[0].close,51);assert.equal(adj[0].volume,200);assert.equal(stock[0].close,102);
+ assert.equal(g.fwAdjustedSeries([...stock,{...stock[0],adjClose:null}]),null);
+ assert.equal(g.fwAdjustedSeries([{...stock[0],openObserved:false}]),null);
+ const p={status:"pending",asOf:"2026-12-24",reference:204,benchmarkReference:102,version:"forward-v1"};
+ assert.equal(g.fwGuardedSettle(p,r,"2026-12-27").status,"review");
+ const done={...p,status:"settled"};assert.equal(g.fwGuardedSettle(done,r,"2026-12-27"),done);
+ const cal=g.fwCalibration([{version:"forward-v1",status:"settled",selected:true,win:false,probability:.65,asOf:p.asOf},{version:"forward-v1",status:"pending",selected:true,probability:.90}]);
+ assert.equal(cal.n,1);assert.equal(cal.dates,1);assert.equal(cal.estimated,.65);assert.equal(cal.observed,0);
+});
+
+test("provider adjustment-factor change quarantines an otherwise mature paper observation",()=>{
+ const env={};
+ vm.runInNewContext(fs.readFileSync(path.join(root,"research/forecast-v1.js"),"utf8")+"\n"+fs.readFileSync(path.join(root,"research/app-forward.js"),"utf8")+"\nglobalThis.settle=fwGuardedSettle;",env);
+ const stock=Array.from({length:20},(_,i)=>({date:"2026-12-"+String(i+1).padStart(2,"0"),open:100,close:100,adjClose:i<5?95:100,high:101,low:99,volume:100}));
+ const bench=stock.map(x=>({...x,adjClose:100}));
+ const p={status:"pending",version:"forward-v1",asOf:stock[0].date,issuedDay:stock[0].date,reference:100,benchmarkReference:100};
+ const q=env.settle(p,{barsData:stock,benchBars:bench},"2026-12-21");
+ assert.equal(q.status,"review");assert.match(q.reason,/adjusted factor/);
+ const normal=stock.map(x=>({...x,adjClose:100}));
+ assert.equal(env.settle(p,{barsData:normal,benchBars:bench},"2026-12-21").status,"settled");
+});
+
+test("GENESIS public scanner places NEXUS research watch above blocked higher coverage",()=>{
+ const script=html.split("<script>")[1].split("/* --- Init --- */")[0],db=new Map();
+ const env={localStorage:{getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)},document:{getElementById:()=>null},
+  navigator:{onLine:true},window:{},location:{hash:""},setTimeout,clearTimeout,URL,AbortController};
+ vm.runInNewContext(script+"\nglobalThis.rank={genAuthoritativeScan,nxAuthority};\n}",env);
+ const {genAuthoritativeScan,nxAuthority}=env.rank;
+ const bad={symbol:"ZZZ",coverage:100,linkedScore:99,bars:520,stale:true},good={symbol:"AAA",coverage:70,linkedScore:60,bars:520};
+ const rows=[{...bad,authority:nxAuthority(bad)},{...good,authority:nxAuthority(good)},{...good,authority:nxAuthority(good)}];
+ const scan=genAuthoritativeScan(rows);
+ assert.equal(scan.ranked.length,2);assert.equal(scan.ranked[0].symbol,"AAA");
+ assert.equal(scan.qualifying.length,0);
+});

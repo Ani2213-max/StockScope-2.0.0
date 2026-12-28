@@ -1021,14 +1021,15 @@ function parseCSV(text){
   const lines=text.trim().split(/\r?\n/).slice(0,20001);if(lines.length<2)return[];
   const head=lines[0].toLowerCase().split(/[,\t;]/).map(s=>s.trim().replace(/["']/g,""));
   const idx=n=>head.findIndex(h=>h.indexOf(n)>=0);
-  const di=Math.max(0,idx("date")),oi=idx("open"),hi=idx("high"),li=idx("low"),ci=idx("close"),vi=idx("vol");
+  const di=Math.max(0,idx("date")),oi=idx("open"),hi=idx("high"),li=idx("low"),ci=head.findIndex(h=>h==="close"),ai=head.findIndex(h=>/^(adj(?:usted)?[ _-]?close)$/.test(h)),vi=idx("vol");
+  if(ci<0)return[]; // Never mistake an adjusted-only CSV for actual close prices.
   const out=[];
   for(let i=1;i<lines.length;i++){
     const p=lines[i].split(/[,\t;]/).map(s=>s.trim().replace(/["$]/g,""));
     if(p.length<5)continue;
     const close=parseFloat(ci>=0?p[ci]:p[4]);if(!isFinite(close)||close<=0)continue;
     out.push({date:p[di],open:parseFloat(oi>=0?p[oi]:p[1])||close,openObserved:oi>=0&&Number.isFinite(parseFloat(p[oi]))&&parseFloat(p[oi])>0,high:parseFloat(hi>=0?p[hi]:p[2])||close,
-      low:parseFloat(li>=0?p[li]:p[3])||close,close:close,volume:parseFloat(vi>=0?p[vi]:p[5])||0});
+      low:parseFloat(li>=0?p[li]:p[3])||close,close:close,adjClose:ai>=0&&Number.isFinite(Number(p[ai]))&&Number(p[ai])>0?Number(p[ai]):null,volume:parseFloat(vi>=0?p[vi]:p[5])||0});
   }
   return out.sort((x,y)=>x.date<y.date?-1:1);
 }
@@ -1368,39 +1369,96 @@ function fwBenchmark(r){
   const sym=r?.symbol||"";
   return nxIsCA(sym)?(curOf(sym)==="CAD"?"XIU.TO":null):"SPY";
 }
+// This wrapper is evidence hygiene only. The frozen forward-v1 model is unchanged.
+function fwDataState(r,day=fwCalendarDay()){
+  if(!r||r.error)return "No usable price history.";
+  if(r.imported)return "Imported data is descriptive only; no prospective observation.";
+  if(r.stale||!recentHistory(r.barsData))return "Stock daily history is stale.";
+  if(!fwBenchmark(r)||r.symbol===fwBenchmark(r))return "No separate same-currency benchmark for this listing.";
+  if(!r.benchBars?.length||!recentHistory(r.benchBars))return "Fresh benchmark unavailable; retry Research.";
+  const stock=r.barsData.filter(b=>fwDay(b.date)&&b.date<day).at(-1);
+  const bench=r.benchBars.filter(b=>fwDay(b.date)&&b.date<day).at(-1);
+  if(!stock||!bench||stock.date!==bench.date)return "Latest completed stock and benchmark sessions do not match.";
+  return null;
+}
+function fwAdjCoverage(bars){
+  const rows=Array.isArray(bars)?bars:[],n=rows.filter(b=>Number.isFinite(b.adjClose)&&b.adjClose>0).length;
+  return {n,total:rows.length,status:n===0?"Not supplied":n===rows.length?"Supplied on every bar":"Partial — not used"};
+}
+// Only explicit adjusted close is used, and only for an independent research series.
+// Never replace the displayed quotes or silently mix raw and adjusted rows.
+function fwAdjustedSeries(bars){
+  if(!Array.isArray(bars)||!bars.length||fwAdjCoverage(bars).n!==bars.length)return null;
+  if(bars.some(b=>![b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0)||b.openObserved===false))return null;
+  const adjusted=bars.map(b=>{const f=b.adjClose/b.close;return {...b,open:b.open*f,high:b.high*f,low:b.low*f,close:b.adjClose};});
+  return adjusted.every(b=>[b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0))?adjusted:null;
+}
+function fwGuardedSettle(p,r,day){
+  if(p.status!=="pending")return p;
+  const old=r.barsData.find(b=>b.date===p.asOf),bench=r.benchBars.find(b=>b.date===p.asOf);
+  const changed=(value,reference)=>Number.isFinite(reference)&&reference>0&&Number.isFinite(value)&&Math.abs(value/reference-1)>.001;
+  // Providers can revise split-adjusted history. Do not silently score an observation on changed price units.
+  if(changed(old?.close,p.reference)||changed(bench?.close,p.benchmarkReference))
+    return {...p,status:"review",reason:"Signal-date close changed by >0.1%; price basis requires review"};
+  const outcome=fwSettle(p,r.barsData,r.benchBars,day);
+  if(outcome.status!=="settled")return outcome;
+  // A provider-supplied adjustment factor change is an action/revision warning.
+  // Partial coverage is disclosed; do not infer absent corporate actions.
+  const hasRevision=bars=>{
+    const segment=bars.filter(b=>b.date>=p.asOf&&b.date<=outcome.exitDate);
+    if(!segment.length||fwAdjCoverage(segment).n!==segment.length)return false;
+    return segment.some((b,i)=>i>0&&Math.abs((b.adjClose/b.close)/(segment[i-1].adjClose/segment[i-1].close)-1)>.001);
+  };
+  if(hasRevision(r.barsData)||hasRevision(r.benchBars))
+    return {...outcome,status:"review",reason:"Provider-adjusted factor changed within the observation; corporate action requires review"};
+  return outcome;
+}
+function fwCalibration(rows){
+  const valid=rows.filter(p=>p.version===FW_VERSION&&p.status==="settled"&&p.selected&&
+    typeof p.win==="boolean"&&Number.isFinite(p.probability)&&p.probability>=0&&p.probability<=1);
+  return {n:valid.length,dates:new Set(valid.map(p=>p.asOf)).size,estimated:valid.length?valid.reduce((s,p)=>s+p.probability,0)/valid.length:null,
+    observed:valid.length?valid.filter(p=>p.win).length/valid.length:null};
+}
 function fwAttach(r){
-  if(!r||r.error||r.imported||r.stale||!r.benchBars?.length||!fwBenchmark(r)||r.symbol===fwBenchmark(r)||
-     (typeof navigator!=="undefined"&&navigator.onLine===false))return;
-  try{if(OM.demo||GEN.demo)return;}catch(e){}
-  const day=fwCalendarDay(),f=fwForecast(r.barsData,r.benchBars,day);r.forward=f;
-  // History from a fallback snapshot, or a later quote rather than a completed session, cannot be recorded.
-  if(!f.available||!recentHistory(r.barsData)||!recentHistory(r.benchBars))return;
+  if(!r||r.error)return;
+  const day=fwCalendarDay(),reason=fwDataState(r,day);
+  if(reason||(typeof navigator!=="undefined"&&navigator.onLine===false)){
+    r.forward={available:false,reason:reason||"Offline; no prospective observation."};return;
+  }
+  try{if(OM.demo||GEN.demo){r.forward={available:false,reason:"Demo mode."};return;}}catch(e){}
+  const f=fwForecast(r.barsData,r.benchBars,day);r.forward=f;
+  if(!f.available)return;
   const benchmark=fwBenchmark(r),rows=fwLedger(),now=Date.now();
+  const benchmarkReference=r.benchBars.find(b=>b.date===f.asOf)?.close;
   let changed=false;
   const next=rows.map(p=>{if(p.symbol!==r.symbol||p.benchmark!==benchmark)return p;
-    const settled=fwSettle(p,r.barsData,r.benchBars,day);if(settled!==p)changed=true;return settled;});
+    const settled=fwGuardedSettle(p,r,day);if(settled!==p)changed=true;return settled;});
   const p=fwRecord(next,f,r.symbol,benchmark,now);
-  if(p){next.push(p);changed=true;}
+  if(p){next.push({...p,benchmarkReference});changed=true;}
   const ev=r.linked?.components?.find(c=>c.key==="insider")?.forwardEvent;
   const e=fwRecordEvent(next,f,ev,r.symbol,benchmark,now);
-  if(e){next.push(e);changed=true;}
+  if(e){next.push({...e,benchmarkReference});changed=true;}
   if(changed)fwWrite(next);
 }
 function fwResearchHtml(r){
   const f=r.forward,ev=r.linked?.components?.find(c=>c.key==="insider")?.forwardEvent;
   let h='<section class="panel"><p class="eyebrow">Forecast evidence · paper observation</p><h2 style="margin-top:0">Next 10 completed sessions</h2>'+
-    '<p><b>No validated directional forecast.</b> The fixed relative-strength challenger failed the separate 2003–2007 test (91 selected, 35.2% beat SPY after assumed costs). Model weight 0.</p>';
+    '<p><b>No validated directional forecast.</b> The fixed relative-strength challenger failed the separate 2003–2007 test (91 selected, 35.2% beat SPY after assumed costs). The later 2020–March 2024 replay also failed calibration (47.6% benchmark wins, 60.4% estimated; adjusted-price sensitivity underperformed SPY). Model weight 0.</p>';
   if(!f?.available)h+='<p class="muted">'+esc(f?.reason||"Fresh matching stock and benchmark history is required; retry Research if the benchmark did not arrive.")+'</p>';
   else{
     h+='<div class="kv"><span>Observed close</span><b>'+esc(f.asOf)+'</b></div><div class="kv"><span>63-session relative trend</span><b>'+esc(f.state)+'</b></div>'+
-      '<div class="kv"><span>Historical matched samples</span><b>'+f.n+' · '+f.review+' gap reviews</b></div>';
+      '<div class="kv"><span>Historical matched samples</span><b>'+f.n+' / 20 minimum · '+f.review+' gap reviews</b></div>';
+    if(f.n<20)h+='<p class="muted">Insufficient training samples for a prospective price observation.</p>';
+    h+='<p class="muted"><small>Historical sample requirement is not evidence of an edge. Conditional sample: '+f.conditionalN+' / 8 minimum.</small></p>';
     if(f.range)h+='<div class="grid2">'+
       '<div class="stat"><div class="k">Historical 10th percentile</div><div class="v">'+esc(pct(f.range[0]))+'</div></div>'+
       '<div class="stat"><div class="k">Historical median</div><div class="v">'+esc(pct(f.range[1]))+'</div></div>'+
       '<div class="stat"><div class="k">Historical 90th percentile</div><div class="v">'+esc(pct(f.range[2]))+'</div></div></div>'+
-      '<p class="muted"><small>Actual historical price moves after delayed paper entry; descriptive, not projected prices, stops, targets or profit probabilities. Dividend, FX and corporate-action completeness not verified.</small></p>';
+      '<p class="muted"><small>Actual historical price moves after delayed paper entry, excluding ' + f.review + ' gap-review outcomes; descriptive, not projected prices, stops, targets or profit probabilities. Dividend, FX and corporate-action completeness not verified.</small></p>';
     else h+='<p class="muted">Too few non-overlapping observations for a historical range.</p>';
   }
+  const adj=fwAdjCoverage(r.barsData);
+  h+='<div class="kv"><span>Daily bars / adjusted close</span><b>'+adj.total+' · '+esc(adj.status)+'</b></div><p class="muted"><small>Displayed prices and the frozen paper engine use the provider close, not an inferred adjusted series. Split/dividend completeness remains unverified.</small></p>';
   if(ev?.status==="cluster"){
     h+='<div class="kv"><span>Verified Form 4 research event</span><b>'+ev.owners.length+' distinct reported purchasers</b></div><p>Recorded for a prospective paper-only event study, not a buy recommendation.</p>'+
       ev.owners.map(o=>{const u=safeHref(o.url);return '<p><small>'+esc(o.owner)+' · filed '+esc(o.filed)+(u?' · <a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">SEC filing</a>':'')+'</small></p>';}).join("");
@@ -1411,11 +1469,14 @@ function fwResearchHtml(r){
 function fwLedgerHtml(){
   const rows=fwLedger(),p=rows.filter(x=>x.version===FW_VERSION),e=rows.filter(x=>x.version===FW_EVENT_VERSION);
   const done=rows.filter(x=>x.status==="settled"),eventDone=e.filter(x=>x.status==="settled"),clusters=eventDone.filter(x=>x.selected),controls=eventDone.filter(x=>!x.selected);
-  const m=fwMetrics(p),mean=a=>a.length?pct(a.reduce((s,x)=>s+x.excess,0)/a.length):"—";
+  const m=fwMetrics(p),cal=fwCalibration(p),mean=a=>a.length?pct(a.reduce((s,x)=>s+x.excess,0)/a.length):"—";
   return '<section class="panel"><p class="eyebrow">Prospective evidence · local paper lab</p><h2 style="margin-top:0">Measured, not guessed</h2>'+
     '<div class="kv"><span>Observed forecasts &amp; events</span><b>'+rows.length+' / '+FW_MAX+'</b></div>'+
     '<div class="kv"><span>Mature / pending / gap reviews</span><b>'+done.length+' / '+rows.filter(x=>x.status==="pending").length+' / '+rows.filter(x=>x.status!=="pending"&&x.status!=="settled").length+'</b></div>'+
     '<div class="kv"><span>Forecast Brier skill vs base rate</span><b>'+(m.skill===null?"Not measured":esc(pct(m.skill)))+'</b></div>'+
+    '<div class="kv"><span>Selected mature / distinct signal dates</span><b>'+cal.n+' / '+cal.dates+'</b></div>'+
+    '<div class="kv"><span>Estimated vs observed benchmark wins</span><b>'+(cal.n<20?"Insufficient sample":esc(pct(cal.estimated))+' / '+esc(pct(cal.observed)))+'</b></div>'+
+    '<p class="muted"><small>Calibration diagnostic only. Even 20 records do not establish a reliable future probability.</small></p>'+
     '<div class="kv"><span>Cluster vs control, mature observations</span><b>'+clusters.length+' / '+controls.length+'</b></div>'+
     '<div class="kv"><span>Mean net excess — cluster / control</span><b>'+esc(mean(clusters))+' / '+esc(mean(controls))+'</b></div>'+
     '<p class="muted"><small>Positive excess means beating the matched benchmark after an assumed 0.30% round-trip cost. Observational, price-only, no cash invested. Multiple securities share market sessions; counts are not independent.</small></p>'+
@@ -1548,13 +1609,14 @@ async function analyseSymbol(sym,opts){
   opts=opts||{};
   const cached=scanCache[sym];
   const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
-  if(!opts.force&&!offline&&cached&&(opts.range==="1y"||cached.range==="2y")&&Date.now()-(cached.cachedAt||0)<10*60000)return cached;
+  if(!opts.force&&!offline&&cached&&(opts.range==="1y"||cached.range==="2y")&&discFresh(cached.cachedAt,10*60000,Date.now())&&
+     (cached.symbol===fwBenchmark(cached)||cached.benchBars?.length&&fwDataState(cached)===null))return cached;
   const range=opts.range||"2y",benchSym=isCanadian(sym)?"XIU.TO":"SPY";
   const primary=opts.bars?Promise.resolve({bars:opts.bars,currency:curOf(sym),source:opts.source||"imported CSV",stale:!!opts.stale}):
     fetchBars(sym,{range,force:opts.force,onStep:opts.onStep,signal:opts.signal});
   // An optional benchmark must never hold up a good stock chart for a second retry cycle.
   const benchmark="benchmark" in opts?opts.benchmark:sym!==benchSym&&!opts.skipBench?
-    fetchBars(benchSym,{range}).then(d=>d.stale?null:d.bars).catch(()=>null):null;
+    fetchBars(benchSym,{range}).then(d=>!d.stale&&d.currency===curOf(benchSym)?d.bars:null).catch(()=>null):null;
   const data=await primary;
   if(opts.signal?.aborted)throw new Error("superseded");
   const bench=benchmark?await Promise.race([benchmark,new Promise(resolve=>setTimeout(()=>resolve(null),900))]):null;
@@ -1580,7 +1642,7 @@ async function scanMany(syms,opts){
   await mapPool(syms,opts.concurrency||2,async sym=>{
     if(opts.isCancelled&&opts.isCancelled())return{symbol:sym,error:"cancelled"};
     if(opts.onProgress)opts.onProgress(sym);
-    try{return await analyseSymbol(sym,{range:opts.range||"1y",force:opts.force,signal:opts.signal});}
+    try{return await analyseSymbol(sym,{range:opts.range||"2y",force:opts.force,signal:opts.signal});}
     catch(e){return{symbol:sym,error:e.message};}
   },(res,i,done,total)=>{
     results[i]=res;
@@ -1635,7 +1697,10 @@ function validHistory(rows){
     const t=Date.parse(b.date);
     if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==b.date)continue;
     if(![b.open,b.high,b.low,b.close].every(x=>Number.isFinite(x)&&x>0)||
-       b.low>b.high||!Number.isFinite(b.volume)||b.volume<0)continue;
+       b.low>Math.min(b.open,b.close)||b.high<Math.max(b.open,b.close)||!Number.isFinite(b.volume)||b.volume<0)continue;
+    const prior=days.get(b.date);
+    if(prior&&["open","high","low","close","volume","adjClose","openObserved"].some(k=>prior[k]!==b[k]))
+      throw new Error("Conflicting daily bars on "+b.date);
     days.set(b.date,b);
   }
   const bars=Array.from(days.values()).sort((a,b)=>a.date.localeCompare(b.date));
@@ -1659,11 +1724,12 @@ function yahooBars(json,sym){
   if(!r||!Array.isArray(r.timestamp)||!q?.close)throw new Error("No Yahoo history");
   if(r.meta?.symbol&&r.meta.symbol.toUpperCase()!==sym)throw new Error("Wrong listing");
   if(r.meta?.currency&&r.meta.currency!==curOf(sym))throw new Error("Wrong currency");
+  const adjusted=r.indicators?.adjclose?.[0]?.adjclose;
   const rows=r.timestamp.map((ts,i)=>{
     const d=new Date(ts*1000),close=q.close[i];
     if(!ts||!Number.isFinite(+d)||close==null)return null;
     return{date:d.toISOString().slice(0,10),open:q.open?.[i]??close,openObserved:Number.isFinite(q.open?.[i])&&q.open[i]>0,high:q.high?.[i]??close,
-      low:q.low?.[i]??close,close,volume:q.volume?.[i]??0};
+      low:q.low?.[i]??close,close,adjClose:Number.isFinite(adjusted?.[i])&&adjusted[i]>0?adjusted[i]:null,volume:q.volume?.[i]??0};
   });
   return{bars:validHistory(rows),currency:curOf(sym)};
 }
@@ -1764,13 +1830,15 @@ async function fetchBarsInner(sym,range,opts){
     currency:curOf(sym),historyAt:cached.ts,source:(stale?"Saved history":"Cached")+" · "+(cached.source||"daily bars")+
       " · "+(cached.savedAt||"earlier"),stale});
   if(usable&&typeof navigator!=="undefined"&&navigator.onLine===false)return fromCache(true);
-  if(!opts.force&&usable&&Date.now()-cached.ts<25*60000&&recentHistory(cached.bars)&&
+  if(!opts.force&&usable&&discFresh(cached.ts,25*60000,Date.now())&&recentHistory(cached.bars)&&
      (range==="1y"||cached.range===range))return fromCache(false);
   if(opts.onStep)opts.onStep("Loading daily prices for "+sym+"…");
   try{
     const out=await hedgedRace(priceRoutes(sym,range),1700,opts.signal,11000);
     const data={...out.value,source:out.name,stale:false};
-    store.set("bars_"+sym,{...data,range,ts:Date.now(),savedAt:new Date().toLocaleString()});
+    const existing=store.get("bars_"+sym,null);
+    if(!(range==="1y"&&existing?.range==="2y"&&recentHistory(existing.bars)&&discFresh(existing.ts,25*60000,Date.now())))
+      store.set("bars_"+sym,{...data,range,ts:Date.now(),savedAt:new Date().toLocaleString()});
     return data;
   }catch(e){
     if(opts.signal?.aborted)throw e;
@@ -3121,15 +3189,15 @@ async function scanDiscover(mkt,mode="resume"){
     if(mode==="refresh")delete scanCache[sym];
     const cached=scanCache[sym];
     const previous=mode==="retry"&&discoverResults?.mkt===mkt?discoverResults.rows.get(sym):null;
-    const r=previous||(cached&&now-cached.cachedAt<5*60000?cached:null);
-    if(r&&!r.error&&discPriceFresh(r,now))acceptDaily(scan,r);
+    const r=previous||(cached&&discFresh(cached.cachedAt,5*60000,now)?cached:null);
+    if(r&&!r.error&&r.range==="2y"&&discPriceFresh(r,now))acceptDaily(scan,r);
     else pending.push(sym);
   }
   discoverResults=scan;
   const cancelled=()=>!currentDiscover(scan);
   paintPicks();queueDiscover(scan);
   if(!pending.length)return;
-  await scanMany(pending,{concurrency:NX_BUDGET.concurrent,range:"1y",force:mode!=="resume",isCancelled:cancelled,signal:scan.controller.signal,
+  await scanMany(pending,{concurrency:NX_BUDGET.concurrent,range:"2y",force:mode!=="resume",isCancelled:cancelled,signal:scan.controller.signal,
     onResult:(result,index)=>{
       if(cancelled())return;
       acceptDaily(scan,{...result,symbol:pending[index]});
@@ -3965,10 +4033,10 @@ async function updateResearch(r,signal,force){
   const retry=$("retryResearch");
   if(retry){retry.disabled=true;retry.textContent="Checking sources…";}
   try{
-    const benchTask=r.benchBars?Promise.resolve(r.benchBars):fwBenchmark(r)&&r.symbol!==fwBenchmark(r)?fetchBars(fwBenchmark(r),{range:"2y",signal}).then(d=>d.stale?null:d.bars).catch(()=>null):Promise.resolve(null);
+    const benchTask=r.benchBars?Promise.resolve(r.benchBars):fwBenchmark(r)&&r.symbol!==fwBenchmark(r)?fetchBars(fwBenchmark(r),{range:"2y",signal}).then(d=>!d.stale&&d.currency===curOf(fwBenchmark(r))?d.bars:null).catch(()=>null):Promise.resolve(null);
     const [linked,bench]=await Promise.all([fetchLinked(r.symbol,signal,force),benchTask]);
     if(signal.aborted)return;
-    const updated=await analyseSymbol(r.symbol,{bars:r.barsData,source:r.source,stale:r.stale,historyAt:r.historyAt,
+    const updated=await analyseSymbol(r.symbol,{bars:r.barsData,source:r.source,range:r.range,stale:r.stale,historyAt:r.historyAt,
       force:true,linked,benchmark:bench,imported:r.imported,signal});
     if(signal.aborted)return;
     const y=window.scrollY;
@@ -4959,7 +5027,7 @@ async function omEnsureTracked(limit){
   const syms=omTracked().slice(0,limit||8);
   if(!syms.length||OM.demo)return syms;
   const missing=syms.filter(s=>!OM.results[s]);
-  if(missing.length)await scanMany(missing,{concurrency:2,range:"1y"});
+  if(missing.length)await scanMany(missing,{concurrency:2,range:"2y"});
   return syms;
 }
 function renderOmegaCommand(){
@@ -5544,6 +5612,14 @@ function genScannerRows(){
   return omKnownResults().map(r=>{
     const linked=OM.linked[r.symbol]||r.linked||null;
     const c=gCandidateFromLive(r,linked,GEN.vault);c.killSwitch=GEN.control.killSwitch;c.authority=nxForResult(r,linked);return c;});}
+function genAuthoritativeScan(rows){
+  // Keep the frozen GENESIS core intact. The public scanner is ordered exclusively by NEXUS.
+  const unique=new Map();
+  for(const r of rows)if(r.authority&&!unique.has(r.symbol))unique.set(r.symbol,r);
+  const scan=gScan([...unique.values()]);
+  scan.ranked.sort((a,b)=>nxRank(unique.get(b.symbol)?.authority)-nxRank(unique.get(a.symbol)?.authority)||a.symbol.localeCompare(b.symbol));
+  return scan;
+}
 function genVotesHtml(c){
   return gVotes(c).map(v=>'<div class="gen-row"><span><b>'+esc(v.name)+'</b> <span class="om-badge">'+
    esc(v.status)+'</span><br><span class="muted">'+esc(v.why)+'</span><br><span class="gen-metric">metric: '+
@@ -5560,7 +5636,8 @@ function renderGenesis(){
   const sym=GEN.sym||OM.lastSym||"";
   const ctx=sym?genCandidateFor(sym):{candidate:Object.assign(gCandidateFromLive({symbol:"—"},null,GEN.vault),
     {killSwitch:GEN.control.killSwitch}),result:null,linked:null};
-  const c=ctx.candidate,d=gDecision(c),scan=gScan(genScannerRows());
+  const c=ctx.candidate,d=gDecision(c),scan=genAuthoritativeScan(genScannerRows());
+  const authority=ctx.result?nxForResult(ctx.result,ctx.linked):null,verdict=authority?.verdict||d.verdict;
   const vault=gVaultComplete(GEN.vault);
   const price=ctx.result?ctx.result.price:null;
   const size=price?gSize({cashCAD:GEN.vault.cashCAD,
@@ -5582,8 +5659,8 @@ function renderGenesis(){
    '<form id="genForm"><label><b>Ticker (e.g. NVDA, SHOP.TO, RY.TO)</b>'+
    '<input id="genSym" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" value="'+esc(sym)+'" placeholder="NVDA"></label>'+
    '<button type="submit" class="primary wide">Fetch live research</button></form>'+
-   '<div class="gen-verdict '+(d.verdict.indexOf("NO ")===0?"gen-no":"gen-ok")+'">'+esc(ctx.result?nxForResult(ctx.result,ctx.linked).verdict:d.verdict)+'</div>'+
-   '<p>'+esc(sym?sym+": ":"")+esc(d.reasons.join(" "))+'</p><p class="muted">'+esc(d.note)+'</p>'+
+   '<div class="gen-verdict '+(authority?.execution==="BLOCKED"||d.verdict.indexOf("NO ")===0?"gen-no":"gen-ok")+'">'+esc(verdict)+'</div>'+
+   '<p>'+esc(sym?sym+": ":"")+esc((authority?.reasons||d.reasons).join(" "))+'</p><p class="muted">NEXUS is the single verdict authority; legacy services below are unvalidated research context.</p>'+
    '<div class="kv"><span>Bars / coverage / linked</span><b>'+(c.bars===null?"unavailable":c.bars)+
     ' / '+(c.coverage===null?"unavailable":Math.round(c.coverage)+"%")+
     ' / '+(c.linkedScore===null?"unavailable":Math.round(c.linkedScore))+'</b></div>'+
@@ -5591,7 +5668,7 @@ function renderGenesis(){
    (ctx.result?'<div class="kv"><span>Price</span><b>'+esc(money(ctx.result.price,curOf(sym)))+
      (ctx.result.stale?" · STALE/snapshot":"")+' · '+esc(ctx.result.date||"")+'</b></div>':"")+
    '</section>'+
-   '<section class="panel"><h2 style="margin-top:0">9 services — measurable outputs</h2>'+genVotesHtml(c)+'</section>'+
+   '<section class="panel"><h2 style="margin-top:0">9 legacy review services — unvalidated context</h2>'+genVotesHtml(c)+'</section>'+
    '<section class="panel"><h2 style="margin-top:0">Institutional / news coverage'+(sym?" — "+esc(sym):"")+'</h2>'+
     genCoverageHtml(ctx.linked,sym)+'</section>'+
    '<section class="panel"><h2 style="margin-top:0">RADAR scanner — loaded real names</h2>'+
@@ -5601,17 +5678,17 @@ function renderGenesis(){
       esc(x.verdict)+'</span></div>').join(""):
      '<p class="muted">No real names loaded yet. Run Discover or fetch a ticker above — empty is labelled, never filled with demo rows.</p>')+
     (scan.alternatives.length?'<p><b>Alternatives:</b></p>'+scan.alternatives.map(a=>'<p class="muted">• '+esc(a)+'</p>').join(""):"")+
-    '<p class="muted"><small>'+esc(scan.note)+' Ranked by coverage/linked evidence, never by failed score.</small></p>'+
+    '<p class="muted"><small>'+esc(scan.note)+' Ranked by NEXUS evidence tier and coverage, never by failed score.</small></p>'+
     '<button type="button" class="wide" id="genDiscover">Run Discover (61 CA + 80 US) →</button></section>'+
    '<section class="panel"><h2 style="margin-top:0">VAULT — complete profile (this phone only)</h2>'+
-    '<p class="muted">Stored in localStorage only, never uploaded. Export under Control.</p>'+
+    '<p class="muted">Stored in localStorage only, never uploaded. Export under Control. The cash allocation calculator is not a NAV or holdings-aware risk limit; no continuous drawdown measurement or automatic exit is active.</p>'+
     '<form id="genVaultForm"><div class="om-formgrid">'+
     f("cashCAD","Cash CAD",GEN.vault.cashCAD)+f("monthlyCAD","Monthly contribution CAD",GEN.vault.monthlyCAD)+
     f("months","Horizon months",GEN.vault.months,"1")+f("goalCAD","Goal CAD",GEN.vault.goalCAD)+
     f("incomeCAD","Monthly income CAD",GEN.vault.incomeCAD)+f("expensesCAD","Monthly expenses CAD",GEN.vault.expensesCAD)+
     f("debtCAD","Debt CAD",GEN.vault.debtCAD)+f("holdingsCAD","Holdings value CAD",GEN.vault.holdingsCAD)+
-    f("maxPositionPct","Max position % (SENTINEL)",GEN.vault.maxPositionPct)+
-    f("maxDrawdownPct","Max paper drawdown % (SENTINEL)",GEN.vault.maxDrawdownPct)+
+    f("maxPositionPct","Illustrative cash allocation cap %",GEN.vault.maxPositionPct)+
+    f("maxDrawdownPct","Requested drawdown limit % (not monitored)",GEN.vault.maxDrawdownPct)+
     f("fx","FX CAD per 1 USD",GEN.vault.fx,"0.01")+
     '</div><button type="submit" class="primary wide">Save VAULT on this phone</button></form>'+
     '<div class="kv"><span>Contributed over '+vault.months+' mo</span><b>C$'+fmt(vault.contributedCAD)+'</b></div>'+
@@ -5627,7 +5704,7 @@ function renderGenesis(){
     '<p class="warn">'+esc(vault.note)+'</p></section>'+
    '<section class="panel"><h2 style="margin-top:0">Paper lab — frozen, prospective</h2>'+
     '<p>Start <b>'+GENESIS_PAPER_START_UTC+'</b> · elapsed <b>'+gElapsedDays()+
-    ' days</b> (computed, never backfilled). Five frozen portfolios, $1,000 CAD paper each:</p>'+
+    ' days</b> (computed, never backfilled). Five frozen portfolio labels, $1,000 CAD nominal cash each. This phone records cash decisions only, not executed strategies or marked-to-market NAV:</p>'+
     gPaperPortfolios().map(p=>'<div class="gen-row"><span><b>'+esc(p.name)+'</b><br><span class="muted">'+
       esc(p.frozenVersion)+'</span></span><span>C$'+fmt(p.cashCAD)+' paper</span></div>').join("")+
     '<p class="muted">Phone ledger entries: '+GEN.ledger.length+' · verify: '+(ver.ok?"OK":"FAILED at "+ver.at)+

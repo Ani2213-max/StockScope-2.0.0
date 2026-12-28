@@ -49,7 +49,7 @@ function app(){
     for(const [key,t] of [...timers])if(t.due<=ts&&timers.delete(key))t.fn();
   }
   function result(sym="ABC",bars=fixture()){
-    return {...a.analyseDaily(sym,bars,bars,null),source:"Fixture",benchBars:bars,cachedAt:ts,linked:null,stale:false};
+    return {...a.analyseDaily(sym,bars,bars,null),source:"Fixture",range:"2y",benchBars:bars,cachedAt:ts,linked:null,stale:false};
   }
   return {...a,result,advance,network,document:ctx.document,navigator:ctx.navigator};
 }
