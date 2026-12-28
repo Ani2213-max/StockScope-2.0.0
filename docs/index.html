@@ -246,6 +246,17 @@ html[data-genesis-theme="light"] input,html[data-genesis-theme="light"] select{b
 #mpRange button{min-width:34px}
 #mpRange button[aria-pressed="true"]{background:var(--panel2);color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
 #mpGraph{width:100%;height:254px;position:relative}
+.history-plot{display:block;width:100%;height:auto;max-height:330px;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.history-dates{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.78rem;margin-top:4px}
+.history-caption{font-size:.82rem;color:var(--muted);margin:8px 0}
+.plan-levels{list-style:none;padding:0;margin:10px 0}
+.plan-levels li{display:grid;grid-template-columns:14px minmax(0,1fr) minmax(0,auto);align-items:center;gap:8px;min-height:32px;border-bottom:1px solid var(--line);padding:5px 0;font-size:.875rem}
+.plan-levels li:last-child{border-bottom:none}
+.plan-levels b{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.plan-swatch{width:12px;height:3px;border-radius:2px;background:var(--level)}
+.plan-swatch.band{height:10px;opacity:.65}
+#mpFallback{margin-top:8px}
+#mpMode{font-size:.82rem;margin-top:4px;min-height:44px}
 #mpTools{margin:6px 0;border-block:1px solid var(--line);align-items:center}
 #mpTools button{color:var(--ink);font-size:.8rem;min-width:60px}
 #mpTools select{font-size:16px;flex:1.5;padding:4px;margin:4px 0;max-width:170px;border-color:var(--line)}
@@ -581,7 +592,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 /* NEXUS authority (pure): MUST live outside the if(document) app block;
    analyse() below calls nxAuthority. Block-scoping it broke every
    Research/Discover analysis at 3ffaed3 (ReferenceError). */
-const NEXUS_VERSION="nexus-6 · measured forward evidence";
+const NEXUS_VERSION="nexus-6.1 · mobile charts";
 /* BEGIN FORECAST_V1 — pure, deterministic, testable. See research/FORECAST_PROTOCOL.md. */
 const FW_VERSION="forward-v1",FW_EVENT_VERSION="form4-cluster-v1";
 const FW_HORIZON=10,FW_LAG=2,FW_LOOKBACK=63,FW_STEP=12,FW_COST=.003,FW_MAX=2000;
@@ -2118,7 +2129,7 @@ function createPlot(node,legend,intraday,style,study,precision){
   const clock=t=>tradeClock.format(t*1000).slice(0,5);
   node.style.height=study==="none"?"254px":"334px";
   const chart=L.createChart(node,{
-    autoSize:true,layout:{background:{type:"solid",color:color("panel")},textColor:color("muted"),
+    autoSize:true,width:Math.max(1,node.clientWidth),height:node.clientHeight||254,layout:{background:{type:"solid",color:color("panel")},textColor:color("muted"),
       fontSize:11,attributionLogo:true},grid:{vertLines:{visible:false},horzLines:{color:line}},
     rightPriceScale:{borderVisible:false,scaleMargins:{top:.09,bottom:.26}},
     timeScale:{borderColor:line,timeVisible:intraday,secondsVisible:false,minBarSpacing:.25,rightOffset:2,
@@ -2192,7 +2203,7 @@ function makePanel(host,sym,imported){
     '<small id="mpSource"></small><div id="mpRange" role="group" aria-label="Candle interval or daily range">'+
     ranges.map(([key,label])=>'<button type="button" data-span="'+key+'">'+label+'</button>').join("")+'</div>'+
     '<div id="mpGraph" role="group" aria-label="Interactive chart. Drag to pan, pinch to zoom."></div>'+
-    '<div id="mpEmpty" role="status"></div><canvas class="chart" hidden id="mpFallback"></canvas>'+
+    '<div id="mpEmpty" role="status"></div><div hidden id="mpFallback" role="group" aria-label="Price history fallback"></div><button type="button" class="link" hidden id="mpMode">Simple chart</button>'+
     '<div id="mpTools"><button type="button" id="mpStyle">Line</button>'+
     '<select id="mpStudy" aria-label="Indicator pane"><option value="none">Indicators</option>'+
     '<option value="rsi">RSI 14</option><option value="macd">MACD</option></select>'+
@@ -2209,8 +2220,8 @@ function makePanel(host,sym,imported){
     '<p>1m uses trades received while connected. The first minute and any gaps may be incomplete. 5m uses received trades when available, otherwise delayed Yahoo bars via public relays. Longer ranges use daily history. Displayed trades never change the daily research score.</p>'+
     '<p><a target="_blank" rel="noopener noreferrer" href="https://www.tradingview.com/">TradingView Lightweight Charts™</a><br>Copyright (с) 2025 TradingView, Inc. · v5.4.0 © 2026 TradingView, Inc.</p></details></section>';
   let result=null,loading=true,span=String(researchRange),style="candles",study="none",observed=false;
-  let plot=null,renderKey="",lastData="",dayRows=[],dayMessage="",timer=0,ctl=null,paused=false,chosen=false;
-  const graph=$("mpGraph"),empty=$("mpEmpty"),legend=$("mpLegend"),fallback=$("mpFallback");
+  let plot=null,renderKey="",lastData="",dayRows=[],dayMessage="",timer=0,ctl=null,paused=false,chosen=false,simple=false;
+  const graph=$("mpGraph"),empty=$("mpEmpty"),legend=$("mpLegend"),fallback=$("mpFallback"),mode=$("mpMode");
   const disposePlot=()=>{plot?.remove();plot=null;renderKey=lastData="";};
   function stopDay(){clearTimeout(timer);ctl?.abort();ctl=null;}
   async function loadDay(){
@@ -2278,19 +2289,27 @@ function makePanel(host,sym,imported){
       book?.minutes.length?"Daily · latest candle includes observed trades. Volume may be partial.":
       imported?"Daily · imported data":result?.stale?"Saved daily history · may be out of date":isCanadian(sym)?"Daily · Canadian prices are delayed":"Daily candles · delayed history";
     $("mpNote").textContent=note;
-    const key=[range,five?"trades":"history",style,study,price<1?4:2].join("/");
+    const key=[range,five?"trades":"history",style,study,price<1?4:2,simple&&!intra?"simple":"interactive"].join("/");
     const stamp=[key,daily.length,last?.date,book?.day,book?.last?.ts,book?.minutes.at(-1)?.volume,book?.last?.price,
       d?.time,d?.close,d?.volume].join("/");
     if(!force&&lastData===stamp)return;
     const rows=five?fiveMinuteBars(book.minutes):minute?book?.minutes||[]:delayed?dayRows:dailyPlot(daily,book);
     if(!rows.length){
-      disposePlot();graph.hidden=fallback.hidden=$("mpTools").hidden=true;empty.hidden=false;
+      disposePlot();graph.hidden=fallback.hidden=$("mpTools").hidden=mode.hidden=true;empty.hidden=false;
       legend.textContent="";
       empty.textContent=minute?(prices.enabled?"Waiting for a new trade. Try 3M for daily history.":"Connect Finnhub below to start 1-minute candles."):
         delayed?(dayMessage||"No delayed bars available offline."):loading?"Loading history…":"No daily candles. Try 5m or another listing.";
       return;
     }
     empty.hidden=fallback.hidden=true;
+    mode.hidden=intra||!result;
+    mode.textContent=simple?"Interactive chart":"Simple chart";
+    if(simple&&!intra&&result){
+      disposePlot();graph.hidden=$("mpTools").hidden=true;
+      fallback.innerHTML=nxHistoryPlot(result,+range,false);fallback.hidden=false;
+      legend.textContent="Observed daily chart · no live or invented candles";
+      lastData=stamp;return;
+    }
     try{
       graph.hidden=$("mpTools").hidden=false;
       if(!plot||renderKey!==key){
@@ -2304,7 +2323,7 @@ function makePanel(host,sym,imported){
     }catch{
       disposePlot();graph.hidden=$("mpTools").hidden=true;
       legend.textContent="Interactive chart unavailable.";
-      if(result&&!intra){fallback.hidden=false;drawChart(fallback,result,+range,false);}
+      if(result&&!intra){simple=true;mode.hidden=false;mode.textContent="Interactive chart";fallback.innerHTML=nxHistoryPlot(result,+range,false);fallback.hidden=false;}
       else{empty.hidden=false;empty.textContent="Chart unavailable. See the latest price above.";}
     }
   }
@@ -2314,6 +2333,7 @@ function makePanel(host,sym,imported){
     if(span==="day"&&!observed)loadDay();
     refresh(true);
   });
+  mode.onclick=()=>{simple=!simple;refresh(true);};
   $("mpStyle").onclick=e=>{style=style==="line"?"candles":"line";e.currentTarget.textContent=style==="line"?"Candles":"Line";refresh(true);};
   $("mpStudy").onchange=e=>{study=e.target.value;refresh(true);};
   $("mpFit").onclick=()=>{if(plot)refresh(true);};
@@ -2401,22 +2421,76 @@ function nxHtml(r,linked){
    ' UTC · expires '+esc(a.expiresAt.slice(11,16))+' UTC'+(a.expired?" · EXPIRED — refresh":"")+
    ' · Paper only, untested, not advice.</small></p></section>';
 }
+/* Responsive SVG: no canvas, external library, or fixed-width text labels.
+   Only valid observed OHLC candles; unknown history must stay unknown. */
+function nxHistoryRows(r,limit){
+  const days=new Map();
+  for(const v of Array.isArray(r?.barsData)?r.barsData:[]){
+    if(!v||typeof v.date!=="string"||!fwDay(v.date)||
+      ![v.open,v.high,v.low,v.close].every(n=>Number.isFinite(n)&&n>0)||
+      v.high<Math.max(v.open,v.close,v.low)||v.low>Math.min(v.open,v.close))continue;
+    if(days.has(v.date)){days.set(v.date,null);continue;}
+    days.set(v.date,v);
+  }
+  return [...days.values()].filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date)).slice(-limit);
+}
+function nxAxisValue(v){
+  if(v>=1e9)return Number((v/1e9).toPrecision(3))+"B";
+  if(v>=1e6)return Number((v/1e6).toPrecision(3))+"M";
+  if(v>=1000)return Number((v/1000).toPrecision(3))+"k";
+  if(v>=1)return v.toFixed(v>=100?1:2);
+  if(v>=.001)return Number(v.toPrecision(3)).toString();
+  return v.toExponential(1);
+}
+function nxHistoryPlot(r,limit=42,showLevels=false){
+  const data=nxHistoryRows(r,Math.max(1,Math.min(520,Number(limit)||42))),p=r?.plan||{};
+  const cur=curOf(r?.symbol||"");
+  if(!data.length)return '<p class="history-caption" role="status">Daily price history unavailable. No candles can be drawn.</p>';
+  const valid=n=>Number.isFinite(n)&&n>0;
+  const levels=showLevels?[p.stop,p.zoneLow,p.zoneHigh,p.target1,p.target2,r.price].filter(valid):[];
+  const vals=data.flatMap(b=>[b.low,b.high]).concat(levels);
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  const pad=(hi-lo)*.08||hi*.04||.01;lo=Math.max(0,lo-pad);hi+=pad;
+  const W=320,H=242,left=8,right=258,top=12,bottom=226;
+  const step=(right-left)/data.length,cw=Math.max(.32,Math.min(11,step*.67));
+  const y=v=>top+(hi-v)/(hi-lo)*(bottom-top),x=i=>left+step*(i+.5),n=v=>v.toFixed(2);
+  const line=(v,color,dash="")=>valid(v)?'<line x1="'+left+'" x2="'+right+'" y1="'+n(y(v))+'" y2="'+n(y(v))+'" stroke="'+color+'" stroke-width="1.3" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>':"";
+  let svg='<svg class="history-plot" viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(r.symbol)+' observed daily candlesticks, '+data.length+' sessions, '+esc(cur)+'">'+
+    '<title>'+esc(r.symbol)+' observed OHLC price history</title>';
+  for(let i=0;i<5;i++){
+    const v=hi-(hi-lo)*i/4,yy=y(v);
+    svg+='<line x1="'+left+'" x2="'+right+'" y1="'+n(yy)+'" y2="'+n(yy)+'" stroke="var(--line)" stroke-width="1"/>'+
+      '<text x="314" y="'+n(yy+4)+'" text-anchor="end" font-size="11" fill="var(--muted)">'+esc(nxAxisValue(v))+'</text>';
+  }
+  if(showLevels){
+    if(valid(p.zoneLow)&&valid(p.zoneHigh)){
+      const a=y(Math.max(p.zoneLow,p.zoneHigh)),b=y(Math.min(p.zoneLow,p.zoneHigh));
+      svg+='<rect x="'+left+'" y="'+n(a)+'" width="'+(right-left)+'" height="'+n(Math.max(1,b-a))+'" fill="var(--mint)" opacity=".14"/>';
+    }
+    svg+=line(p.target2,"#85bfff","5 4")+line(p.target1,"var(--mint)","5 4")+line(p.stop,"var(--coral)","5 4")+line(r.price,"var(--amber)","2 3");
+  }
+  for(let i=0;i<data.length;i++){
+    const c=data[i],col=c.close>=c.open?"var(--mint)":"var(--coral)",cx=x(i),o=y(c.open),cl=y(c.close);
+    svg+='<g class="history-candle" data-date="'+esc(c.date)+'"><title>'+esc(c.date+' · Open '+money(c.open,cur)+' · High '+money(c.high,cur)+' · Low '+money(c.low,cur)+' · Close '+money(c.close,cur))+'</title>'+
+      '<line x1="'+n(cx)+'" x2="'+n(cx)+'" y1="'+n(y(c.high))+'" y2="'+n(y(c.low))+'" stroke="'+col+'" stroke-width=".85"/>'+
+      '<rect x="'+n(cx-cw/2)+'" y="'+n(Math.min(o,cl))+'" width="'+n(cw)+'" height="'+n(Math.max(1,Math.abs(o-cl)))+'" fill="'+col+'"/></g>';
+  }
+  return svg+'</svg><div class="history-dates"><span>'+esc(data[0].date)+'</span><span>'+esc(data.at(-1).date)+'</span></div>'+
+    '<p class="history-caption">'+data.length+' observed daily sessions · '+esc(cur)+' · '+(r.imported?'Imported data':r.stale?'Saved history · stale':'Delayed daily history')+(r.source?' · '+esc(r.source):'')+'</p>';
+}
 function nxPlanSvg(r){
   if(!r||!r.plan)return "";
-  const p=r.plan,cur=curOf(r.symbol);
-  const vals=[p.stop,p.zoneLow,p.zoneHigh,r.price,p.target1,p.target2].filter(x=>x>0);
-  const lo=Math.min(...vals)*0.99,hi=Math.max(...vals)*1.01,W=340,H=190,pad=8;
-  const y=v=>pad+(hi-v)/(hi-lo)*(H-2*pad);
-  const band=(a,b,fill,label)=>'<rect x="70" y="'+y(Math.max(a,b)).toFixed(1)+'" width="180" height="'+Math.max(3,Math.abs(y(a)-y(b))).toFixed(1)+'" fill="'+fill+'" opacity="0.35"/><text x="255" y="'+(y((a+b)/2)+4).toFixed(1)+'" font-size="11" fill="currentColor">'+label+'</text>';
-  const line=(v,color,label,dash)=>'<line x1="70" x2="250" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'" stroke="'+color+'" stroke-width="2" '+(dash?'stroke-dasharray="5 4"':"")+'/><text x="255" y="'+(y(v)+4).toFixed(1)+'" font-size="11" fill="currentColor">'+label+' '+esc(money(v,cur))+'</text>';
-  return '<section class="panel" aria-label="Hypothetical trading plan chart"><h2 style="margin-top:0">Visual trading plan — hypothetical</h2>'+
-   '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Hypothetical plan: entry zone, target 1, target 2 and invalidation for '+esc(r.symbol)+'">'+
-   band(p.zoneLow,p.zoneHigh,"#2fbf71","Entry zone")+line(p.target2,"#7cc7ff","Target 2",true)+
-   line(p.target1,"#2fbf71","Target 1",true)+line(r.price,"#f5c542","Last",false)+
-   line(p.stop,"#ff6b6b","Invalidation",true)+'</svg>'+
-   '<p class="muted"><small>Hypothetical paper plan only — zones are arithmetic from delayed bars, not a prediction or advice. '+
-   'Entry '+esc(money(p.zoneLow,cur))+'–'+esc(money(p.zoneHigh,cur))+' · Target 1 '+esc(money(p.target1,cur))+
-   ' · Target 2 '+esc(money(p.target2,cur))+' · Invalidation below '+esc(money(p.stop,cur))+'.</small></p></section>';
+  const p=r.plan,cur=curOf(r.symbol),valid=n=>Number.isFinite(n)&&n>0;
+  const amount=v=>valid(v)?money(v,cur):"Unavailable";
+  const level=(name,value,color,band=false)=>'<li><span aria-hidden="true" class="plan-swatch'+(band?' band':'')+'" style="--level:'+color+'"></span><span>'+name+'</span><b>'+esc(value)+'</b></li>';
+  return '<section class="panel" aria-label="Historical price chart and hypothetical trading levels"><h2 style="margin-top:0">Price history &amp; hypothetical levels</h2>'+
+    nxHistoryPlot(r,42,true)+
+    '<ul class="plan-levels" aria-label="Hypothetical price levels">'+
+    level("Target 2",amount(p.target2),"#85bfff")+level("Target 1",amount(p.target1),"var(--mint)")+
+    level("Last research close",amount(r.price),"var(--amber)")+
+    level("Entry zone",valid(p.zoneLow)&&valid(p.zoneHigh)?amount(p.zoneLow)+" – "+amount(p.zoneHigh):"Unavailable","var(--mint)",true)+
+    level("Invalidation",amount(p.stop),"var(--coral)")+'</ul>'+
+    '<p class="muted"><small>Candles are observed historical prices. The marked levels are hypothetical paper scenarios, not predictions or trading advice.</small></p></section>';
 }
 /* Evidence cache (phone-local, TTL) + in-flight dedupe. User data untouched. */
 const NX_INFLIGHT=new Map();
@@ -4053,7 +4127,6 @@ function togglePin(sym){
 }
 function paintResearch(r){
   const out=$("researchOut");if(!out)return;
-  const planOpen=$("planChart")?.open;
   const cur=curOf(r.symbol),pinned=S.watchlist.includes(r.symbol),h=holdingFor(r.symbol);
   const barsHtml=r.parts.map(p=>{
     const f=p.score/p.max,cls=p.neutral?"neutral":f>=0.62?"":f>=0.45?"mid":"low";
@@ -4064,7 +4137,7 @@ function paintResearch(r){
   const sizing=r.sizing?("<b>"+r.sizing.shares.toLocaleString()+" shares ≈ "+money(r.sizing.cost,cur)+"</b> at the reference entry — you would lose about "+
       money(r.sizing.riskDollars,cur)+" ("+r.sizing.riskPct+"% of your cash) if the stop hits."+(r.sizing.capped?" Capped by available cash, not by risk.":""))
     :"Set your cash and risk % (profile icon, top right) and this becomes an exact share count from the stop distance.";
-  out.innerHTML=
+  out.innerHTML=nxPlanSvg(r)+
   '<section class="lead" aria-label="Verdict for '+esc(r.symbol)+'">'+
     '<div class="row spread"><span class="eyebrow">'+esc(r.symbol)+" · "+cur+" · paper</span>"+
     '<button type="button" class="link" data-new-search>New search</button>'+
@@ -4099,10 +4172,7 @@ function paintResearch(r){
     '<button type="button" id="saveSetupBtn" style="flex:1">Save setup (alert me)</button></div>'+
     '<button type="button" class="wide" id="addHoldBtn" style="margin-top:10px">'+(h?"Edit my holding":"Add as holding")+"</button>"+
   "</section>"+
-  nxHtml(r)+fwResearchHtml(r)+nxPlanSvg(r)+linkedHtml(r)+
-  '<details class="panel" id="planChart"><summary>Daily plan chart · zones and targets</summary>'+
-    '<canvas class="chart" id="rChart" role="img" aria-label="'+esc(chartText(r))+'"></canvas>'+
-    '<p><small>'+esc(chartText(r))+' The gold line shows the 50-day average. The plan uses daily history only.</small></p></details>'+
+  nxHtml(r)+fwResearchHtml(r)+linkedHtml(r)+
   '<section class="panel"><h2 style="margin-top:0">Hypothetical scenario — unvalidated levels</h2><div class="grid2">'+
     stat("Illustrative zone",money(r.plan.zoneLow,cur)+" – "+money(r.plan.zoneHigh,cur),"Not a buy signal")+
     stat("Illustrative invalidation",money(r.plan.stop,cur),"Gaps can exceed this level")+
@@ -4128,10 +4198,6 @@ function paintResearch(r){
     "</div></details>"+
   '<p class="muted"><small>Data: '+esc(r.source)+" · "+r.bars+" daily bars · fetched "+esc(r.fetchedAt.toLocaleString())+
     ". Delayed / end-of-day, not a live quote. Paper / educational only — not financial advice.</small></p>";
-  $("planChart").addEventListener("toggle",e=>{
-    if(e.currentTarget.open)drawChart($("rChart"),r,researchRange,false);
-  });
-  if(planOpen)$("planChart").open=true;
   $("retryResearch")?.addEventListener("click",()=>updateResearch(r,startLookup(),true));
   $("pinBtn").addEventListener("click",e=>{
     togglePin(r.symbol);e.currentTarget.textContent=S.watchlist.includes(r.symbol)?"Unpin stock":"Pin to watchlist";
