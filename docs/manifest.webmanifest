@@ -1,7 +1,7 @@
 {
-  "name": "StockScope GENESIS (Experimental/Paper)",
-  "short_name": "GENESIS",
-  "description": "Experimental paper-only stock research. Original engine failed validation (-28% vs +128.7%); not advice, no broker.",
+  "name": "StockScope · NEXUS 7.0",
+  "short_name": "StockScope",
+  "description": "Experimental forecasts, tracked paper research and benchmark comparisons. No broker or orders.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

@@ -1,0 +1,43 @@
+/* BEGIN NEXUS7 STYLES */
+.n7 {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.n7 h2,.n7 .row h2{margin:6px 0;font-weight:680;letter-spacing:-.035em}
+.n7 .eyebrow{color:var(--mint);letter-spacing:.12em;font-weight:750}
+.n7 .kv{font-size:.9rem}
+.n7 .kv b{white-space:normal}
+.n7flag{font-size:.74rem;border:1px solid var(--line);border-radius:999px;padding:4px 9px;color:var(--muted)}
+.n7tabs,.n7actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:12px 0}
+.n7tabs{padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.n7tabs button{padding:5px 3px;background:transparent;font-size:.9rem;border:0;color:var(--muted)}
+.n7tabs button[aria-pressed=true]{color:var(--ink);background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line);border-radius:10px}
+.n7tabs button:disabled{opacity:.42}
+.n7actions{grid-template-columns:1fr 1fr;gap:8px}
+.n7actions button{font-size:.875rem;padding:8px 5px}
+.n7meta,.n7note{font-size:.825rem;color:var(--muted);line-height:1.45;margin:7px 0}
+.n7meta{margin:12px 0}
+.n7stats{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--line);margin:8px 0 15px;gap:0}
+.n7stats div{padding:10px 0}
+.n7stats small,.n7ticks small{display:block;font-size:.8rem}
+.n7stats div:nth-child(odd){padding-right:5px}
+.n7stats div:nth-child(even){padding-left:12px;border-left:1px solid var(--line)}
+.n7stats strong{display:block;font-size:clamp(1.12rem,5vw,1.6rem);line-height:1.3;font-weight:680;letter-spacing:-.035em}
+.n7range{padding:8px 0 4px}
+.n7rail{position:relative;background:var(--line);height:6px;border-radius:3px;margin:9px 0 14px}
+.n7rail i{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.n7rail i.n7fill{height:6px;transform:translateY(-50%);background:linear-gradient(90deg,#af99ef,#68c8b0);border-radius:4px}
+.n7zero{width:2px;height:20px;background:var(--muted)}
+.n7mid{background:var(--ink);width:13px;height:13px;border-radius:50%;border:2px solid var(--panel)}
+.n7ticks{display:grid;grid-template-columns:repeat(3,1fr);font-size:.92rem}
+.n7ticks span:nth-child(2){text-align:center}
+.n7ticks span:last-child{text-align:right}
+.n7notice{font-size:.82rem;border-left:2px solid var(--amber);padding-left:10px;color:var(--muted);margin:12px 0 0}
+.n7 summary{display:flex;align-items:center;gap:9px;font-size:.9rem;white-space:normal;list-style:none}
+.n7 summary::-webkit-details-marker{display:none}
+.n7 summary::before{content:"";height:7px;width:7px;flex:none;border:solid var(--mint);border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 3px}
+.n7 details[open]>summary::before{transform:rotate(45deg)}
+.n7stats div{display:flex;flex-direction:column;justify-content:space-between}
+.n7stats div:nth-child(n+3){border-top:1px solid var(--line)}
+.n7 .n7flag{letter-spacing:.02em}
+#n7All{font-size:.86rem}
+#n7Book{scroll-margin-top:10px}
+@media (max-width:354px){.n7{padding:12px}.n7 .n7ticks{font-size:.825rem}.n7actions button{font-size:.81rem}}
+/* END NEXUS7 STYLES */
