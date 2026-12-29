@@ -43,20 +43,164 @@ function n7Plot(f) {
     '<div class="n7ticks">'+[["10th",lo],["Median",mid],["90th",hi]].map(([k,v])=>
       '<span><small>'+k+'</small><b>'+esc(pct(v))+'</b></span>').join("")+'</div></div>';
 }
-function n7Detail(f,benchmark) {
+// Interpret each net-return quantile as an exit price, conditional on the unknown
+// second open matching the signal close. The model already deducted one round trip.
+function n7PriceSeries(f,forecasts,data) {
+  if (!f || !N7.horizons.includes(f.h) || !fwDay(f.asOf)) return null;
+  const rows=data?.stocks.find(s=>s.symbol===f.symbol)?.rows;
+  const end=data?.days.indexOf(f.asOf), start=end-Math.max(10,f.h+1);
+  if (!rows || start<0 || rows[end]?.close!==f.reference) return null;
+  const closes=[];
+  for (let i=start;i<=end;i++) {
+    const b=rows[i];
+    if (!b || !fwDay(b.date) || b.date!==data.days[i] || (i>start && b.date<=rows[i-1].date)
+        || !Number.isFinite(b.close) || b.close<=0) return null;
+    closes.push({date:b.date,price:b.close,t:i-end});
+  }
+  const estimates=[];
+  for (const h of N7.horizons) {
+    if (h>f.h) break;
+    const a=h===f.h?f:forecasts.find(x=>x.h===h);
+    if (!a || a.symbol!==f.symbol || a.mode!==f.mode || a.asOf!==f.asOf || a.reference!==f.reference) continue;
+    const q=a.net?.q;
+    if (!Array.isArray(q) || q.length!==3 || !q.every(Number.isFinite) || q[0]>q[1] || q[1]>q[2]) continue;
+    const levels=q.map(v=>f.reference*(1+(v+N7.cost)));
+    if (levels.every(v=>Number.isFinite(v) && v>0)) estimates.push({h,t:h+1,levels});
+  }
+  if (estimates.at(-1)?.h!==f.h) return null;
+  return {closes,estimates};
+}
+
+function n7PriceChart(f,forecasts,data) {
+  const series=n7PriceSeries(f,forecasts,data);
+  if (!series) return n7Muted("Price chart unavailable for this history.");
+  const {closes,estimates}=series, [low,median,high]=estimates.at(-1).levels;
+  const currency=curOf(f.symbol);
+  const amount=v=>"$"+fmt(v,v>=1?2:Math.min(8,Math.max(4,2-Math.floor(Math.log10(v)))));
+  const dollars=v=>(currency==="CAD"?"C":"US")+amount(v);
+  const date=d=>new Date(d+"T00:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+  const change=median/f.reference-1;
+  const label=f.symbol+" · "+currency+" · Last close "+dollars(f.reference)+" on "+f.asOf+
+    ". Day "+f.h+" price estimates. 10th percentile "+dollars(low)+", median "+dollars(median)+
+    ", 90th percentile "+dollars(high)+". Assumes entry at the last close.";
+
+  // A single trading-session clock. t=0 is the last close, t=1 the waiting
+  // session's close and t=h+1 the exit. There are no invented daily prices.
+  const left=7, right=231, top=16, bottom=166, width=328, height=198;
+  const first=closes[0].t, last=f.h+1, x=t=>left+(t-first)*(right-left)/(last-first);
+  const prices=closes.map(b=>b.price).concat(estimates.flatMap(a=>a.levels));
+  const min=Math.min(...prices),max=Math.max(...prices);
+  const span=Math.max(max-min,f.reference*.01), center=min+(max-min)/2;
+  const y=v=>top+(bottom-top)*(.5+(center-v)/span), n=v=>+v.toFixed(2);
+  const xy=(t,p)=>n(x(t))+","+n(y(p));
+  const history=closes.map(b=>xy(b.t,b.price)).join(" ");
+  const start=xy(0,f.reference), entry=xy(1,f.reference);
+  const path=k=>[entry,...estimates.map(a=>xy(a.t,a.levels[k]))];
+  const point=(t,p,r,color)=>`<circle cx="${n(x(t))}" cy="${n(y(p))}" r="${r}" fill="${color}" stroke="var(--panel)" stroke-width="1.6"/>`;
+  const axis=(at,anchor,text)=>`<text x="${n(at)}" y="191" text-anchor="${anchor}">${esc(text)}</text>`;
+
+  // Keep the three price labels legible even when quantiles coincide.
+  const midY=Math.max(58,Math.min(124,y(median)));
+  const labels=[Math.max(midY+38,Math.min(160,y(low))),midY,Math.min(midY-38,Math.max(20,y(high)))];
+  const tags=[low,median,high].map((v,i)=>{
+    const cy=n(labels[i]),value=amount(v);
+    const fit=value.length>8?' textLength="75" lengthAdjust="spacingAndGlyphs"':"";
+    return `<g class="n7priceTag${i===1?" n7center":""}">
+      <path d="M${right} ${n(y(v))} L246 ${cy} H251" stroke="var(--n7violet)" stroke-opacity=".63" fill="none"/>
+      <rect x="250" y="${cy-18}" width="78" height="36" rx="7"/>
+      <text x="289" y="${cy-4}">${["10th","Median","90th"][i]}</text>
+      <text x="289" y="${cy+11}"${fit}>${esc(value)}</text></g>`;
+  }).join("");
+  const checkpoints=estimates.map(a=>`<g data-n7-day="${a.h}">${
+    [0,2,1].map(k=>point(a.t,a.levels[k],k===1?4:2.8,"var(--n7violet)")).join("")}</g>`).join("");
+  const markers=closes.map(b=>({x:n(x(b.t)),y:n(y(b.price)),detail:b.date+" · Close "+dollars(b.price)}));
+  for (const {h,t,levels:[lo,mid,hi]} of estimates) {
+    markers.push({x:n(x(t)),y:n(y(mid)),detail:"Day "+h+" · Median "+dollars(mid)+" · "+dollars(lo)+" – "+dollars(hi),
+      compact:"Day "+h+" · "+amount(mid)+" ("+amount(lo)+"–"+amount(hi)+")"});
+  }
+  return `<figure class="n7outlook" aria-label="${esc(label)}">
+    <div class="row spread"><h3>Price forecast</h3>
+      <span class="n7change ${change<0?"n7fall":""}">${esc(pct(change,2))} vs close</span></div>
+    <div class="n7quotes">
+      <div><small>Last close</small><strong>${esc(dollars(f.reference))}</strong></div>
+      <div><small>Day ${f.h} median</small><strong>${esc(dollars(median))}</strong></div>
+    </div>
+    <div class="n7inspect" tabindex="0" role="slider" aria-label="Inspect historical and projected prices" data-points="${esc(JSON.stringify(markers))}"
+      aria-valuemin="0" aria-valuemax="${markers.length-1}" aria-valuenow="${markers.length-1}" aria-valuetext="${esc(markers.at(-1).detail)}">
+      <svg class="n7pricePlot" viewBox="0 0 ${width} ${height}" width="100%" aria-hidden="true">
+        <defs>
+          <linearGradient id="n7HistShade" x1="0" x2="0" y1="0" y2="1">
+            <stop stop-color="var(--mint)" stop-opacity=".21"/><stop offset="1" stop-color="var(--mint)" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="n7Cone"><stop stop-color="var(--n7violet)" stop-opacity=".06"/>
+            <stop offset="1" stop-color="var(--n7violet)" stop-opacity=".23"/></linearGradient>
+        </defs>
+        <path d="M${left} 16H${right} M${left} 66H${right} M${left} 116H${right} M${left} 166H${right}" stroke="var(--line)"/>
+        <path d="M${n(x(0))} 5V174" stroke="var(--muted)" stroke-dasharray="3 4" opacity=".65"/>
+        <polygon fill="url(#n7HistShade)" points="${left},174 ${history} ${n(x(0))},174"/>
+        <polyline class="n7observed" points="${history}" fill="none" stroke="var(--mint)" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3"/>
+        <polyline points="${start} ${entry}" fill="none" stroke="var(--muted)" stroke-dasharray="2 2"/>
+        <polygon class="n7band" points="${path(2).concat(path(0).reverse()).join(" ")}" fill="url(#n7Cone)"/>
+        ${[0,2].map(k=>`<polyline points="${path(k).join(" ")}" stroke="var(--n7violet)" opacity=".6" fill="none" stroke-width="1.3"/>`).join("")}
+        <polyline class="n7median" points="${path(1).join(" ")}" stroke="var(--n7violet)" stroke-dasharray="5 4" stroke-linecap="round" stroke-width="2.3" fill="none"/>
+        ${tags}${checkpoints}${point(0,f.reference,4.5,"var(--mint)")}
+        <g class="n7axis">${axis(left,"start",date(closes[0].date))}${axis(x(0),"middle",date(f.asOf))}${axis(right+3,"end","Day "+f.h)}</g>
+        <g class="n7probe" visibility="hidden"><line y1="4" y2="174" stroke="var(--ink)" stroke-width="1" opacity=".75"/>
+          <circle r="4.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/></g>
+      </svg>
+    </div>
+    <div class="n7key"><span>Closes</span><span>Median</span><span>Price range</span></div>
+    <div class="n7readout">Tap or slide to inspect prices</div>
+    <figcaption class="n7note">The chart assumes the next entry matches the last close. Shading connects the 10th and 90th percentiles before costs. Prices can move outside this range.</figcaption>
+  </figure>`;
+}
+
+function n7BindPriceChart(box) {
+  const slider=box.querySelector(".n7inspect");
+  if (!slider) return;
+  const svg=slider.querySelector("svg"), marks=JSON.parse(slider.dataset.points);
+  const line=svg.querySelector(".n7probe"), note=box.querySelector(".n7readout"), hint=note.textContent;
+  const end=marks.length-1;
+  function show(i,active=true) {
+    const mark=marks[i];
+    slider.setAttribute("aria-valuenow",i);
+    slider.setAttribute("aria-valuetext",mark.detail);
+    line.setAttribute("transform","translate("+mark.x+" 0)");
+    line.querySelector("circle").setAttribute("cy",mark.y);
+    line.setAttribute("visibility",active?"visible":"hidden");
+    note.textContent=active?(mark.compact||mark.detail):hint;
+  }
+  function inspect(event) {
+    const rect=svg.getBoundingClientRect();
+    if (!rect.width || event.isPrimary===false) return;
+    const x=(event.clientX-rect.left)*svg.viewBox.baseVal.width/rect.width;
+    const distance=m=>Math.abs(m.x-x);
+    show(marks.reduce((best,m,i)=>distance(m)<distance(marks[best])?i:best,0));
+  }
+  slider.onpointerdown=slider.onpointermove=inspect;
+  slider.onpointerleave=e=>{if (e.pointerType==="mouse") show(end,false);};
+  slider.onpointercancel=slider.onblur=()=>show(end,false);
+  slider.onkeydown=e=>{
+    const i=Number(slider.getAttribute("aria-valuenow"));
+    const target={ArrowLeft:i-1,ArrowDown:i-1,ArrowRight:i+1,ArrowUp:i+1,Home:0,End:end,Escape:end}[e.key];
+    if (!Number.isInteger(target)) return;
+    e.preventDefault();
+    show(Math.max(0,Math.min(end,target)),e.key!=="Escape");
+  };
+}
+function n7Detail(f,benchmark,forecasts,data) {
   if (!f) return n7Muted("Too little matched history. Refresh with two years of completed prices.");
   const section=f.mode==="pooled"?"Pooled · "+f.universe+" stocks":"Single stock · no peer pooling";
   const comparison=f.residual==null?"Too few peers":n7PP(f.residual)+" vs "+f.peers+" peers";
   const block=(k,v)=>'<div><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></div>';
-  return '<div class="n7meta">'+esc(section)+' · '+f.n+' prior windows</div>'+
+  return n7PriceChart(f,forecasts,data)+
+    '<div class="n7meta">'+esc(section)+' · '+f.n+' prior windows</div>'+
     '<div class="n7stats">'+block("Chance of gain",n7Percent(f.net.p))+block("Chance to beat "+benchmark,n7Percent(f.excess.p))+
       block("Mean net return",pct(f.net.mean,2))+block("Mean vs "+benchmark,n7PP(f.excess.mean))+'</div>'+
     '<h3>Estimated return range</h3>'+n7Plot(f)+
     n7Muted("The dot marks the median. The vertical line marks zero. These are experimental estimates from past price moves. Losses can exceed the range.")+
     '<details><summary>What drives this estimate?</summary>'+
-    n7Line("Reference close",money(f.reference,curOf(f.symbol)))+
-    n7Line("If entry matched that close",money(f.reference*(1+f.net.q[0]+N7.cost),curOf(f.symbol))+" – "+money(f.reference*(1+f.net.q[2]+N7.cost),curOf(f.symbol)))+
-    n7Muted("Illustrative 10th–90th percentile exit prices before costs, assuming the future entry equals the observed close. The actual opening price is unknown.")+
+    n7Muted("The chart uses the last completed close as a stand-in for the unknown entry price. Only the marked holding periods have estimates. The return figures below the chart include the 0.30% cost.")+
     n7Line("63-session lead vs "+benchmark,n7PP(f.rs))+n7Line("Sector comparison",comparison)+
     n7Line("Benchmark trend · 21 sessions",f.down?"Down":"Flat or up")+
     n7Line("Annualized volatility",n7Percent(f.vol)+(f.high?" · high":" · lower"))+
@@ -127,7 +271,8 @@ function n7Mount(focus) {
   const select=h=>{
     n7H=h;
     box.querySelectorAll("[data-n7-h]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.n7H===h)));
-    $("n7Body").innerHTML=n7Detail(forecasts.find(f=>f.h===h),benchmark);
+    $("n7Body").innerHTML=n7Detail(forecasts.find(f=>f.h===h),benchmark,forecasts,data);
+    n7BindPriceChart(box);
   };
   select(n7H);
   box.querySelectorAll("[data-n7-h]").forEach(b=>b.onclick=()=>select(+b.dataset.n7H));
