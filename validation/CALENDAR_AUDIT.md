@@ -1,0 +1,3 @@
+Before scoring: raw SPY file had 2,820 dates; adjusted Yahoo SPY had 2,815. Raw-only dates 2021-07-03, 07-04, 07-05, 08-07, 08-08 are weekends/observed Independence Day, with flat OHLC; all stock dates align to the Yahoo SPY calendar. Use intersection of both benchmark calendars, retaining actual unadjusted price values in main test. No outcomes used in cleaning. No duplicated or off-calendar stock records. Two universe names had no data file (BRK-B and DEFT); no replacements.
+
+Clerical correction: the frozen universe.json contains 76 non-ETF Discover entries (80 total minus four ETF entries, including SPY), not 75 as the prose protocol stated. 74 files present. All 76 frozen entries attempted; no universe selection or model change after results.

@@ -1,0 +1,30 @@
+{
+  "name": "StockScope · NEXUS 8",
+  "short_name": "StockScope",
+  "description": "Experimental forecasts, tracked paper research and benchmark comparisons. No broker or orders.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090E0D",
+  "theme_color": "#090E0D",
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

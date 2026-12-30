@@ -1,0 +1,179 @@
+{
+  "method": "Fixed original selections, lag-2 open entry, 10-day close marks, cost deducted once; missing/gap blocks skipped retrospectively; no dividends/FX in raw case, no intraday drawdown. Not a deployable simulation.",
+  "runs": [
+    {
+      "window": {
+        "name": "2015–2019",
+        "from": "2015-01-01",
+        "to": "2019-12-31"
+      },
+      "adjusted": false,
+      "risk": [
+        {
+          "name": "original-full-exposure",
+          "exposure": 1,
+          "cap": 1,
+          "return": 0.4331701660847882,
+          "dailyDrawdown": -0.23428004557787263,
+          "sharpeZeroCashRate": 0.4540106475788405,
+          "completeBlocks": 104,
+          "skippedBlocks": 0,
+          "maxExposure": 1,
+          "sessions": 1246
+        },
+        {
+          "name": "half-max-exposure",
+          "exposure": 0.5,
+          "cap": 1,
+          "return": 0.2184792763408243,
+          "dailyDrawdown": -0.12175597149255624,
+          "sharpeZeroCashRate": 0.43764068867159633,
+          "completeBlocks": 104,
+          "skippedBlocks": 0,
+          "maxExposure": 0.5,
+          "sessions": 1246
+        },
+        {
+          "name": "ten-percent-position-cap",
+          "exposure": 1,
+          "cap": 0.1,
+          "return": 0.12107525407320652,
+          "dailyDrawdown": -0.0665018779974651,
+          "sharpeZeroCashRate": 0.4683119976980802,
+          "completeBlocks": 104,
+          "skippedBlocks": 0,
+          "maxExposure": 0.7000000000000001,
+          "sessions": 1246
+        },
+        {
+          "name": "both-limits",
+          "exposure": 0.5,
+          "cap": 0.1,
+          "return": 0.1158891372971056,
+          "dailyDrawdown": -0.06650187799746576,
+          "sharpeZeroCashRate": 0.4548171764027899,
+          "completeBlocks": 104,
+          "skippedBlocks": 0,
+          "maxExposure": 0.5,
+          "sessions": 1246
+        }
+      ]
+    },
+    {
+      "window": {
+        "name": "2020–2024",
+        "from": "2020-01-01",
+        "to": "2024-03-08"
+      },
+      "adjusted": false,
+      "risk": [
+        {
+          "name": "original-full-exposure",
+          "exposure": 1,
+          "cap": 1,
+          "return": 0.826236216403319,
+          "dailyDrawdown": -0.5372657037782058,
+          "sharpeZeroCashRate": 0.619779270782353,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 1,
+          "sessions": 1042
+        },
+        {
+          "name": "half-max-exposure",
+          "exposure": 0.5,
+          "cap": 1,
+          "return": 0.4094006804789154,
+          "dailyDrawdown": -0.3085621799633482,
+          "sharpeZeroCashRate": 0.6073233994120995,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 0.5,
+          "sessions": 1042
+        },
+        {
+          "name": "ten-percent-position-cap",
+          "exposure": 1,
+          "cap": 0.1,
+          "return": 0.3363486529786217,
+          "dailyDrawdown": -0.17514436262029764,
+          "sharpeZeroCashRate": 0.6029561113443792,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 0.8,
+          "sessions": 1042
+        },
+        {
+          "name": "both-limits",
+          "exposure": 0.5,
+          "cap": 0.1,
+          "return": 0.3327528134255928,
+          "dailyDrawdown": -0.17514436262029742,
+          "sharpeZeroCashRate": 0.6800457951366645,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 0.5,
+          "sessions": 1042
+        }
+      ]
+    },
+    {
+      "window": {
+        "name": "2020–2024",
+        "from": "2020-01-01",
+        "to": "2024-03-08"
+      },
+      "adjusted": true,
+      "risk": [
+        {
+          "name": "original-full-exposure",
+          "exposure": 1,
+          "cap": 1,
+          "return": 0.30904202171947737,
+          "dailyDrawdown": -0.5863375137335607,
+          "sharpeZeroCashRate": 0.36156639124512396,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 1,
+          "sessions": 1042
+        },
+        {
+          "name": "half-max-exposure",
+          "exposure": 0.5,
+          "cap": 1,
+          "return": 0.19350974390500997,
+          "dailyDrawdown": -0.34570607986699986,
+          "sharpeZeroCashRate": 0.33990003256530443,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 0.5,
+          "sessions": 1042
+        },
+        {
+          "name": "ten-percent-position-cap",
+          "exposure": 1,
+          "cap": 0.1,
+          "return": 0.247307454745455,
+          "dailyDrawdown": -0.17807731795786974,
+          "sharpeZeroCashRate": 0.4473977167846167,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 0.9,
+          "sessions": 1042
+        },
+        {
+          "name": "both-limits",
+          "exposure": 0.5,
+          "cap": 0.1,
+          "return": 0.20963485924627956,
+          "dailyDrawdown": -0.1720589124078704,
+          "sharpeZeroCashRate": 0.48124064104528513,
+          "completeBlocks": 87,
+          "skippedBlocks": 0,
+          "maxExposure": 0.5,
+          "sessions": 1042
+        }
+      ]
+    }
+  ]
+}

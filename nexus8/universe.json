@@ -1,0 +1,6 @@
+{
+ "US":{"benchmark":"SPY","currency":"USD","zone":"America/New_York","id":"XNYS",
+ "sectors":{"AAPL":"Technology","AMD":"Technology","AMZN":"Discretionary","AVGO":"Technology","BAC":"Financials","COST":"Staples","CRM":"Technology","GOOGL":"Communication","HD":"Discretionary","JPM":"Financials","MA":"Financials","META":"Communication","MSFT":"Technology","NFLX":"Communication","NVDA":"Technology","ORCL":"Technology","PG":"Staples","UNH":"Health","V":"Financials","WMT":"Staples","XOM":"Energy"}},
+ "CA":{"benchmark":"XIU.TO","currency":"CAD","zone":"America/Toronto","id":"XTSE",
+ "sectors":{"ATD.TO":"Staples","BMO.TO":"Financials","BNS.TO":"Financials","CNR.TO":"Industrials","CP.TO":"Industrials","CSU.TO":"Technology","ENB.TO":"Energy","RY.TO":"Financials","SHOP.TO":"Technology","TD.TO":"Financials"}}
+}
