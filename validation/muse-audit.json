@@ -1,0 +1,137 @@
+{
+  "checksum_files": 40,
+  "unverified_inputs": "Original Yahoo/ledger files absent",
+  "muse_price": {
+    "selected": 385,
+    "profitable": 0.535064935064935,
+    "beat_benchmark": 0.509090909090909,
+    "mean_excess": -0.00031093207421532603,
+    "sequential_return_not_portfolio": 0.6267862312076877,
+    "completed_selected_blocks": 151,
+    "equal_weight_block_return": 1.072953888530292,
+    "endpoint_drawdown": -0.33203717086830364,
+    "warning": "Known settled rows only; missing/reviewed selections cannot be reconstructed. Not a full independently reproduced portfolio."
+  },
+  "quant_daily_arithmetic": {
+    "C01_E5_trend": {
+      "sessions": 1751,
+      "total": 1.0721600198780652,
+      "drawdown": -0.13557995992290617,
+      "sharpe": 1.0018627015282409,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C02_E5_vix": {
+      "sessions": 1751,
+      "total": 1.085746907712938,
+      "drawdown": -0.15221468830521578,
+      "sharpe": 1.00887994993681,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C03_E5_voltarget": {
+      "sessions": 1751,
+      "total": 1.06727541660939,
+      "drawdown": -0.15520360705578184,
+      "sharpe": 1.0034401486623925,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C04_E5_dd_brake": {
+      "sessions": 1751,
+      "total": 1.2258685846733113,
+      "drawdown": -0.17926959252129848,
+      "sharpe": 0.9560379624464729,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C05_E5_absmom": {
+      "sessions": 1751,
+      "total": 1.1526815128366286,
+      "drawdown": -0.17926959252129848,
+      "sharpe": 0.9129244545184633,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C06_GEM_rotation": {
+      "sessions": 1751,
+      "total": 1.065916241495814,
+      "drawdown": -0.25626332701486687,
+      "sharpe": 0.5870233068776886,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C07_invvol_ETF": {
+      "sessions": 1751,
+      "total": 1.8713525264335562,
+      "drawdown": -0.280737594734213,
+      "sharpe": 0.8931097479123581,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C08_quality_mom_blend": {
+      "sessions": 1751,
+      "total": 3.0922080830037233,
+      "drawdown": -0.2389607440465361,
+      "sharpe": 1.0586702086835844,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C09_E5_70_cash": {
+      "sessions": 1751,
+      "total": 0.8628745210660955,
+      "drawdown": -0.12770965022743963,
+      "sharpe": 0.9709466175159044,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C10_E5_breadth": {
+      "sessions": 1751,
+      "total": 1.2251536997418286,
+      "drawdown": -0.13693680330434332,
+      "sharpe": 1.0363749746550899,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C11_E5_crash_brake": {
+      "sessions": 1751,
+      "total": 1.2459761747692952,
+      "drawdown": -0.15760512669909088,
+      "sharpe": 1.015942736572585,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "C12_E5_SPY_mix": {
+      "sessions": 1751,
+      "total": 1.5677765404887034,
+      "drawdown": -0.2258785848919852,
+      "sharpe": 0.8742932973886813,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "CASH": {
+      "sessions": 1751,
+      "total": 0.0,
+      "drawdown": 0.0,
+      "sharpe": 0.0,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "E5_champion": {
+      "sessions": 1751,
+      "total": 1.4230763351488713,
+      "drawdown": -0.17926959252129826,
+      "sharpe": 0.9844284358069684,
+      "total_matches": true,
+      "drawdown_matches": true
+    },
+    "SPY_CAD": {
+      "sessions": 1751,
+      "total": 1.7442809928640175,
+      "drawdown": -0.2769031291642493,
+      "sharpe": 0.7911386935238995,
+      "total_matches": true,
+      "drawdown_matches": true
+    }
+  }
+}
