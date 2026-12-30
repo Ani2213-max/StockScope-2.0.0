@@ -1,0 +1,14 @@
+# Tested on Python 3.12. The offline app and localhost bridge do not require these.
+numpy==2.3.5
+pandas==2.2.3
+scipy==1.17.0
+statsmodels==0.15.0
+scikit-learn==1.8.0
+exchange-calendars==4.13.4
+alphalens-reloaded==0.5.1
+empyrical-reloaded==0.5.9
+quantstats==0.0.86
+skfolio==1.18.8
+cvxpy-base==1.10.0
+clarabel==0.11.1
+lightgbm==4.7.0
