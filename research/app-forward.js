@@ -59,7 +59,7 @@ function fwCalibration(rows){
   return {n:valid.length,dates:new Set(valid.map(p=>p.asOf)).size,estimated:valid.length?valid.reduce((s,p)=>s+p.probability,0)/valid.length:null,
     observed:valid.length?valid.filter(p=>p.win).length/valid.length:null};
 }
-function fwAttach(r){
+function fwAttach(r,preview=false){
   if(!r||r.error)return;
   const day=fwCalendarDay(),reason=fwDataState(r,day);
   if(reason||(typeof navigator!=="undefined"&&navigator.onLine===false)){
@@ -67,7 +67,7 @@ function fwAttach(r){
   }
   try{if(OM.demo||GEN.demo){r.forward={available:false,reason:"Demo mode."};return;}}catch(e){}
   const f=fwForecast(r.barsData,r.benchBars,day);r.forward=f;
-  if(!f.available)return;
+  if(!f.available||preview)return;
   const benchmark=fwBenchmark(r),rows=fwLedger(),now=Date.now();
   const benchmarkReference=r.benchBars.find(b=>b.date===f.asOf)?.close;
   let changed=false;
