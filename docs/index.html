@@ -413,102 +413,155 @@ html[data-genesis-theme="light"] .n7outlook{--n7violet:#6946BF}
 <style>
 /* N8 STYLE BEGIN */
 /* NEXUS 8 release, scoped to the paper workspace */
-body.n8-on #genesisBanner,body.n8-on #priceSettings{display:none}
+body.n8-on #genesisBanner{display:none}
 body.n8-on{--ink:#eef5f2;--bg:#0a100f;--muted:#a6b9b3;--mint:#55e1ae;--line:#263732;--panel:#101b18;--amber:#ffc66f;--panel2:#172521;--coral:#ff938c;background:var(--bg)!important;color:var(--ink)!important;color-scheme:dark}
 body.n8-on nav#tabs{background:#0d1714!important}
 body.n8-on header.top {border-bottom:1px solid var(--line)}
-#n8{--iris:#bca6ff;--dim:#809791;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#n8 button,#n8 select,#n8 input{font-weight:600;color:var(--ink);background:#16231f;border:1px solid #30433e;padding:9px 11px;border-radius:11px;line-height:1.22;margin:0;cursor:pointer}
-#n8 select,#n8 input{font-size:16px}
-#n8 button:active{transform:translateY(1px)}
-#n8 button:hover{border-color:var(--mint)}
-#n8 h1{font-size:1.55rem;font-weight:720;margin:0}
-#n8 h2{margin:0 0 10px;font-size:1.08rem;letter-spacing:-.018em}
-#n8 p,#n8 small,#n8 .nm{font-size:.84rem;line-height:1.52;color:var(--muted)}
-#n8 p{margin:7px 0 0}
-#n8 b{font-weight:650}
-#n8 .nh,#n8 .nline,#n8 .ntools{display:flex;align-items:center;gap:10px;justify-content:space-between}
-#n8 .nh{padding:18px 0 12px}
-#n8 .ntag{display:block;font-size:.67rem;color:var(--mint);font-weight:750;letter-spacing:.115em;text-transform:uppercase;line-height:1.4}
-#n8 .npaper{color:var(--amber);font-size:.73rem;letter-spacing:.02em}
-#n8 .nnav,#n8 .npick{display:flex;gap:3px;align-items:center;border-radius:13px}
-#n8 .npick{background:#111e1b;border:1px solid var(--line);padding:3px}
-#n8 .npick button,#n8 .nnav button{flex:auto;background:none;border:0;border-radius:9px;min-height:38px;font-size:.84rem;padding:6px 10px;color:var(--muted)}
-#n8 .npick button[aria-pressed=true]{color:var(--ink);background:#2a3b36}
-#n8 .nnav{border-radius:0;border-bottom:1px solid var(--line);justify-content:space-between;margin-bottom:16px}
-#n8 .nnav button{border-radius:0;border-bottom:2px solid transparent;padding:9px 4px 12px;min-height:44px}
-#n8 .nnav button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
-#n8 .nnav button:hover,#n8 .npick button:hover{color:var(--mint)}
-#n8 .ntools>*{flex:1}
-#n8 .ntools select{max-width:52%}
-#n8 .npane{padding:16px;margin:14px 0;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
-#n8 .nhero{background:linear-gradient(145deg,#152721 0%,#101b18 48%);padding:18px 15px 13px}
-#n8 .nprice{display:block;font-size:clamp(1.85rem,7vw,2.35rem);letter-spacing:-.045em;font-weight:640;line-height:1.25}
-#n8 .nvalue{font-size:clamp(1.05rem,4.9vw,1.5rem);line-height:1.45;letter-spacing:-.03em;font-weight:630}
-#n8 .ng{color:var(--mint)}
-#n8 .nv{color:var(--iris)}
-#n8 .nw,#n8 .nw b{color:var(--amber)}
-#n8 .nr{color:var(--coral)}
-#n8 .nright{text-align:right}
-#n8 .nchart{height:clamp(200px,28vh,285px);position:relative;margin:12px -9px 6px;overflow:hidden;border-radius:10px}
-#n8 .nlegend{display:flex;gap:5px 16px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);align-items:center}
-#n8 .nlegend span::before{content:"";width:13px;height:2px;background:currentColor;display:inline-block;vertical-align:middle;margin-right:5px}
-#n8 .nlegend span.nv::before{background:none;border-top:2px dashed currentColor}
-#n8 .nlegend span:last-child::before{background:none;border-top:1px dotted currentColor}
-#n8 .ngrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:1px solid var(--line);padding-top:13px;margin-top:13px}
-#n8 .ngrid.two{grid-template-columns:1fr 1fr}
-#n8 .ngrid small,#n8 .ngrid b{display:block}
-#n8 .ngrid small{font-size:.77rem}
-#n8 .nbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-#n8 .nbtns button{flex:1 1 auto;font-size:.86rem}
-#n8 .nbtns .nmain{background:var(--mint);border-color:transparent;color:#04150c}
-#n8 .nbtns .nmain:disabled{background:#203d34;color:#accabf;opacity:1}
-#n8 details{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
-#n8 summary{cursor:pointer;padding:10px 0;font-size:.9rem;color:#cfe0da;font-weight:600}
-#n8 .nlist{padding:11px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);font-size:.91rem}
-#n8 .nlist small{display:block;margin-top:2px;font-size:.78rem}
-#n8 .nlist:last-child{border-bottom:0}
-#n8 .nlist>div:last-child{text-align:right}
-#n8 button.ntext{background:none;padding:0;text-align:left;min-height:40px;border:0;color:var(--mint)}
-#n8 .nlist .ntext small{font-weight:400}
-#n8 .nlist>div:last-child{min-width:70px}
-#n8 .nbar{display:block;background:#22322d;border-radius:20px;height:5px;overflow:hidden;margin:5px 0}
-#n8 .nbar i{display:block;height:5px;background:var(--mint)}
-#n8 .ninput{margin:13px 0}
-#n8 .ninfo{background:#152620;border-radius:12px;border-left:3px solid var(--mint);padding:12px 15px;margin:12px 0;font-size:.85rem}
-#n8 .ninfo.nw{background:#292318;border-color:var(--amber)}
-#n8 .nnum{font-size:1.4rem;letter-spacing:-.03em}
-#n8 .ndetail{margin:8px 0;font-size:.8rem}
-#n8 .ntable{width:100%;font-size:.8rem;border-spacing:0;border-collapse:collapse}
-#n8 .ntable td,#n8 .ntable th{font-variant-numeric:tabular-nums;padding:10px 3px;text-align:right;border-bottom:1px solid var(--line)}
-#n8 .ntable th{color:var(--muted);font-size:.74rem}
-#n8 .ntable :is(td,th):first-child{text-align:left}
-#n8 .ntable .selected{background:#1a3028;color:var(--mint)}
-#n8 .nchart table,#n8 .nchart td{padding:0;border:0;margin:0}
-#n8 a{color:var(--mint)}
-#n8 .ncheck{display:flex;gap:7px;align-items:center;margin-top:8px;color:var(--muted);font-size:.83rem}
-#n8 .ncheck input{width:19px;height:19px;min-height:22px;accent-color:var(--mint)}
+:is(#n8,#n8tools){--iris:#bca6ff;--dim:#809791;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+:is(#n8,#n8tools) button,:is(#n8,#n8tools) select,:is(#n8,#n8tools) input{font-weight:600;color:var(--ink);background:#16231f;border:1px solid #30433e;padding:9px 11px;border-radius:11px;line-height:1.22;margin:0;cursor:pointer}
+:is(#n8,#n8tools) select,:is(#n8,#n8tools) input{font-size:16px}
+:is(#n8,#n8tools) button:active{transform:translateY(1px)}
+:is(#n8,#n8tools) button:hover{border-color:var(--mint)}
+:is(#n8,#n8tools) h1{font-size:1.55rem;font-weight:720;margin:0}
+:is(#n8,#n8tools) h2{margin:0 0 10px;font-size:1.08rem;letter-spacing:-.018em}
+:is(#n8,#n8tools) p,:is(#n8,#n8tools) small,:is(#n8,#n8tools) .nm{font-size:.84rem;line-height:1.52;color:var(--muted)}
+:is(#n8,#n8tools) p{margin:7px 0 0}
+:is(#n8,#n8tools) b{font-weight:650}
+:is(#n8,#n8tools) .nh,:is(#n8,#n8tools) .nline,:is(#n8,#n8tools) .ntools{display:flex;align-items:center;gap:10px;justify-content:space-between}
+:is(#n8,#n8tools) .nh{padding:18px 0 12px}
+:is(#n8,#n8tools) .ntag{display:block;font-size:.67rem;color:var(--mint);font-weight:750;letter-spacing:.115em;text-transform:uppercase;line-height:1.4}
+:is(#n8,#n8tools) .npaper{color:var(--amber);font-size:.73rem;letter-spacing:.02em}
+:is(#n8,#n8tools) .nnav,:is(#n8,#n8tools) .npick{display:flex;gap:3px;align-items:center;border-radius:13px}
+:is(#n8,#n8tools) .npick{background:#111e1b;border:1px solid var(--line);padding:3px}
+:is(#n8,#n8tools) .npick button,:is(#n8,#n8tools) .nnav button{flex:auto;background:none;border:0;border-radius:9px;min-height:38px;font-size:.84rem;padding:6px 10px;color:var(--muted)}
+:is(#n8,#n8tools) .npick button[aria-pressed=true]{color:var(--ink);background:#2a3b36}
+:is(#n8,#n8tools) .nnav{border-radius:0;border-bottom:1px solid var(--line);justify-content:space-between;margin-bottom:16px}
+:is(#n8,#n8tools) .nnav button{border-radius:0;border-bottom:2px solid transparent;padding:9px 4px 12px;min-height:44px}
+:is(#n8,#n8tools) .nnav button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+:is(#n8,#n8tools) .nnav button:hover,:is(#n8,#n8tools) .npick button:hover{color:var(--mint)}
+:is(#n8,#n8tools) .ntools>*{flex:1}
+:is(#n8,#n8tools) .ntools select{max-width:52%}
+:is(#n8,#n8tools) .npane{padding:16px;margin:14px 0;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
+:is(#n8,#n8tools) .nhero{background:linear-gradient(145deg,#152721 0%,#101b18 48%);padding:18px 15px 13px}
+:is(#n8,#n8tools) .nprice{display:block;font-size:clamp(1.85rem,7vw,2.35rem);letter-spacing:-.045em;font-weight:640;line-height:1.25}
+:is(#n8,#n8tools) .nvalue{font-size:clamp(1.05rem,4.9vw,1.5rem);line-height:1.45;letter-spacing:-.03em;font-weight:630}
+:is(#n8,#n8tools) .ng{color:var(--mint)}
+:is(#n8,#n8tools) .nv{color:var(--iris)}
+:is(#n8,#n8tools) .nw,:is(#n8,#n8tools) .nw b{color:var(--amber)}
+:is(#n8,#n8tools) .nr{color:var(--coral)}
+:is(#n8,#n8tools) .nright{text-align:right}
+:is(#n8,#n8tools) .nchart{height:clamp(200px,28vh,285px);position:relative;margin:12px -9px 6px;overflow:hidden;border-radius:10px}
+:is(#n8,#n8tools) .nlegend{display:flex;gap:5px 16px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);align-items:center}
+:is(#n8,#n8tools) .nlegend span::before{content:"";width:13px;height:2px;background:currentColor;display:inline-block;vertical-align:middle;margin-right:5px}
+:is(#n8,#n8tools) .nlegend span.nv::before{background:none;border-top:2px dashed currentColor}
+:is(#n8,#n8tools) .nlegend span:last-child::before{background:none;border-top:1px dotted currentColor}
+:is(#n8,#n8tools) .ngrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:1px solid var(--line);padding-top:13px;margin-top:13px}
+:is(#n8,#n8tools) .ngrid.two{grid-template-columns:1fr 1fr}
+:is(#n8,#n8tools) .ngrid small,:is(#n8,#n8tools) .ngrid b{display:block}
+:is(#n8,#n8tools) .ngrid small{font-size:.77rem}
+:is(#n8,#n8tools) .nbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+:is(#n8,#n8tools) .nbtns button{flex:1 1 auto;font-size:.86rem}
+:is(#n8,#n8tools) .nbtns .nmain{background:var(--mint);border-color:transparent;color:#04150c}
+:is(#n8,#n8tools) .nbtns .nmain:disabled{background:#203d34;color:#accabf;opacity:1}
+:is(#n8,#n8tools) details{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
+:is(#n8,#n8tools) summary{cursor:pointer;padding:10px 0;font-size:.9rem;color:#cfe0da;font-weight:600}
+:is(#n8,#n8tools) .nlist{padding:11px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);font-size:.91rem}
+:is(#n8,#n8tools) .nlist small{display:block;margin-top:2px;font-size:.78rem}
+:is(#n8,#n8tools) .nlist:last-child{border-bottom:0}
+:is(#n8,#n8tools) .nlist>div:last-child{text-align:right}
+:is(#n8,#n8tools) button.ntext{background:none;padding:0;text-align:left;min-height:40px;border:0;color:var(--mint)}
+:is(#n8,#n8tools) .nlist .ntext small{font-weight:400}
+:is(#n8,#n8tools) .nlist>div:last-child{min-width:70px}
+:is(#n8,#n8tools) .nbar{display:block;background:#22322d;border-radius:20px;height:5px;overflow:hidden;margin:5px 0}
+:is(#n8,#n8tools) .nbar i{display:block;height:5px;background:var(--mint)}
+:is(#n8,#n8tools) .ninput{margin:13px 0}
+:is(#n8,#n8tools) .ninfo{background:#152620;border-radius:12px;border-left:3px solid var(--mint);padding:12px 15px;margin:12px 0;font-size:.85rem}
+:is(#n8,#n8tools) .ninfo.nw{background:#292318;border-color:var(--amber)}
+:is(#n8,#n8tools) .nnum{font-size:1.4rem;letter-spacing:-.03em}
+:is(#n8,#n8tools) .ndetail{margin:8px 0;font-size:.8rem}
+:is(#n8,#n8tools) .ntable{width:100%;font-size:.8rem;border-spacing:0;border-collapse:collapse}
+:is(#n8,#n8tools) .ntable td,:is(#n8,#n8tools) .ntable th{font-variant-numeric:tabular-nums;padding:10px 3px;text-align:right;border-bottom:1px solid var(--line)}
+:is(#n8,#n8tools) .ntable th{color:var(--muted);font-size:.74rem}
+:is(#n8,#n8tools) .ntable :is(td,th):first-child{text-align:left}
+:is(#n8,#n8tools) .ntable .selected{background:#1a3028;color:var(--mint)}
+:is(#n8,#n8tools) .nchart table,:is(#n8,#n8tools) .nchart td{padding:0;border:0;margin:0}
+:is(#n8,#n8tools) a{color:var(--mint)}
+:is(#n8,#n8tools) .ncheck{display:flex;gap:7px;align-items:center;margin-top:8px;color:var(--muted);font-size:.83rem}
+:is(#n8,#n8tools) .ncheck input{width:19px;height:19px;min-height:22px;accent-color:var(--mint)}
 @media(max-width:380px){
- #n8 .nnav button{font-size:.76rem;padding-inline:2px}
- #n8 .npane{padding:12px}
- #n8 .npick button{padding-inline:7px;font-size:.78rem}
- #n8 .nlegend{gap:5px 11px;font-size:.69rem}
- #n8 .ngrid{gap:5px}
- #n8 .ntable{font-size:.72rem}
- #n8 .ntable :is(td,th){padding-inline:2px}
+ :is(#n8,#n8tools) .nnav button{font-size:.76rem;padding-inline:2px}
+ :is(#n8,#n8tools) .npane{padding:12px}
+ :is(#n8,#n8tools) .npick button{padding-inline:7px;font-size:.78rem}
+ :is(#n8,#n8tools) .nlegend{gap:5px 11px;font-size:.69rem}
+ :is(#n8,#n8tools) .ngrid{gap:5px}
+ :is(#n8,#n8tools) .ntable{font-size:.72rem}
+ :is(#n8,#n8tools) .ntable :is(td,th){padding-inline:2px}
  body.n8-on .actions button{min-width:35px;padding:5px}
 }
-@media(min-width:620px){#n8 .npane{padding:22px}#n8 .nnav button{font-size:1rem}#n8 .nchart{height:300px}#n8 .ngrid{gap:24px}#n8 .npick button{min-width:64px}}
+@media(min-width:620px){:is(#n8,#n8tools) .npane{padding:22px}:is(#n8,#n8tools) .nnav button{font-size:1rem}:is(#n8,#n8tools) .nchart{height:300px}:is(#n8,#n8tools) .ngrid{gap:24px}:is(#n8,#n8tools) .npick button{min-width:64px}}
 
-#n8 button,#n8 select,#n8 input{-webkit-tap-highlight-color:transparent}
-#n8 .npick button{min-height:42px}
-#n8 select{-webkit-appearance:none;appearance:none;background-color:#16231f;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='m1 1 6 6 6-6' fill='none' stroke='%23a6b9b3' stroke-width='1.8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
-#n8 .nnav button,#n8 .npick button,#n8 .nbtns button,#n8 small,#n8 p{font-size:.875rem}
-#n8 .ntag{font-size:.75rem}
-#n8 .ngrid small{font-size:.8125rem}
-#n8 .nchart{touch-action:pan-y}
-#n8 .ninfo{font-size:.9rem}
-@media(max-width:360px){#n8 .nnav button,#n8 .npick button{font-size:.78rem}}
+:is(#n8,#n8tools) button,:is(#n8,#n8tools) select,:is(#n8,#n8tools) input{-webkit-tap-highlight-color:transparent}
+:is(#n8,#n8tools) .npick button{min-height:42px}
+:is(#n8,#n8tools) select{-webkit-appearance:none;appearance:none;background-color:#16231f;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='m1 1 6 6 6-6' fill='none' stroke='%23a6b9b3' stroke-width='1.8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+:is(#n8,#n8tools) .nnav button,:is(#n8,#n8tools) .npick button,:is(#n8,#n8tools) .nbtns button,:is(#n8,#n8tools) small,:is(#n8,#n8tools) p{font-size:.875rem}
+:is(#n8,#n8tools) .ntag{font-size:.75rem}
+:is(#n8,#n8tools) .ngrid small{font-size:.8125rem}
+:is(#n8,#n8tools) .nchart{touch-action:pan-y}
+:is(#n8,#n8tools) .ninfo{font-size:.9rem}
+@media(max-width:360px){:is(#n8,#n8tools) .nnav button,:is(#n8,#n8tools) .npick button{font-size:.78rem}}
+
+/* One stock page. Market studies below the results never replace the search or chart. */
+#stockPage {--iris:#c7b6ff; font-variant-numeric:tabular-nums}
+#stockPage :is(section,details,#marketPanel,#linkedPanel){scroll-margin-top:58px}
+#stockPage .stockHead {display:flex;justify-content:space-between;align-items:center;color:var(--mint);font-weight:750;font-size:.72rem;letter-spacing:.12em;margin:6px 0 12px}
+#stockPage .stockHead span+span {color:var(--muted);font-size:.8rem;letter-spacing:0;font-weight:500}
+#stockPage #searchForm {display:flex;align-items:center;gap:8px;margin:0}
+#stockPage #searchForm input {min-width:0;flex:1}
+#stockPage #searchForm :is(input,button){height:46px;margin:0;border-radius:12px;font-size:1rem}
+#stockPage input,#stockPage select {background:var(--panel2);color:var(--ink)}
+#stockPage .primary {color:#061811}
+#stockPage #stockOptions {margin:0;padding:0;border:0;background:transparent;font-size:.84rem}
+#stockPage #stockOptions summary {color:var(--muted);font-weight:500;min-height:36px;padding:9px 0}
+#stockPage .stockJumps {display:flex;position:sticky;top:0;z-index:4;gap:3px;background:#0a100ff7;border-bottom:1px solid var(--line);padding:4px 0}
+#stockPage .stockJumps button {flex:auto;color:var(--ink);font-size:.86rem;min-height:41px;padding:4px;border-radius:9px;background:transparent;border:0}
+#stockPage .stockJumps button[aria-current],#stockPage .stockJumps button:hover,#stockPage .stockJumps button:focus-visible {background:var(--panel2);color:var(--mint)}
+#n8 .nh h2,#n8tools #studyGroup,#stockPage #researchHeading {font-size:1.25rem;margin:0;letter-spacing:-.02em}
+#stockPage #researchHeading,#n8tools #studyGroup{margin-top:26px;margin-bottom:12px}
+#n8 .nh {padding:11px 0 9px}
+#n8 .ntools #n8stock {flex:1 1 35%;min-width:0}
+#n8 .ntools .npick {flex:1 0 auto}
+#n8 .nsingle {display:flex;align-items:flex-end;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#n8 .nsingle .ntag {font-size:.7rem;letter-spacing:.08em}
+#n8 .nsingle .nprice {font-weight:670;font-size:clamp(1.55rem,7.1vw,2.2rem);padding:4px 0}
+#n8 .nsingle .nright b {display:block;color:var(--ink);padding:4px 0;font-size:1.1rem}
+#n8 .nsingle small {font-size:.81rem}
+#n8 .nsingle div:first-child .ntag {color:var(--iris)}
+#n8 .nlegend span.nv:before {height:0;border-top:2px dashed currentColor}
+#n8 .nchart {height:clamp(165px,26vh,276px);margin-top:14px}
+#n8 .nbtns button,#n8tools .nbtns button {min-height:44px}
+#n8 .nm {font-size:.79rem;line-height:1.4}
+#n8tools {margin:24px 0;padding:0}
+#n8tools>details {background:var(--panel);border:1px solid var(--line);padding:0 14px;border-radius:14px;margin:8px 0}
+#n8tools>details>summary {padding:16px 0;font-size:1rem;min-height:48px;color:var(--ink)}
+#n8tools>details .npane {border:0;padding:11px 0;background:none}
+#n8tools [data-body] {min-width:0}
+#stockPage > .wide {margin:0 0 24px}
+#stockPage [hidden]{display:none!important}
+body.n8-on #status:not(:empty){background:#203831;color:var(--ink);top:54px;position:static}
+body.n8-on #status.err{background:#502926}
+body.n8-on #priceSettings {display:inline-flex}
+body.n8-on #stockPage .lead,body.n8-on #stockPage .panel{color:var(--ink)}
+@media(max-width:360px){
+  #stockPage .stockJumps button{font-size:.78rem;padding-inline:2px}
+  #n8 .ntools{gap:5px}
+  #n8 .ntools .npick button{padding-inline:6px}
+  #n8 #n8stock{padding-left:8px}
+  #n8 .nsingle .nprice{font-size:1.37rem}
+  #n8 .nsingle .nright b{font-size:1rem}
+  #n8 .nsingle small{font-size:.74rem}
+  #n8 .nsingle .ntag{letter-spacing:.03em}
+  #n8 .nbtns button{padding-inline:6px;font-size:.79rem}
+}
 
 /* N8 STYLE END */
 </style>
@@ -1884,7 +1937,7 @@ function fwCalibration(rows){
   return {n:valid.length,dates:new Set(valid.map(p=>p.asOf)).size,estimated:valid.length?valid.reduce((s,p)=>s+p.probability,0)/valid.length:null,
     observed:valid.length?valid.filter(p=>p.win).length/valid.length:null};
 }
-function fwAttach(r){
+function fwAttach(r,preview=false){
   if(!r||r.error)return;
   const day=fwCalendarDay(),reason=fwDataState(r,day);
   if(reason||(typeof navigator!=="undefined"&&navigator.onLine===false)){
@@ -1892,7 +1945,7 @@ function fwAttach(r){
   }
   try{if(OM.demo||GEN.demo){r.forward={available:false,reason:"Demo mode."};return;}}catch(e){}
   const f=fwForecast(r.barsData,r.benchBars,day);r.forward=f;
-  if(!f.available)return;
+  if(!f.available||preview)return;
   const benchmark=fwBenchmark(r),rows=fwLedger(),now=Date.now();
   const benchmarkReference=r.benchBars.find(b=>b.date===f.asOf)?.close;
   let changed=false;
@@ -2568,8 +2621,8 @@ async function analyseSymbol(sym,opts){
   r.range=range;r.currency=data.currency||curOf(sym);r.source=data.source;r.stale=!!data.stale;
   r.fetchedAt=new Date();r.cachedAt=Date.now();r.historyAt=data.historyAt??opts.historyAt??r.cachedAt;r.linked=L;
   r.authority=nxForResult(r,L);r.headline=r.authority.verdict;r.why=r.authority.reasons.join(" ");
-  fwAttach(r);
-  if(!r.stale&&!r.imported){
+  fwAttach(r,opts.preview);
+  if(!opts.preview&&!r.stale&&!r.imported){
     scanCache[sym]=r;
     recordVerdict(sym,r);
   }
@@ -3518,13 +3571,13 @@ const TABS=[["today","Today",'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v
 ["discover","Discover",'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'],
 ["research","Research",'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'],
 ["portfolio","Portfolio",'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'],
-["nexus","NEXUS",'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/>']];
+["nexus","Forecast",'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/>']];
 let view="today",researchSym="",researchRange=63,discoverResults=null,todayResults=null;
 function renderTabs(){
   $("tabs").innerHTML=TABS.map(t=>'<button type="button" data-tab="'+t[0]+'"'+(view===t[0]?' aria-current="page"':"")+' aria-label="'+t[1]+' tab">'+
     '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+t[2]+"</svg><span>"+t[1].toUpperCase()+"</span></button>").join("");
   $("tabs").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
-    if(view==="research"&&b.dataset.tab==="research")newSearch();else go(b.dataset.tab);
+    go(b.dataset.tab);
   }));
 }
 function updateBadge(){
@@ -3534,14 +3587,14 @@ function updateBadge(){
 }
 function go(v,arg){
   cancelLookup();
-  view=v;setStatus("");renderTabs();
+  view=v==="research"?"nexus":v;setStatus("");renderTabs();
   window.scrollTo(0,0);
   if(v==="today")renderToday();
   else if(v==="discover")renderDiscover();
-  else if(v==="research")renderResearch(arg);
+  else if(v==="research")N8.render({page:"Research",symbol:arg||""});
   else if(v==="portfolio")renderPortfolio();
   else if(v==="plan")renderPlan();
-  else if(v==="nexus")N8.render();
+  else if(v==="nexus")N8.render(arg);
   else if(v==="archive")renderNexus();
   else if(v==="alerts")renderAlerts();
   else if(v==="feed")renderFeed();
@@ -4882,19 +4935,37 @@ function newSearch(){
   input.value="";input.dispatchEvent(new Event("input"));
   window.scrollTo(0,0);input.focus();
 }
-function renderResearch(sym){
+function mountStockPage(){
   const presets=["AAPL","NVDA","MSFT","SHOP.TO","RY.TO","XIU.TO","SPY"];
-  $("view").innerHTML="<h1>Research</h1>"+
-    '<form id="searchForm"><label><b>Company name or ticker</b>'+
-    '<input id="ticker" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="search" spellcheck="false" placeholder="e.g. Shopify, AAPL or SHOP.TO" value="'+esc(sym||researchSym||"")+'"></label>'+
-    '<button type="submit" class="primary wide" id="goBtn">Search →</button></form>'+
-    '<div id="searchResults" aria-live="polite"></div>'+
-    '<div class="preset" aria-label="Popular tickers">'+presets.map(s=>'<button type="button" data-sym="'+s+'">'+s+"</button>").join("")+"</div>"+
-    '<p class="muted"><small>Choose the exchange and currency you want. For a direct lookup, try SHOP.TO or US:SHOP.</small></p>'+
-    '<div id="marketPanel"></div><div id="researchOut"></div>'+
-    '<details><summary>Import a CSV instead (works offline)</summary>'+
-    "<p class=\"muted\">Yahoo / Stooq export with Date, Open, High, Low, Close, Volume — 30+ rows, ideally 200+.</p>"+
-    '<label><b>CSV file</b><input id="csvFile" type="file" accept=".csv,text/csv"></label></details>';
+  $("view").innerHTML=`<div id="stockPage">
+    <div class="stockHead"><span>NEXUS 8</span><span>Practice only</span></div>
+    <form id="searchForm" role="search" aria-label="Find a stock">
+      <input id="ticker" aria-label="Company name or ticker" type="search" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="search" spellcheck="false" placeholder="Company name or ticker">
+      <button type="submit" class="primary" id="goBtn">Search</button>
+    </form>
+    <div id="searchResults" aria-live="polite"></div>
+    <details id="stockOptions"><summary>Popular stocks and CSV import</summary>
+      <div class="preset" aria-label="Popular tickers">${presets.map(s=>'<button type="button" data-sym="'+s+'">'+s+'</button>').join("")}</div>
+      <p><small>Try SHOP.TO for Canada or US:SHOP for the US listing.</small></p>
+      <label>Import a CSV for offline research<input id="csvFile" type="file" accept=".csv,text/csv"></label>
+      <p><small>Include at least 30 rows with date, open, high, low, close and volume.</small></p>
+    </details>
+    <div class="stockJumps" role="group" aria-label="Jump to a section">
+      <button type="button" data-jump="Forecast">Forecast</button>
+      <button type="button" data-jump="Research">Research</button>
+      <button type="button" data-jump="News">News</button>
+      <button type="button" data-jump="Chart">Chart</button>
+      <button type="button" data-jump="More">Tools</button>
+    </div>
+    <section id="n8" aria-label="Price forecast"></section>
+    <section id="stockResearch" aria-labelledby="researchHeading">
+      <h2 id="researchHeading">Research</h2>
+      <div id="researchOut"></div>
+    </section>
+    <div id="marketPanel"></div>
+    <section id="n8tools" aria-label="Market tools"></section>
+    <button type="button" class="wide" data-jump="Forecast">Back to search and forecast</button>
+  </div>`;
   $("searchForm").addEventListener("submit",e=>{
     e.preventDefault();$("ticker").blur();submitSearch($("ticker").value);
   });
@@ -4904,6 +4975,7 @@ function renderResearch(sym){
   $("ticker").addEventListener("input",e=>{
     cancelLookup();stopResearchPrices();setStatus("");researchSym="";
     $("researchOut").innerHTML="";
+    N8.syncStock("");
     const q=e.target.value.trim();
     if(q.length<2){paintSearchResults([],"");return;}
     const sym=normalizeSymbol(q);
@@ -4927,8 +4999,7 @@ function renderResearch(sym){
     };
     reader.readAsText(f);
   });
-  const target=sym||researchSym;
-  if(target)runResearch(target);
+  $("ticker").addEventListener("focus",e=>e.currentTarget.select());
 }
 
 function paintSearchResults(results,q,localOnly){
@@ -4965,6 +5036,7 @@ async function submitSearch(q,suggestOnly=false){
   if(!suggestOnly&&explicit)return runResearch(sym);
   if(!suggestOnly){
     stopResearchPrices();researchSym="";$("researchOut").innerHTML="";
+    if($("stockPage")?.ownerDocument)N8.syncStock("");
     paintSearchResults(localSearch(q),q,true);
     setStatus("Looking up "+q+"…",false,true);
   }
@@ -4987,7 +5059,7 @@ async function submitSearch(q,suggestOnly=false){
   }
   paintSearchResults(results,q);
 }
-async function updateResearch(r,signal,force){
+async function updateResearch(r,signal,force,preview=false){
   const retry=$("retryResearch");
   if(retry){retry.disabled=true;retry.textContent="Checking sources…";}
   try{
@@ -4995,7 +5067,7 @@ async function updateResearch(r,signal,force){
     const [linked,bench]=await Promise.all([fetchLinked(r.symbol,signal,force),benchTask]);
     if(signal.aborted)return;
     const updated=await analyseSymbol(r.symbol,{bars:r.barsData,source:r.source,range:r.range,stale:r.stale,historyAt:r.historyAt,
-      force:true,linked,benchmark:bench,imported:r.imported,signal});
+      force:true,linked,benchmark:bench,imported:r.imported,signal,preview});
     if(signal.aborted)return;
     const y=window.scrollY;
     const before=retry?.getBoundingClientRect().top;
@@ -5015,28 +5087,32 @@ async function updateResearch(r,signal,force){
     $("retryResearch").addEventListener("click",()=>updateResearch(r,startLookup(),true));
   }
 }
-async function runResearch(symRaw,bars,sourceLabel,force=false){
+async function runResearch(symRaw,bars,sourceLabel,force=false,preview=false){
   const sym=normalizeSymbol(symRaw),out=$("researchOut");
   if(!out)return;
   if(!sym&&!bars){setStatus("Type a ticker first.",true);return;}
   const signal=startLookup();
   researchSym=sym;$("ticker").value=sym;paintSearchResults([],"");setStatus("");
+  if($("stockPage")?.ownerDocument){
+    $("stockOptions").open=false;
+    N8.syncStock(sym,!!bars);
+    if(!preview)window.scrollTo(0,0);
+  }
   startResearchPrices(sym,!!bars);
-  $("marketPanel")?.firstElementChild?.scrollIntoView({block:"start"});
   out.innerHTML='<section class="lead"><p><span class="spin" aria-hidden="true"></span>Loading '+esc(sym)+"…</p></section>";
   try{
-    const r=await analyseSymbol(sym,{bars,source:sourceLabel,force:force||!!bars,skipBench:!!bars,imported:!!bars,signal,
+    const r=await analyseSymbol(sym,{bars,source:sourceLabel,force:force||!!bars,skipBench:!!bars,imported:!!bars,signal,preview,
       onStep:m=>{if(!signal.aborted)setStatus(m,false,true);}});
     if(signal.aborted)return;
     setStatus("");panel?.history(r);paintResearch(r);
     /* Phase 2: linked research never blocks the price chart. */
-    if(!r.imported)updateResearch(r,signal,force);
+    if(!r.imported)updateResearch(r,signal,force,preview);
   }catch(e){
     if(signal.aborted)return;
     setStatus("");
     panel?.history(null);
     out.innerHTML='<section class="lead"><h2 style="margin-top:0">Could not load '+esc(sym)+"</h2><p>"+esc(e.message)+"</p>"+
-      '<p class="muted">Try another listing, search by company name, or import a CSV below.</p>'+
+      '<p class="muted">Try another listing, search by company name, or import a CSV under Popular stocks and CSV import.</p>'+
       (usTicker(sym)?'<button type="button" class="wide" id="pinQuote">'+(S.watchlist.includes(sym)?"Unpin stock":"Pin to watchlist")+'</button>':"")+
       '<button type="button" class="primary wide" id="retryBtn">Try again</button><button type="button" class="link wide" data-new-search>New search</button></section>';
     $("pinQuote")?.addEventListener("click",e=>{
@@ -5220,13 +5296,13 @@ function paintResearch(r){
   const sizing=r.sizing?("<b>"+r.sizing.shares.toLocaleString()+" shares ≈ "+money(r.sizing.cost,cur)+"</b> at the example price. The estimated loss is "+
       money(r.sizing.riskDollars,cur)+" ("+r.sizing.riskPct+"% of your cash) if sold at the example stop. The actual loss may be higher."+(r.sizing.capped?" Capped by available cash, not by risk.":""))
     :"Set your cash and risk limit in your profile to see an example share count.";
-  out.innerHTML=nxPlanSvg(r)+n7Shell()+
+  out.innerHTML=
   '<section class="lead" aria-label="Verdict for '+esc(r.symbol)+'">'+
     '<div class="row spread"><span class="eyebrow">'+esc(r.symbol)+" · "+cur+" · paper</span>"+
     '<button type="button" class="link" data-new-search>New search</button>'+
     (h?'<span class="pill">You hold '+esc(h.qty)+" shares</span>":"")+"</div>"+
     researchSummary(r)+
-    '<details open><summary>Ask ULTRON about '+esc(r.symbol)+'</summary>'+
+    '<details><summary>Ask ULTRON about '+esc(r.symbol)+'</summary>'+
     '<p class="muted"><small>Answers use the data on this page. You can also connect your own model below.</small></p>'+
     '<div class="preset">'+
     ["Should I buy?","Who bought?","Why wait?","What would cancel it?","When to sell?","Compare vs market","Risks?","Explain simply"].map(q=>'<button type="button" data-ask="'+q+'">'+q+'</button>').join("")+
@@ -5244,7 +5320,10 @@ function paintResearch(r){
     '<button type="button" id="saveSetupBtn" style="flex:1">Save setup (alert me)</button></div>'+
     '<button type="button" class="wide" id="addHoldBtn" style="margin-top:10px">'+(h?"Edit my holding":"Add as holding")+"</button>"+
   "</section>"+
-  linkedHtml(r)+'<details class="panel"><summary>How StockScope reached this result</summary>'+nxHtml(r)+'</details>'+fwResearchHtml(r)+
+  linkedHtml(r)+
+  '<details class="panel"><summary>How StockScope reached this result</summary>'+nxHtml(r)+'</details>'+
+  '<details class="panel"><summary>Older model results</summary>'+fwResearchHtml(r)+'</details>'+
+  '<details class="panel"><summary>Price chart with practice levels</summary>'+nxPlanSvg(r)+'</details>'+
   '<section class="panel"><h2 style="margin-top:0">Example trade for practice</h2><div class="grid2">'+
     stat("Example buy range",money(r.plan.zoneLow,cur)+" – "+money(r.plan.zoneHigh,cur),"Not a buy signal")+
     stat("Example stop",money(r.plan.stop,cur),"The price could fall past this level")+
@@ -5270,10 +5349,7 @@ function paintResearch(r){
     "</div></details>"+
   '<p class="muted"><small>Data: '+esc(r.source)+" · "+r.bars+" daily bars · fetched "+esc(r.fetchedAt.toLocaleString())+
     ". Daily prices may be delayed. Practice only.</small></p>";
-  if($("n7Forecast")){
-    $("n7Forecast").innerHTML=forecastAccess(r.symbol);
-    $("n8detail").onclick=()=>N8.open("Forecast",r.symbol);
-  }
+
   $("retryResearch")?.addEventListener("click",()=>updateResearch(r,startLookup(),true));
   $("pinBtn").addEventListener("click",e=>{
     togglePin(r.symbol);e.currentTarget.textContent=S.watchlist.includes(r.symbol)?"Unpin stock":"Pin to watchlist";
@@ -6780,6 +6856,10 @@ function renderGenesis(){
 }
 const _genGo=go;
 go=function(v,arg){
+  if(view==="nexus"&&$("stockPage")&&(v==="nexus"||v==="research")){
+    N8.navigate(v==="research"?{page:"Research",symbol:arg||""}:arg||{});
+    return;
+  }
   if(view==="nexus")N8.destroy();
   if(view==="discover")closeDiscover();
   stopResearchPrices();
@@ -7407,12 +7487,16 @@ const N8_ARCHIVE={"before":"2026-12-30","markets":{"US":{"calendar":{"benchmark"
 const N8=(()=>{
   "use strict";
   const E=N8Engine,B=N8Book,A=N8_ARCHIVE,scans=A.scans;
-  const tabs=['Forecast','Scan','Factors','Risk','Ledger'];
-  const state={code:"US",symbol:"NVDA",h:10,page:'Forecast',factor:'Momentum',query:'',limit:30,only:false,order:'rs'};
+  const extras={Scan:'Scan stocks',Risk:'Portfolio risk',Factors:'Test strategies',Ledger:'Paper ledger',Tests:'Forecast test results'};
+  const state={code:"US",symbol:"NVDA",h:10,imported:false,factor:'Momentum',query:'',limit:30,only:false,order:'rs'};
   const panels={},saved={},connected=location.protocol==="https:"&&location.hostname==="ani2213-max.github.io";
   const local=location.protocol==="http:"&&["127.0.0.1","localhost"].includes(location.hostname);
   const canRefresh=connected||local;
-  let chart=null,active=null,stamp=0,note='',busy=false;
+  const charts=new Map();
+  let active=null,stamp=0,note='',busy=false,refreshTask=null,revision=0;
+  const validHere=()=>view==='nexus'&&!!$('stockPage');
+  const dateLabel=day=>new Date(day+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
+  const price=(v,currency)=>Number.isFinite(v)&&v>0?(currency==='CAD'?'C$':'US$')+fmt(v):'—';
   const fmt=(v,p=2)=>Number.isFinite(v)?v.toLocaleString("en-CA",{minimumFractionDigits:p,maximumFractionDigits:p}):'—';
   const pct=(x,p=1)=>Number.isFinite(x)?fmt(100*x,p)+'%':'—';
   const num=(v)=>Number.isFinite(v)?fmt(v,0):'—';
@@ -7432,32 +7516,43 @@ const N8=(()=>{
   function getPanel(code){
     if(!saved[code]){
       const m=A.markets[code];
-      saved[code]={live:false,data:{cal:m.calendar,days:[m.asof]}};
+      saved[code]={live:false,data:{cal:E.calendar(m.calendar),days:[m.asof]}};
     }
     return panels[code]||saved[code];
   }
   function selectMarket(code){
     if(!['US','CA'].includes(code))return;
-    state.code=code;state.symbol=code==='US'?'NVDA':'RY.TO';state.query='';state.limit=30;
+    state.code=code;state.imported=false;state.symbol=code==='US'?'NVDA':'RY.TO';state.query='';state.limit=30;
     if(!A.study[code].risks[state.factor])state.factor='Momentum';
   }
   function open(page='Forecast',symbol='',code=''){
-    if(code&&code!==state.code)selectMarket(code);
-    if(symbol){
-      const c=['US','CA'].find(c=>all(c).includes(symbol));
-      if(c){if(c!==state.code)selectMarket(c);state.symbol=symbol;}
-      else{selectMarket(/\.(TO|V)$/.test(symbol)?'CA':'US');page='Scan';state.query=symbol;}
-    }
-    state.page=page;note='';go('nexus');
+    const arg={page,symbol,code};
+    if(validHere())navigate(arg);else go('nexus',arg);
   }
-  function destroy(){chart?.remove();chart=null;active=null;stamp++;document.body.classList.remove("n8-on");}
-  function plot(lines){
-    const target=$('n8chart');if(!target)return;
+  function dispose(id){
+    charts.get(id)?.remove();charts.delete(id);
+  }
+  function cancelRefresh(){
+    if(refreshTask)refreshTask.abort();
+    refreshTask=null;busy=false;note='';
+  }
+  function destroy(){
+    window.removeEventListener('scroll',queueMark);
+    window.removeEventListener('resize',queueMark);
+    cancelAnimationFrame(markFrame);markFrame=0;
+    cancelRefresh();revision++;stamp++;active=null;
+    for(const id of charts.keys())dispose(id);
+    document.body.classList.remove('n8-on');
+  }
+  function plot(lines,id='n8chart'){
+    dispose(id);
+    const target=$(id);if(!target)return;
     const L=window.LightweightCharts;
-    if(!L){target.innerText="Chart unavailable. Values are shown below.";return;}
-    chart=L.createChart(target,{autoSize:true,layout:{background:{type:L.ColorType.Solid,color:'#101b18'},textColor:'#a9beb6',fontSize:11,attributionLogo:true},
+    if(!L){target.innerText="Chart unavailable. The prices are still shown.";return;}
+    const chart=L.createChart(target,{autoSize:true,layout:{background:{type:L.ColorType.Solid,color:'#101b18'},textColor:'#a9beb6',fontSize:11,attributionLogo:true},
       rightPriceScale:{borderVisible:false,scaleMargins:{top:.1,bottom:.14}},grid:{vertLines:{visible:false},horzLines:{color:'#21332e'}},
-      timeScale:{borderVisible:false,rightOffset:1,timeVisible:false,fixLeftEdge:true},handleScroll:{vertTouchDrag:false},handleScale:{axisPressedMouseMove:true,pinch:true}});
+      timeScale:{borderVisible:false,rightOffset:1,timeVisible:false,lockVisibleTimeRangeOnResize:true,fixLeftEdge:true},handleScroll:{vertTouchDrag:false},handleScale:{axisPressedMouseMove:true,pinch:true}});
+    charts.set(id,chart);
     for(const [data,color,style,width] of lines){
       const series=chart.addSeries(L.LineSeries,{color,lineStyle:style,lineWidth:width,lastValueVisible:false,priceLineVisible:false,
         crosshairMarkerVisible:true,priceFormat:{type:'price',precision:2,minMove:.01}});
@@ -7465,15 +7560,28 @@ const N8=(()=>{
     }
     chart.timeScale().fitContent();
   }
+  // The existing central price path is the sole estimate. Do not extrapolate missing days.
+  function possible(record,symbol,h,asof,sessions){
+    const start=sessions.indexOf(asof);
+    const f=record?.f,last=record?.s?.rows?.at(-1),days=record?.dates,paths=record?.paths;
+    const amount=record?.range?.levels?.[1];
+    if(start<0||!f||f.symbol!==symbol||f.h!==h||f.reference!==last?.close||f.asOf!==asof||last?.date!==asof||
+      !Number.isFinite(last?.close)||last.close<=0||!Number.isFinite(amount)||amount<=0||
+      !Array.isArray(days)||days.length!==h+1||!Array.isArray(paths)||paths.length!==days.length||
+      paths.some((p,i)=>typeof p?.date!=='string'||p.date!==days[i]||p.date!==sessions[start+i+1]||
+        !Number.isFinite(p.q?.[1])||p.q[1]<=0)||paths.at(-1).q[1]!==amount)return null;
+    return {amount,end:days.at(-1),close:last.close,asof};
+  }
   function historyGraph(r){
     const points=r.s.rows.slice(-59).filter(Boolean).map(x=>({time:x.date,value:x.close}));
-    const last=points.at(-1);
-    plot([[points,'#55e1ae',0,2],...[0,2,1].map(k=>[[last,...r.paths.map(t=>({time:t.date,value:t.q[k]}))],
-      k===1?'#bca6ff':'#95aaa4',k===1?2:1,k===1?2:1])]);
+    const path=[points.at(-1),...r.paths.map(t=>({time:t.date,value:t.q[1]}))];
+    plot([[points,'#55e1ae',0,2],[path,'#bca6ff',2,2]]);
   }
   function tools(){
     const {code,h,symbol}=state;
-    return `<div class="ntools">${sel("n8stock","Forecast listing",all(code).map(k=>[k,k]),symbol)}
+    const options=all(code).map(k=>[k,k]);
+    if(!all(code).includes(symbol)||state.imported)options.unshift(['',symbol||'Pick a stock']);
+    return `<div class="ntools">${sel("n8stock","Choose a forecast stock",options,state.imported?'':symbol)}
       ${pick("h",[[5,'5D'],[10,'10D'],[21,'21D']],h)}</div>`;
   }
   function compare(){
@@ -7492,33 +7600,49 @@ const N8=(()=>{
       ${Object.entries(m).map(([k,a])=>`<tr><td>${esc(({n7:'Paired',v1:'6.2',half:'50%',original:'NEXUS 7',cal:'Recalibrated',ticker:'Stock prior',expanding:'Base rate',scaled:'Scaled RS',trend:'+ Trend',sector:'+ Sector',reversal:'+ Reversal'})[k]||k)}</td><td>${score(k)}</td><td>${fmt(a.logLoss,5)}</td></tr>`).join('')}</tbody></table>
       <p>January 2023 through December 2026. Fixed current constituents and revised prices limit this replay. Adjustments and gaps can exclude results after issue. Rankings are exploratory.</p></details>`);
   }
-  function refreshButton(scan=false){
-    return `<button id="n8refresh" type="button" ${canRefresh&&!busy?'':'disabled'}>${busy?'Checking…':scan?'Refresh scan':'Refresh market'}</button>`;
+  function refreshButton(kind='market'){
+    const scan=kind==='scan',id=scan?'n8scanRefresh':kind==='ledger'?'n8ledgerRefresh':'n8refresh';
+    return `<button type="button" id="${id}" ${canRefresh&&!busy?'':'disabled'}>${busy?'Checking…':scan?'Refresh scan':'Refresh market'}</button>`;
   }
   const guide=()=>connected?'<p>Refresh checks the entire study group and updates pending records. Only completed sessions before today are eligible.</p>':local?'<p>Using the local bridge. Refresh checks pending observations for this market.</p>':
     '<p>Display snapshot. Open StockScope in Safari at the official Pages address for market refreshes and paper tracking.</p>';
   function forecast(){
-    const {code,h,symbol}=state;
+    const {code,h,symbol,imported}=state;
+    if(!symbol)return info('Search for a company or choose a stock above.');
+    if(imported)return info('Imported prices are for research only. No online forecast is attached to this file.');
+    const market=A.markets[code],preview=market.display[symbol];
+    if(!all(code).includes(symbol)||!preview){
+      return pane('No price estimate for '+esc(symbol),forecastAccess(symbol)+'<p>You can still review its research below.</p>');
+    }
     const snap=getPanel(code),d=snap.data,c=d.cal,asof=d.days.at(-1);
-    const preview=A.markets[code].display[symbol];
-    const record=snap.live?E.forecast(d,symbol,h):{...preview[h],s:{rows:preview.closes}};
-    const mode=snap.live?(Date.now()-snap.earliest>1500000?'Expired refresh':'Refreshed'):'Snapshot';
-    const label=`<div class="nline"><div><span class="ntag">${esc(symbol)} · ${c.currency}</span>
-        <span class="nprice">${fmt(record.s.rows.at(-1)?.close)}</span></div>
-        <div class="nright"><span class="ntag">${mode}</span><small>${asof}</small></div></div>`;
-    if(!record.f)return tools()+pane('',label+info(esc(record.error)+'. '+record.n+' eligible historical windows. A minimum of '+(h===21?12:20)+' is required.',true)+
-      `<div class="nbtns">${refreshButton()}</div>`+guide())+compare();
-    const {f,range,dates,weights}=record,q=range.levels;
-    const can=!!E.issue(snap,f,Date.now());
-    active={snap,f,record};
-    return tools()+pane('',label+`<div id="n8chart" class="nchart" role="img" aria-label="Recent closes and empirical price scenarios ending ${dates.at(-1)}"></div>
-      <div class="nlegend"><span class="ng">Close</span><span class="nv">Median</span><span>10th–90th</span></div>
-      <div class="ngrid">${cell('Lower',fmt(q[0]))+cell('Median',fmt(q[1]),'nv')+cell('Upper',fmt(q[2]))}</div>
-      <p>Possible close on <b>${dates.at(-1)}</b> · ${c.currency}. Based on ${range.n} earlier paths in ${esc(symbol)}. The lines show historical percentiles, with no guaranteed coverage.</p>`,'nhero')+
-    pane('Paper forecast',`<div class="nline"><small>${h} sessions · ${esc(c.benchmark)} comparison</small><span class="npaper">Experimental</span></div>
-      <div class="ngrid two">${cell('Chance of net gain',pct(f.net.p),'ng')+cell('Chance of beating '+esc(c.benchmark),pct(f.excess.p),'nv')}</div>
-      <p>Paper window from the ${dates[1]} open to the ${dates.at(-1)} close. The stock pays a modeled 0.30% round trip. The benchmark is gross.</p>
-      <div class="nbtns">${refreshButton()}<button type="button" class="nmain" id="n8record" ${can&&!busy?'':'disabled'}>Save to ledger</button></div>${guide()}
+    const r=snap.live?E.forecast(d,symbol,h):{...preview[h],s:{rows:preview.closes}};
+    const point=possible(r,symbol,h,asof,c.sessions);
+    if(!point){
+      return pane('No '+h+'-day estimate for '+esc(symbol),
+        info('There is not enough verified data for this period. Try another period or refresh the market.',true)+
+        `<div class="nbtns">${refreshButton()}</div>`);
+    }
+    const fresh=snap.live&&Date.now()-snap.earliest<=1500000&&Date.now()>=snap.earliest;
+    const can=!!E.issue(snap,r.f,Date.now());
+    active={snap,f:r.f,record:r};
+    const value=price(point.amount,c.currency),last=price(point.close,c.currency);
+    const end=dateLabel(point.end),start=dateLabel(point.asof);
+    return pane('',`<div class="nsingle" aria-live="polite">
+      <div><span class="ntag">Possible price</span><strong id="n8possible" class="nprice nv">${value}</strong><small>On ${end}</small></div>
+      <div class="nright"><span class="ntag">${fresh?'Last close':'Saved close'}</span><b id="n8close">${last}</b><small>${start}</small></div>
+      </div>
+      <div id="n8chart" class="nchart" role="img" aria-label="${esc(symbol)}. Close ${last} on ${start}. Possible price ${value} on ${end}."></div>
+      <div class="nlegend"><span class="ng">Past prices</span><span class="nv">Possible price</span></div>
+      <p>This is one possibility based on past prices. It can be wrong.</p>
+      <div class="nbtns">${refreshButton()}<button type="button" class="nmain" id="n8record" ${can&&!busy?'':'disabled'}>Save to ledger</button></div>
+      ${can?'':'<p class="nm">'+(canRefresh?'Refresh to check the latest completed trading days before saving.':'Open the original site to refresh.')+'</p>'}`,'nhero');
+  }
+  function testDetails(){
+    const {h,code,symbol}=state,c=scope(code);
+    if(!active)return compare();
+    const {record,f}=active,{dates,weights}=record;
+    return pane('How this estimate works',`<p>${esc(symbol)} · ${h} trading days. The trial waits one session, then runs from the ${dates[1]} open to the ${dates.at(-1)} close. The possible price uses the middle move from ${record.range.n} past periods in this stock.</p>
+      <p>Paper returns include a modeled 0.30% round trip. The benchmark is gross.</p>
       <details><summary>What matched and what was excluded</summary>
         ${line('Relative strength','63 sessions vs '+esc(c.benchmark),pct(f.rs))}
         ${line('Market volatility','21 sessions, annualized',pct(f.vol),f.down?'Declining':'Rising or flat')}
@@ -7530,7 +7654,7 @@ const N8=(()=>{
         <p>The five highest weights in the excess-return distribution. A weight describes model influence. It does not measure the chance of a repeat.</p>
         ${record.contributors.slice(0,5).map(y=>line(esc(y.symbol)+' · '+pct(y.weight,2)+' weight',y.origin+' to '+y.exit,pct(y.value,2)+' excess','RS '+pct(y.rs))).join('')}
         <p>Price paths use this stock’s own close ratios through session ${h+1}. Probabilities use open-to-close returns and may borrow information from peers. Both screen for missing bars and adjustment changes.</p>
-      </details>`)+compare()+`<div class="nbtns"><button id="n8research">Open ${esc(symbol)} in Research</button><button id="n8archive">NEXUS 7 history</button></div>`;
+      </details>`)+compare();
   }
   function scan(){
     const {code,query,order}=state,m=scans[code],b=m.board;
@@ -7540,7 +7664,7 @@ const N8=(()=>{
       <div class="ninput"><input id="n8search" aria-label="Ticker or company" type="search" autocomplete="off" placeholder="Search ticker or company" value="${esc(query)}"></div>
       ${sel('n8sort','Sort listings',[['rs','Relative strength · high first'],['az','Ticker · A to Z'],['score','Provider score · high first']],order)}
       <label class="ncheck"><input id="n8only" type="checkbox" ${state.only?'checked':''}>Only the ${all(code).length} stocks in the forecast study</label>
-      <div class="nbtns">${refreshButton(true)}</div><p>Refresh loads the latest published end-of-day files. The full market download can use significant mobile data.</p><p>Ratings are vendor research. A dash means missing. Stocks marked ◇ open in Forecast. Others open in Research.</p>`)+
+      <div class="nbtns">${refreshButton('scan')}</div><p>Refresh loads the latest published end-of-day files. The full market download can use significant mobile data.</p><p>Ratings are vendor research. A dash means missing. Stocks marked ◇ open in Forecast. All stocks open on this page with their research.</p>`)+
       `<div id="n8rows"></div>`+
       pane('Forward scoreboard',`<p>Five sessions vs ${esc(b.benchmark)} through ${esc(b.through)}. The provider labels these cohorts live. ${num(b.missing)} missing sessions. No StockScope cost correction or independent verification.</p>
       <details><summary>${num(b.cards.length)} active presets</summary>${b.cards.map(r=>line(esc(r.name),num(r.signal_dates)+' dates · '+num(r.excess_sample_size)+' scored vs benchmark'+(r.thin?' · thin':''),pct(r.beat_benchmark_rate),'beat rate')).join('')}</details>`);
@@ -7572,7 +7696,7 @@ const N8=(()=>{
     const {code,factor}=state,v=A.study[code],b=scope(code).benchmark,r=v.risks[factor];
     return pane("Historical risk",`${sel("n8strategy","Research portfolio",Object.keys(v.risks).map(k=>[k,k]),factor)}
        <p>${v.firstEntry} to ${v.end} · ${scope(code).currency} · growth of 100</p>
-       <div id="n8chart" class="nchart" role="img" aria-label="Relative growth vs local benchmark"></div>
+       <div id="n8riskchart" class="nchart" role="img" aria-label="Relative growth vs local benchmark"></div>
        <div class="nlegend"><span class="ng">${esc(factor)}</span>${factor===b?'':'<span class="nv">'+esc(b)+'</span>'}</div>
        <div class="ngrid">${cell('Total',pct(r.total),'ng')+cell('Drawdown',pct(r.maxDD),'nr')+cell('Sharpe',fmt(r.sharpe))}</div>
        <p>Annualized volatility ${pct(r.volatility)} · Annualized growth ${pct(r.annual)}. Daily risk from QuantStats, zero risk-free rate. Chart samples every fifth close.</p>
@@ -7590,7 +7714,7 @@ const N8=(()=>{
   function plotRisk(){
     const {code,factor}=state,c=A.study[code].chart,b=scope(code).benchmark;
     const points=n=>c.nav[n].map((x,i)=>({time:c.dates[i],value:100*x}));
-    plot([[points(factor),'#55e1ae',0,2],...(factor===b?[]:[[points(b),'#bca6ff',2,2]])]);
+    plot([[points(factor),'#55e1ae',0,2],...(factor===b?[]:[[points(b),'#bca6ff',2,2]])],'n8riskchart');
   }
   async function book(ticket){
     try{
@@ -7603,106 +7727,215 @@ const N8=(()=>{
        <div class="ngrid">${cell('Pending',s.total-s.n-s.review)+cell('Settled',s.n)+cell('Review',s.review)}</div>
        ${s.n?'<div class="ngrid">'+cell('Beat rate',pct(s.hit))+cell('Brier',fmt(s.brier,4))+cell('Avg excess',pct(s.excess))+'</div>':''}
        <p>Only refreshed estimates saved before entry can settle. A new market refresh rechecks pending outcomes. Changes in dates, adjustment factors and missing prices are held for review.</p>
-       <div class="nbtns">${refreshButton()}<button id="n8archive">NEXUS 7 history</button><button id="n8export" ${allRows.length?'':'disabled'}>Export all JSON</button></div>${guide()}`)+
+       <div class="nbtns">${refreshButton('ledger')}<button id="n8archive">NEXUS 7 history</button><button id="n8export" ${allRows.length?'':'disabled'}>Export all JSON</button></div>${guide()}`)+
        (rows.length?rows.map(x=>pane(esc(x.symbol)+' · '+esc(x.status),`<p>Signal ${esc(x.asOf)} · ${x.h} sessions · probability of beating ${esc(x.benchmark)} ${pct(x.p)}</p>
        <p>Scheduled ${esc(x.expected[2])} to ${esc(x.expected.at(-1))}</p>${x.reason?info(esc(x.reason),true):''}
        ${x.status==='settled'?line('Net',pct(x.net),'Excess',pct(x.excess)):''}`)).join(''):
        info('No saved observations in this view. Refresh a market in Forecast and save a paper estimate. Historical simulations are kept separate.'));
     }catch(e){if(ticket===stamp&&$('n8book'))$('n8book').innerHTML=info(esc(e.message),true);}
   }
-  async function refresh(){
+  async function refresh(type='market'){
     if(busy||!canRefresh)return;
-    const {code,page,symbol}=state,type=page==='Scan'?'scan':'market';
-    busy=true;note='Checking '+code+' '+type+'…';render();
-    if(type==='market')delete panels[code];
+    const {code,symbol}=state,scanOnly=type==='scan';
+    // Ledger refreshes can still check the study when a research-only listing is on screen.
+    const focus=all(code).includes(symbol)?symbol:all(code)[0];
     const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),110000);
+    refreshTask=ac;busy=true;note='Checking '+code+' '+type+'…';
+    if(!scanOnly)delete panels[code];
+    redraw();
+    const current=()=>validHere()&&refreshTask===ac&&state.code===code&&state.symbol===symbol;
     try{
       let data;
       if(connected){
         const tick=(n,total)=>{
-          note="Checking "+code+" "+(type==="scan"?"scan files":"price histories")+" · "+n+" of "+total;
-          const p=$("n8progress");if(p)p.textContent=note;
+          if(!current())return;
+          note="Checking "+code+" "+(scanOnly?"scan files":"price histories")+" · "+n+" of "+total;
+          showNote();
         };
-        data=type==="scan"?await N8Safari.scan(code,ac.signal,tick):await N8Safari.market(A.markets[code],ac.signal,tick);
+        data=scanOnly?await N8Safari.scan(code,ac.signal,tick):await N8Safari.market(A.markets[code],ac.signal,tick);
       }else{
-      const reply=await fetch('./data/'+type+'/'+code,{cache:'no-store',headers:{'X-StockScope':'8'},signal:ac.signal});
-      if(!reply.ok||!reply.headers.get('content-type')?.startsWith('application/json'))throw Error('The local feed is unavailable.');
-      data=await reply.json();
+        const reply=await fetch('./data/'+type+'/'+code,{cache:'no-store',headers:{'X-StockScope':'8'},signal:ac.signal});
+        if(!reply.ok||!reply.headers.get('content-type')?.startsWith('application/json'))throw Error('The local feed is unavailable.');
+        data=await reply.json();
       }
-      if(type==='market'){
-        const snap=E.fresh(A.markets[code],data,symbol,Date.now());
+      if(!current())return;
+      if(!scanOnly){
+        const snap=E.fresh(A.markets[code],data,focus,Date.now());
         if(snap.data.days.at(-1)<A.markets[code].asof)throw Error("Older than embedded snapshot.");
         panels[code]=snap;
-        note=code+' checked. Eligible through '+snap.data.days.at(-1)+'.';
-        try{await B.settle(snap,Date.now());}catch(e){note+=' Ledger unavailable.';}
+        note=code+' checked. Prices through '+snap.data.days.at(-1)+'.';
+        try{await B.settle(snap,Date.now());}catch(e){if(current())note+=' Ledger unavailable.';}
       }else{
         if(data.code!==code||data.day<scans[code].day||!data.rows?.length||!data.board)throw Error('Outdated or incomplete scan.');
         scans[code]=data;note=code+' screener updated through '+data.day+'.';
       }
-    }catch(e){note=code+' refresh failed. '+e.message+' Snapshot retained.';}
-    finally{ac.abort();clearTimeout(timer);busy=false;if(view==='nexus')render();}
+    }catch(e){if(current())note=code+' refresh failed. '+e.message+' Saved data retained.';}
+    finally{
+      clearTimeout(timer);ac.abort();
+      if(current()){refreshTask=null;busy=false;redraw();}
+    }
   }
   async function save(){
     if(!active||busy)return;
-    const {snap,f}=active,p=E.issue(snap,f,Date.now());
-    if(!p){note='Refresh required before recording.';render();return;}
-    try{await B.record(p);note='Saved '+f.symbol+' · '+f.h+' sessions on '+p.issuedDay+'.';}
-    catch(e){note=e.message;}
-    if(view==='nexus')render();
+    const {snap,f}=active,p=E.issue(snap,f,Date.now()),ticket=revision;
+    if(!p){note='Refresh before saving.';redraw();return;}
+    let message;
+    try{await B.record(p);message='Saved '+f.symbol+' · '+f.h+' sessions on '+p.issuedDay+'.';}
+    catch(e){message=e.message;}
+    if(validHere()&&ticket===revision){note=message;redraw();}
   }
   async function download(){
     const list=await B.list(),file=new Blob([JSON.stringify(list,null,2)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='StockScope-NEXUS8-ledger.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   }
-  function draw(){
-    const {code,h,page}=state;
-    const body=page==='Forecast'?forecast():page==='Scan'?scan():page==='Risk'?risk():page==='Factors'?factors():
-      pick("h",[[5,'5 sessions'],[10,'10 sessions'],[21,'21 sessions']],h)+'<div id="n8book" aria-live="polite"></div>';
-    return `<div class="nh"><div><span class="ntag">NEXUS 8 · Paper only</span><h1>${page==='Scan'?'Market scan':page}</h1></div>
-      ${pick("market",[["US","US"],["CA","Canada"]],code)}</div>${pick('page',tabs,page,'nnav')}
-      ${note?'<div class="ninfo" role="status" id="n8progress">'+esc(note)+'</div>':''}${body}`;
+  function showNote(){
+    for(const e of document.querySelectorAll('#stockPage [data-progress]')){
+      e.textContent=note;e.hidden=!note;
+    }
   }
-  function render(){
-    destroy();document.body.classList.add('n8-on');
-    const host=$('view');host.innerHTML='<div id="n8"></div>';const root=$('n8');
-    try{root.innerHTML=draw();
+  function drawExtra(page){
+    const host=$('n8'+page);
+    if(!host?.open)return;
+    const box=host.querySelector('[data-body]');
+    try{
+      box.innerHTML=(page==='Scan'||page==='Ledger'?'<div class="ninfo" data-progress role="status" hidden></div>':'')+
+        (page==='Scan'?scan():page==='Risk'?risk():page==='Factors'?factors():page==='Tests'?testDetails():
+        pick("h",[[5,'5 days'],[10,'10 days'],[21,'21 days']],state.h)+'<div id="n8book" aria-live="polite"></div>');
+      if(page==='Risk')plotRisk();
+      if(page==='Scan')scanRows();
+      if(page==='Ledger')book(++stamp);
+      showNote();
+    }catch(e){box.innerHTML=info(esc(e.message),true);}
+  }
+  function redraw(){
+    if(!validHere())return;
+    dispose('n8chart');active=null;
+    const root=$('n8');
+    try{
+      const {symbol,code}=state;
+      root.innerHTML=`<div class="nh"><h2>Forecast</h2>${pick("market",[["US","US"],["CA","Canada"]],code)}</div>
+        ${tools()}<div class="ninfo" id="n8progress" data-progress role="status" hidden></div>
+        ${forecast()}`;
       if(active)historyGraph(active.record);
-      if(state.page==='Risk')plotRisk();
-      if(state.page==='Ledger')book(stamp);
-      if(state.page==='Scan')scanRows();
-    }catch(e){root.innerHTML=info('Workspace unavailable. '+esc(e.message),true);console.error(e);}
-    root.onclick=e=>{
-      const btn=e.target.closest("button");if(!btn)return;
-      const d=btn.dataset;note='';
-      if(d.page)state.page=d.page;
-      else if(d.market)selectMarket(d.market);
-      else if(d.h)state.h=Number(d.h);
-      else if(d.listing){
-        if(all(state.code).includes(d.listing))open('Forecast',d.listing);
-        else openResearch(d.listing);
-        return;
-      }else if(btn.id==='n8refresh')return refresh();
-      else if(btn.id==='n8record')return save();
-      else if(btn.id==='n8export')return download();
-      else if(btn.id==='n8archive')return go('archive');
-      else if(btn.id==='n8research')return openResearch(state.symbol);
-      else if(btn.id==='n8more'){state.limit+=30;scanRows();return;}
-      else return;
-      render();
-    };
-    root.onchange=e=>{
-      const {id,value,checked}=e.target;
-      if(id==='n8stock')state.symbol=value;
-      else if(id==='n8strategy')state.factor=value;
-      else if(id==='n8sort'){state.order=value;state.limit=30;scanRows();return;}
-      else if(id==='n8only'){state.only=checked;state.limit=30;scanRows();return;}
-      else return;
-      note='';render();
-    };
-    root.oninput=e=>{if(e.target.id==='n8search'){state.query=e.target.value;state.limit=30;scanRows();}};
+    }catch(e){
+      active=null;root.innerHTML=tools()+info("Forecast unavailable. "+esc(e.message),true);
+    }
+    $('researchHeading').textContent=state.symbol?'Research · '+state.symbol:'Research';
+    $('studyGroup').textContent=(state.code==='CA'?'Canada':'US')+' · Market tools';
+    for(const page of Object.keys(extras))drawExtra(page);
+    queueMark();
+    showNote();
   }
-  return Object.freeze({render,open,destroy});
+  // A single selection owns both sections. Edits clear stale forecasts immediately.
+  function syncStock(symbol,imported=false){
+    cancelRefresh();revision++;
+    if(symbol){
+      const code=isCanadian(symbol)?'CA':'US';
+      if(code!==state.code)selectMarket(code);
+    }
+    state.symbol=symbol;state.imported=imported;
+    redraw();
+  }
+  let markFrame=0;
+  function queueMark(){
+    if(!markFrame)markFrame=requestAnimationFrame(markSection);
+  }
+  function markSection(){
+    markFrame=0;
+    if(!validHere())return;
+    const nav=$('stockPage').querySelector('.stockJumps');
+    const edge=nav.offsetHeight+24;
+    const at=id=>$(id)?.getBoundingClientRect();
+    const chart=at('marketPanel'),news=at('linkedPanel');
+    const bottom=window.scrollY>0&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2;
+    const section=at('n8tools').top<=edge||bottom?'More':
+      chart?.height&&chart.top<=edge?'Chart':
+      news&&news.top<=edge&&news.bottom>edge?'News':
+      at('stockResearch').top<=edge?'Research':'Forecast';
+    const tab=['Research','Chart','News'].includes(section)?'research':'nexus';
+    for(const b of nav.querySelectorAll('[data-jump]')){
+      if(b.dataset.jump===section)b.setAttribute('aria-current','location');
+      else b.removeAttribute('aria-current');
+    }
+    for(const b of $('tabs').querySelectorAll('[data-tab]')){
+      if(b.dataset.tab===tab)b.setAttribute('aria-current','page');
+      else b.removeAttribute('aria-current');
+    }
+  }
+  function jump(page){
+    const dest={Forecast:'stockPage',Research:'stockResearch',News:'linkedPanel',Chart:'marketPanel',More:'n8tools'};
+    const target=$(dest[page]||'n8'+page)||$('stockResearch');
+    if(Object.hasOwn(extras,page)&&target&&!target.open)target.open=true;
+    target?.scrollIntoView({block:'start'});
+    if(page==='Forecast')window.scrollTo(0,0);
+  }
+  function navigate({page='Forecast',symbol='',code=''}={},first=false){
+    const switched=code&&state.code!==code;
+    if(switched)selectMarket(code);
+    if(symbol||first||switched){
+      const next=symbol||(!state.imported&&state.symbol)||(state.code==='CA'?'RY.TO':'NVDA');
+      // A default selection must not create a paper observation, watchlist event or saved verdict.
+      runResearch(next,null,null,false,!symbol);
+    }
+    if(first&&page==='Research'&&!symbol)window.scrollTo(0,0);
+    else jump(page);
+  }
+  function render(arg){
+    document.body.classList.add('n8-on');
+    mountStockPage();
+    window.addEventListener('scroll',queueMark,{passive:true});
+    window.addEventListener('resize',queueMark);
+    const root=$('stockPage');
+    $('n8tools').innerHTML='<h2 id="studyGroup"></h2>'+
+      Object.entries(extras).map(([key,title])=>`<details id="n8${key}"><summary data-page="${key}">${title}</summary><div data-body></div></details>`).join('');
+    for(const page of Object.keys(extras)){
+      const box=$('n8'+page);
+      box.ontoggle=()=>{
+        if(!box.isConnected)return;
+        if(box.open)drawExtra(page);
+        else{
+          if(page==='Risk')dispose('n8riskchart');
+          if(page==='Ledger')stamp++;
+          box.querySelector('[data-body]').replaceChildren();
+        }
+      };
+    }
+    root.addEventListener('click',e=>{
+      const btn=e.target.closest('button');if(!btn)return;
+      const d=btn.dataset;
+      if(d.jump)return jump(d.jump);
+      if(d.market){
+        if(d.market!==state.code)navigate({code:d.market});
+        return;
+      }
+      if(d.h){
+        const h=Number(d.h);if(![5,10,21].includes(h)||h===state.h)return;
+        state.h=h;revision++;if(!busy)note='';redraw();return;
+      }
+      if(d.listing){runResearch(d.listing);return;}
+      if(btn.id==='n8detail'){
+        state.only=false;state.query=state.symbol;state.limit=30;
+        drawExtra('Scan');jump('Scan');return;
+      }
+      if(btn.id==='n8refresh'||btn.id==='n8ledgerRefresh')return refresh();
+      if(btn.id==='n8scanRefresh')return refresh('scan');
+      if(btn.id==='n8record')return save();
+      if(btn.id==='n8export')return download();
+      if(btn.id==='n8archive')return go('archive');
+      if(btn.id==='n8more'){state.limit+=30;scanRows();}
+    });
+    root.addEventListener('change',e=>{
+      const {id,value,checked}=e.target;
+      if(id==='n8stock'&&value)runResearch(value);
+      if(id==='n8strategy'){state.factor=value;drawExtra('Risk');}
+      if(id==='n8sort'){state.order=value;state.limit=30;scanRows();}
+      if(id==='n8only'){state.only=checked;state.limit=30;scanRows();}
+    });
+    root.addEventListener('input',e=>{if(e.target.id==='n8search'){state.query=e.target.value;state.limit=30;scanRows();}});
+    navigate(arg||{},true);
+  }
+  return Object.freeze({render,open,navigate,syncStock,destroy});
 })();
 
 /* N8 MODULES END */
@@ -7722,7 +7955,7 @@ else if(window.location.hash==="#ledger")N8.open("Ledger");
 else if(window.location.hash==="#risk")N8.open("Risk");
 else if(window.location.hash==="#factors")N8.open("Factors");
 else if(["#today","#research","#portfolio","#plan","#alerts"].includes(location.hash))go(location.hash.slice(1));
-else if(location.hash==="#forecast-ca")N8.open("Forecast","RY.TO","CA");
+else if(location.hash==="#forecast-ca")N8.open("Forecast","","CA");
 else go("nexus");
 }
 </script>

@@ -4,6 +4,10 @@ The production [Safari PWA](https://ani2213-max.github.io/StockScope-2.0.0/?nexu
 
 ## Usage
 
+Search once on the stock page. Forecast, Research, News, Chart and Tools jump to sections on that page. A search changes the whole page’s stock. Changing the forecast period leaves the research in place. The initial stock preview does not record a research observation. Imported CSV prices and stocks outside the study have research only.
+
+The dashed line shows one possible path based on past prices. Its last value is the existing middle estimate for the scheduled exit session, including the study's entry delay. The dated close is the model input. Research may have a newer daily price. Missing or inconsistent results have no estimate. This view changes neither the underlying study nor its accuracy.
+
 Select US or Canada, a symbol, and 5, 10 or 21 sessions. The embedded views show dated historical research only. Refresh market requests only the fixed public study symbols through the existing StockScope price relay. It checks venues, currencies, time zones, duplicate dates, freshness and adjustment data. It excludes the current local day. If any required listing fails, the release falls back to its labeled display snapshot and keeps recording disabled. No price data in the display snapshot can authorize an observation.
 
 Save an eligible paper observation before the scheduled T+2 open. Refresh in the same browser and market after the planned exit to check pending outcomes. Export from Ledger. This is local browser storage. It is not an independently timestamped public performance record. A static web app cannot check a closed page continuously.
