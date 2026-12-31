@@ -1,6 +1,6 @@
 /* Cache only StockScope's own app shell. Never cache quotes, URLs with keys or relay replies. */
 const PREFIX = "stockscope-genesis-";
-const CACHE = PREFIX + "nexus-8.0-962a5cc91ecc19f5";
+const CACHE = PREFIX + "nexus-8.0-1c1e1f5b2e0b8361";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
 const paths = new Set(SHELL.map(path => new URL(path, self.registration.scope).pathname));
 
