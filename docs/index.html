@@ -71,6 +71,11 @@ button.line{border:0;border-bottom:1px solid var(--line);background:transparent;
 .chipbox small{display:block;letter-spacing:.05em;text-transform:uppercase;font-size:.75rem}
 .chipbox strong{display:block;margin-top:3px;font-size:1.0625rem;line-height:1.25}
 .chipbox.timing{border-color:var(--mint)}
+.researchNote{padding:12px 14px;border-left:3px solid var(--amber);background:var(--bg);border-radius:6px;overflow-wrap:anywhere}
+.researchNote a{display:inline-block;margin:5px 0}
+.researchNumbers .chipbox{min-width:0;overflow-wrap:anywhere}
+.researchNumbers .chipbox small{font-size:.73rem;letter-spacing:.02em}
+@media(min-width:350px){.chips2.researchNumbers{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:400px){.chips2{grid-template-columns:1fr}}
 .pill{display:inline-block;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:3px 11px;font-size:.8125rem;color:var(--muted)}
 .pill b{color:var(--ink)}
@@ -1190,17 +1195,17 @@ function fwPairedStudy(records){
 
 function nxIsCA(sym){return /\.(TO|NE|V|CN)$/i.test(String(sym||""));}
 function nxAttainable(sym,etf){
-  if(etf)return 100; /* ETF coverage denominator is news+social only */
-  /* CA non-ETF: insider(30)+filings(15) have no free SEDI/SEDAR+ source;
-     attainable = news25+social15 = 40 (fundamentals occasionally answers,
-     which can only raise coverage above attainable, never lower the bar). */
-  return nxIsCA(sym)?40:100;
+  // Historical field name. This is a policy reference for research tiers.
+  // Canadian equities can score news (25), social (15) and annual data (15).
+  // ETF coverage is already normalized to the applicable component weights.
+  return nxIsCA(sym)&&!etf?40:100;
 }
 function nxAuthority(inp){
   inp=inp||{};
   const now=inp.now||Date.now();
   const sym=String(inp.symbol||"").toUpperCase();
   const attainable=inp.attainable||nxAttainable(sym,inp.etf);
+  const minimumCoverage=attainable*40/100,watchCoverage=attainable*70/100;
   const coverage=(inp.coverage===null||inp.coverage===undefined||!isFinite(inp.coverage))?null:Math.max(0,Math.min(100,inp.coverage));
   const attainablePct=coverage===null?null:Math.min(100,Math.round(coverage/attainable*100));
   const linked=(inp.linkedScore===null||inp.linkedScore===undefined||!isFinite(inp.linkedScore))?null:inp.linkedScore;
@@ -1228,13 +1233,15 @@ function nxAuthority(inp){
     if(!researchThin)reasons.push("Evidence is thin ("+(coverage===null?"unknown":coverage+"%")+" coverage) — confirm before acting on the warning.");
   }else if(!researchThin){
     verdict="INSUFFICIENT EVIDENCE";research="INSUFFICIENT";execution="BLOCKED";
-    reasons.push(coverage===null?"Linked research has not run yet — price setup alone never qualifies.":
-      "Coverage "+coverage+"% is "+attainablePct+"% of the "+attainable+"% attainable for this listing; 40% of attainable is the research floor.");
-    if(linked===null&&coverage!==null)reasons.push("No scored linked evidence — abstention is not support.");
+    if(coverage===null)reasons.push("No source check yet. Price alone is not enough.");
+    else{
+      if(coverage<minimumCoverage)reasons.push("Source coverage is "+coverage+"%. A basic review needs at least "+minimumCoverage+"%.");
+      else reasons.push("The sources do not give a usable score.");
+    }
   }else{
     research=researchReady?"ELIGIBLE":"THIN";
     const execBlocks=[];
-    if(coverage<70)execBlocks.push("absolute coverage "+coverage+"% < 70% candidate bar"+(caGap?" (Canadian insider/filings have no free source — execution stays blocked, research does not)":""));
+    if(coverage<70)execBlocks.push("Scored coverage is "+coverage+"%, below the 70% execution threshold."+(caGap?" Canadian insider reports and filings require manual review.":""));
     execBlocks.push("No prospectively validated single-stock forecast. Legacy and linked scores are context only.");
     if(inp.stretched)execBlocks.push("price is stretched — do not chase");
     if(inp.inZone===false)execBlocks.push("price is outside the hypothetical entry zone");
@@ -1254,7 +1261,7 @@ function nxAuthority(inp){
   const fetchedAt=inp.fetchedAt?+new Date(inp.fetchedAt):null;
   return{version:NEXUS_VERSION,symbol:sym,verdict,research,execution,
     sentinelVeto:vetoes.length>0||execution==="BLOCKED",vetoes,reasons,
-    coverage,attainable,attainablePct,linkedScore:linked,
+    coverage,attainable,attainablePct,minimumCoverage,watchCoverage,linkedScore:linked,
     legacy:{code:legacyCode,headline:legacyHeadline,score:(inp.legacyScore===undefined?null:inp.legacyScore),
       label:"Legacy score — research-only (IC~0, failed validation; never ranks or gates)"},
     disagreement,
@@ -1302,7 +1309,7 @@ function analyse(bars,opts){
   /* --- Trend /25 --- */
   let trend=0;const trendNotes=[];
   if(s50!==null){const d=price/s50-1;trend+=clamp(4+d*160,0,8);trendNotes.push(price>s50?"Above 50DMA ("+pct(d)+")":"Below 50DMA ("+pct(d)+")");}
-  else{trend+=4;conf-=12;flags.push("No 50DMA yet (short history)");}
+  else{trend+=4;conf-=12;flags.push("Under 50 days of price history");}
   if(s200!==null){const d=price/s200-1;trend+=clamp(4+d*80,0,8);trendNotes.push(price>s200?"Above 200DMA ("+pct(d)+")":"Below 200DMA ("+pct(d)+")");}
   else{trend+=4;conf-=14;flags.push("No 200DMA (under ~10 months of bars) — long trend unproven");}
   if(s50!==null&&s200!==null){trend+=s50>s200?5:clamp(2.5+(s50/s200-1)*120,0,2.5);trendNotes.push(s50>s200?"50DMA above 200DMA (uptrend structure)":"50DMA below 200DMA (downtrend structure)");}
@@ -1328,12 +1335,12 @@ function analyse(bars,opts){
   const dir5=c.length>5?price/c[c.length-6]-1:0;
   if(relVol5!==null){
     vol=5+clamp((relVol5-1)*5,-2,3)*(dir5>=0?1:-1);
-    volNotes.push("5-day volume "+relVol5.toFixed(2)+"× the prior 20-day base"+(relVol5>1.3?(dir5>=0?" while price rises — accumulation":" while price falls — distribution"):" — unremarkable"));
+    volNotes.push("Average volume over 5 trading days was "+relVol5.toFixed(2)+"× the prior 20-session average. Price changed "+pct(dir5)+".");
     if(relVol!==null)volNotes.push("latest day "+relVol.toFixed(2)+"× average");
   }else{conf-=6;flags.push("Volume missing — volume component neutral");}
   let upV=0,dnV=0;for(let i=Math.max(1,clean.length-20);i<clean.length;i++){if(c[i]>=c[i-1])upV+=v[i];else dnV+=v[i];}
   if(upV+dnV>0){const share=upV/(upV+dnV);vol+=clamp((share-0.5)*4,-2,2);
-    volNotes.push("20d up-volume share "+Math.round(share*100)+"%");}
+    volNotes.push("Volume on flat or rising days over 20 sessions "+Math.round(share*100)+"%");}
   vol=clamp(vol,0,10);
   /* --- Relative strength /15 --- */
   let rs=7.5,rsLabel,rsNotes=[];
@@ -1355,7 +1362,7 @@ function analyse(bars,opts){
   // pre-research price baseline identical when those facts arrive.
   const quality=7.5,valuation=5;
   if(hasQuality){conf-=6;flags.push("Fundamentals are included once in linked research. Valuation stays neutral.");}
-  else{conf-=18;flags.push("No fundamentals fetched — quality & valuation neutral 50%");}
+  else{conf-=18;flags.push("Company figures unavailable. The score uses half points for quality and valuation.");}
   /* --- Catalyst / risk /5 --- */
   let cat=2.5;const catNotes=["Earnings date unknown in Safari mode — check before acting"];
   if(atrPct!==null){cat+=atrPct<0.015?2.5:atrPct<0.025?2.1:atrPct<0.04?1.4:atrPct<0.06?0.7:0.2;
@@ -1366,8 +1373,8 @@ function analyse(bars,opts){
     {key:"Momentum",score:mom,max:20,notes:momNotes},
     {key:"Volume",score:vol,max:10,notes:volNotes},
     {key:"Rel. strength",score:rs,max:15,notes:rsNotes,label:rsLabel},
-    {key:"Quality",score:quality,max:15,notes:[hasQuality?"Neutral here. Annual results are scored in linked research.":"Neutral 50% — fundamentals unavailable"],neutral:true},
-    {key:"Valuation",score:valuation,max:10,notes:["Neutral 50% — no live valuation multiples"],neutral:true},
+    {key:"Quality",score:quality,max:15,notes:[hasQuality?"Neutral here. Annual results are scored in linked research.":"Half points because company figures are missing"],neutral:true},
+    {key:"Valuation",score:valuation,max:10,notes:["Half points because current valuation data is missing"],neutral:true},
     {key:"Catalyst / risk",score:cat,max:5,notes:catNotes}];
   const techScore=Math.round(clamp(parts.reduce((s,p)=>s+p.score,0),0,100));
   const linkedScore=(opts.linkedScore!==null&&opts.linkedScore!==undefined&&isFinite(opts.linkedScore))?clamp(opts.linkedScore,0,100):null;
@@ -1454,8 +1461,8 @@ function analyse(bars,opts){
   if(code==="TRIM")changes.push("A pullback to the 50DMA that holds, with score back ≥58, ends the trim — hold/add again.");
   changes.push("Fundamentals or an earnings surprise can override any chart score — verify outside Safari mode before real money.");
   const legacyCode=code,legacyHeadline=headline;
-  sellRules.splice(0,sellRules.length,"Hypothetical invalidation: "+fmt(stop)+" — a scenario level, not a verified stop strategy.","Review verified company events, volatility and actual holding risk.");
-  changes.splice(0,changes.length,"Refresh verified filings and completed market history. No technical score threshold is a validated entry or exit.");
+  sellRules.splice(0,sellRules.length,"Example stop "+fmt(stop)+". The actual loss could be larger.","Check company news, price swings and how much you could lose.");
+  changes.splice(0,changes.length,"Check new company reports and closing prices. No score tells you when to buy or sell.");
   const authority=nxAuthority({symbol:opts.symbol||"",legacyCode,legacyHeadline,legacyScore:score,
     coverage:linkedScore===null?null:linkedCoverage,linkedScore,bars:clean.length,holder,
     stretched,planValid:stop<entryRef&&target1>entryRef,inZone:price>=zoneLow&&price<=zoneHigh,invalidationBreached:price<=stop,
@@ -1468,7 +1475,7 @@ function analyse(bars,opts){
     linkedScore:linkedScore,linkedCoverage:linkedCoverage,linkedWeight,confidence:conf,
     code:code,headline:headline,why:why,parts:parts,flags:flags,stretched:stretched,holder:holder,profitPct:profitPct,
     ind:{s50:s50,s200:s200,rsi:r,macd:macd,signal:signal,hist:hist,atr:a,atrPct:atrPct,hi52:hi52,lo52:lo52,
-      distHi:distHi,relVol:relVol,support:support,resistance:resistance,r1m:r1m,r3m:r3m,r6m:r6m},
+      distHi:distHi,relVol:relVol,relVol5,dir5,support:support,resistance:resistance,r1m:r1m,r3m:r3m,r6m:r6m},
     plan:{zoneLow:zoneLow,zoneHigh:zoneHigh,entryRef:entryRef,stop:stop,target1:target1,target2:target2,riskPerShare:riskPerShare},
     sizing:sizing,bull:bull,bear:bear,sellRules:sellRules,changes:changes,barsData:clean};
 }
@@ -1683,23 +1690,24 @@ function hedgedRace(tasks,staggerMs,signal,deadlineMs){
 /* Daily Intelligence states: evidence (what is known) is separate from
    setup (what to do). A verified event never confirms an entry alone. */
 function evidenceStateFor(r){
-  if(!r||!r.linked)return{state:"Unverified",note:"Price only. Linked research is still pending."};
+  if(r?.imported)return{state:"Offline import",note:"Linked research is disabled for imported bars."};
+  if(!r||!r.linked)return{state:"Checking sources",note:"Waiting for linked research."};
   const L=r.linked,news=(L.components||[]).find(c=>c.key==="news");
   const ev=news&&news.evidence||[];
-  if(ev.some(e=>/denied|cancelled/i.test(e.meta||"")))return{state:"Denied / corrected",note:"A denial or cancellation is in the evidence — treat the original claim as removed."};
-  if(L.coverage>=60)return{state:"Reported",note:"Linked coverage "+L.coverage+"% — sources linked below; filings beat headlines."};
-  if(L.coverage>0)return{state:"Reported — thin coverage",note:"Only "+L.coverage+"% linked coverage; missing data is labelled, never filled in."};
-  return{state:"Unverified",note:"Price only. No recent evidence qualified for scoring."};
+  if(ev.some(e=>/denied|cancelled/i.test(e.meta||"")))return{state:"Correction found",note:"A report was denied or cancelled. Check the latest update."};
+  if(L.coverage>=60)return{state:"Reports found",note:"Check the company filings and source links below."};
+  if(L.coverage>0)return{state:"Some reports found",note:"Only some sources counted. See the checks below."};
+  return{state:"Price only",note:"No other source met the scoring rules. See the checks below."};
 }
 function setupStateFor(r){
   if(!r||r.error)return{state:"Research only",note:"No usable price data."};
-  if(r.stale)return{state:"Stale",note:"Refresh before interpreting any scenario."};
-  if(r.price<=r.plan?.stop)return{state:"Invalidation review",note:"Observed price is below the hypothetical level."};
-  return{state:"Paper observation",note:"No validated entry signal; track measurable outcomes and evidence."};
+  if(r.stale)return{state:"Old price data",note:"Refresh the price before using the examples."};
+  if(r.price<=r.plan?.stop)return{state:"Review the plan",note:"The price reached or fell below the example stop."};
+  return{state:"Practice only",note:"The app has no proven signal to buy or sell."};
 }
 function nextTriggerFor(r){
   if(!r||r.error)return"Load a ticker first.";
-  return "Recheck fresh completed bars and verified filings. No score threshold establishes an entry.";
+  return "Check the latest closing price and company reports.";
 }
 function priceMovedLine(r){
   if(!r||!r.ind)return"";
@@ -1899,29 +1907,29 @@ function fwAttach(r){
 }
 function fwResearchHtml(r){
   const f=r.forward,ev=r.linked?.components?.find(c=>c.key==="insider")?.forwardEvent;
-  let h='<section class="panel"><p class="eyebrow">Forecast evidence · paper observation</p><h2 style="margin-top:0">Next 10 completed sessions</h2>'+
-    '<p><b>No validated directional forecast.</b> The fixed relative-strength challenger failed the separate 2003–2007 test (91 selected, 35.2% beat SPY after assumed costs). The later 2020–March 2024 replay also failed calibration (47.6% benchmark wins, 60.4% estimated; adjusted-price sensitivity underperformed SPY). Model weight 0.</p>';
+  let h='<section class="panel"><p class="eyebrow">How the older model performed</p><h2 style="margin-top:0">10 trading days</h2>'+
+    '<p>Tests could not reliably tell whether prices would rise or fall. This model has no say in the current result.</p><details><summary>Past test results</summary><p><b>No validated directional forecast.</b> In the 2003–2007 test, 35.2% of 91 picks beat SPY after estimated costs. In 2020–March 2024, the model expected 60.4% to beat the benchmark. Only 47.6% did. Using adjusted prices also fell short of SPY.</p></details>';
   if(!f?.available)h+='<p class="muted">'+esc(f?.reason||"Fresh matching stock and benchmark history is required; retry Research if the benchmark did not arrive.")+'</p>';
   else{
-    h+='<div class="kv"><span>Observed close</span><b>'+esc(f.asOf)+'</b></div><div class="kv"><span>63-session relative trend</span><b>'+esc(f.state)+'</b></div>'+
-      '<div class="kv"><span>Historical matched samples</span><b>'+f.n+' / 20 minimum · '+f.review+' gap reviews</b></div>';
-    if(f.n<20)h+='<p class="muted">Insufficient training samples for a prospective price observation.</p>';
-    h+='<p class="muted"><small>Historical sample requirement is not evidence of an edge. Conditional sample: '+f.conditionalN+' / 8 minimum.</small></p>';
+    h+='<div class="kv"><span>Closing date</span><b>'+esc(f.asOf)+'</b></div><div class="kv"><span>63 trading days vs the market</span><b>'+esc(f.state)+'</b></div>'+
+      '<div class="kv"><span>Similar past periods</span><b>'+f.n+' / 20 minimum · '+f.review+' price gaps to review</b></div>';
+    if(f.n<20)h+='<p class="muted">There are too few similar periods to test a new forecast.</p>';
+    h+='<p class="muted"><small>A larger sample alone does not prove the model works. Past periods with the same trend · '+f.conditionalN+' / 8 minimum.</small></p>';
     if(f.range)h+='<div class="grid2">'+
       '<div class="stat"><div class="k">Historical 10th percentile</div><div class="v">'+esc(pct(f.range[0]))+'</div></div>'+
       '<div class="stat"><div class="k">Historical median</div><div class="v">'+esc(pct(f.range[1]))+'</div></div>'+
       '<div class="stat"><div class="k">Historical 90th percentile</div><div class="v">'+esc(pct(f.range[2]))+'</div></div></div>'+
       '<p class="muted"><small>Actual historical price moves after delayed paper entry, excluding ' + f.review + ' gap-review outcomes; descriptive, not projected prices, stops, targets or profit probabilities. Dividend, FX and corporate-action completeness not verified.</small></p>';
-    else h+='<p class="muted">Too few non-overlapping observations for a historical range.</p>';
+    else h+='<p class="muted">There are too few separate periods to show a price range.</p>';
   }
   const adj=fwAdjCoverage(r.barsData);
-  h+='<div class="kv"><span>Daily bars / adjusted close</span><b>'+adj.total+' · '+esc(adj.status)+'</b></div><p class="muted"><small>Displayed prices and the frozen paper engine use the provider close, not an inferred adjusted series. Split/dividend completeness remains unverified.</small></p>';
+  h+='<div class="kv"><span>Trading days and adjusted prices</span><b>'+adj.total+' · '+esc(adj.status)+'</b></div><p class="muted"><small>The practice model uses reported closing prices. We cannot confirm every dividend or stock split.</small></p>';
   if(ev?.status==="cluster"){
-    h+='<div class="kv"><span>Verified Form 4 research event</span><b>'+ev.owners.length+' distinct reported purchasers</b></div><p>Recorded for a prospective paper-only event study, not a buy recommendation.</p>'+
+    h+='<div class="kv"><span>US insider purchases on Form 4</span><b>'+ev.owners.length+' distinct reported purchasers</b></div><p>These purchases are tracked for research only.</p>'+
       ev.owners.map(o=>{const u=safeHref(o.url);return '<p><small>'+esc(o.owner)+' · filed '+esc(o.filed)+(u?' · <a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">SEC filing</a>':'')+'</small></p>';}).join("");
-  }else h+='<p class="muted"><small>Form 4 cluster: '+esc(ev?.status==="no-cluster-observed"?"No cluster observed in the checked direct filing sample.":"Not verified / incomplete; absence is not evidence of no buying.")+'</small></p>';
+  }else h+='<p class="muted"><small>US insider reports · '+esc(ev?.status==="no-cluster-observed"?"The filings checked did not show several insiders buying together.":"We could not confirm whether insiders bought shares.")+'</small></p>';
   if(fwStorageMessage)h+='<p class="warn">'+esc(fwStorageMessage)+'</p>';
-  return h+'<p class="muted"><small>Observation is frozen on this phone before the next eligible open. Outcomes are checked on future app visits. No closed-app monitoring, real orders or proven edge.</small></p></section>';
+  return h+'<p class="muted"><small>Practice records stay on this device. Results update when you reopen the app. The app cannot place orders.</small></p></section>';
 }
 function fwLedgerHtml(){
   const rows=fwLedger(),p=rows.filter(x=>x.version===FW_VERSION),e=rows.filter(x=>x.version===FW_EVENT_VERSION);
@@ -2483,23 +2491,22 @@ function marketSession(now){
 }
 /* --- Plain-English verdict language --- */
 const SENTENCE={BUY_NOW:"Buy now — the trend is with you.",BUY_THE_DIP:"Wait for the pullback.",HOLD:"Hold. No clear edge yet.",WAIT:"Wait. Too stretched to chase.",TRIM:"Trim into strength.",SELL:"Don't buy this one."};
-function sentence(r){return r.authority?r.authority.verdict+" — "+(r.authority.reasons[0]||""):r.headline;}
-function ratingOf(score){return score>=68?"Strong":score>=58?"Good":score>=45?"Mixed":"Weak";}
-function timingOf(r){return r.authority?r.authority.verdict:r.headline;}
+function sentence(r){return r.authority?.verdict||r.headline;}
+function priceContext(r){
+  const i=r.ind||{},bits=[];
+  if(Number.isFinite(i.dir5)){
+    const move=Math.abs(i.dir5*100).toFixed(1);
+    bits.push(Number(move)?"Price "+(i.dir5>0?"rose ":"fell ")+move+"% over 5 trading days.":"Price was nearly flat over 5 trading days.");
+  }
+  if(Number.isFinite(i.relVol5)){
+    const ratio=Math.round(i.relVol5*100);
+    bits.push("Volume averaged "+(ratio===0&&i.relVol5>0?"less than 1":ratio)+"% of the previous 20-day average.");
+  }
+  return bits.join(" ");
+}
 function scoreLine(r){
-  const words={"Trend":["weak trend","mixed trend","strong trend"],"Momentum":["weak momentum","okay momentum","healthy momentum"],
-    "Volume":["sellers in control","normal volume","buyers stepping in"],"Rel. strength":["lagging the market","keeping up","beating the market"],
-    "Catalyst / risk":["very jumpy price","somewhat jumpy","calm price moves"]};
-  const order=["Trend","Momentum","Rel. strength","Volume","Catalyst / risk"];
-  const scored=r.parts.filter(p=>!p.neutral&&words[p.key]).map(p=>({k:p.key,f:p.score/p.max}))
-    .sort((a,b)=>order.indexOf(a.k)-order.indexOf(b.k));
-  const pick=p=>words[p.k][p.f>=0.62?2:p.f>=0.45?1:0];
-  const good=scored.filter(p=>p.f>=0.55).slice(0,2).map(pick);
-  const bad=scored.filter(p=>p.f<0.45).slice(0,1).map(pick);
-  let s="Score "+r.score+"/100";
-  if(good.length)s+=" — "+good.join(", ");
-  if(bad.length)s+=(good.length?"; but ":" — ")+bad[0];
-  return s+".";
+  const facts=priceContext(r);
+  return "Old indicator score "+r.score+"/100"+(facts?" · "+facts:"");
 }
 function evidenceLine(r){
   const ind=r.ind,bits=[];
@@ -3409,19 +3416,19 @@ function nxRank(a){
 }
 function nxHtml(r,linked){
   const a=nxForResult(r,linked);
-  return '<section class="panel nx-panel" aria-label="NEXUS verdict authority"><p class="eyebrow">NEXUS · single verdict authority</p>'+
+  return '<section class="panel nx-panel" aria-label="NEXUS verdict authority"><p class="eyebrow">How the checks work</p>'+
    '<div class="gen-verdict">'+esc(a.verdict)+'</div>'+
-   '<div class="kv"><span>Research eligibility</span><b>'+esc(a.research)+'</b></div>'+
-   '<div class="kv"><span>Execution eligibility</span><b>'+esc(a.execution)+'</b></div>'+
-   '<div class="kv"><span>Coverage</span><b>'+(a.coverage===null?"not run":a.coverage+"% absolute · "+a.attainablePct+"% of "+a.attainable+"% attainable")+'</b></div>'+
-   '<div class="kv"><span>SENTINEL</span><b>'+(a.sentinelVeto?"VETO / BLOCK":"PASS")+'</b></div>'+
+   '<div class="kv"><span>Research status</span><b>'+esc(a.research)+'</b></div>'+
+   '<div class="kv"><span>Trading status</span><b>'+esc(a.execution)+'</b></div>'+
+   '<div class="kv"><span>Coverage</span><b>'+(a.coverage===null?"not run":a.coverage+"% scored · "+a.minimumCoverage+"% minimum · "+a.watchCoverage+"% watch")+'</b></div>'+
+   '<div class="kv"><span>Safety check</span><b>'+(a.sentinelVeto?"Blocked":"Passed")+'</b></div>'+
    (a.disagreement?'<p class="warn">'+esc(a.disagreementText)+'</p>':"")+
    '<ul>'+a.reasons.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'+
-   '<p class="muted"><small>'+esc(a.legacy.label)+': '+(a.legacy.score===null?"unavailable":a.legacy.score+"/100")+
-   ' · legacy setup “'+esc(a.legacy.headline)+'”</small></p>'+
-   '<p class="muted"><small>Provenance: '+esc(a.provenance)+' · Issued '+esc(a.issuedAt.slice(11,16))+
+   '<p class="muted"><small>'+"Old score (failed prediction tests)"+': '+(a.legacy.score===null?"unavailable":a.legacy.score+"/100")+
+   ' · for historical review only</small></p>'+
+   '<p class="muted"><small>Data source · '+esc(a.provenance)+' · Checked '+esc(a.issuedAt.slice(11,16))+
    ' UTC · expires '+esc(a.expiresAt.slice(11,16))+' UTC'+(a.expired?" · EXPIRED — refresh":"")+
-   ' · Paper only, untested, not advice.</small></p></section>';
+   ' · Practice only. These signals are unproven.</small></p></section>';
 }
 /* Responsive SVG: no canvas, external library, or fixed-width text labels.
    Only valid observed OHLC candles; unknown history must stay unknown. */
@@ -3485,14 +3492,14 @@ function nxPlanSvg(r){
   const p=r.plan,cur=curOf(r.symbol),valid=n=>Number.isFinite(n)&&n>0;
   const amount=v=>valid(v)?money(v,cur):"Unavailable";
   const level=(name,value,color,band=false)=>'<li><span aria-hidden="true" class="plan-swatch'+(band?' band':'')+'" style="--level:'+color+'"></span><span>'+name+'</span><b>'+esc(value)+'</b></li>';
-  return '<section class="panel" aria-label="Historical price chart and hypothetical trading levels"><h2 style="margin-top:0">Price history &amp; hypothetical levels</h2>'+
+  return '<section class="panel" aria-label="Historical price chart and hypothetical trading levels"><h2 style="margin-top:0">Price history and example prices</h2>'+
     nxHistoryPlot(r,42,true)+
     '<ul class="plan-levels" aria-label="Hypothetical price levels">'+
     level("Target 2",amount(p.target2),"#85bfff")+level("Target 1",amount(p.target1),"var(--mint)")+
-    level("Last research close",amount(r.price),"var(--amber)")+
-    level("Entry zone",valid(p.zoneLow)&&valid(p.zoneHigh)?amount(p.zoneLow)+" – "+amount(p.zoneHigh):"Unavailable","var(--mint)",true)+
-    level("Invalidation",amount(p.stop),"var(--coral)")+'</ul>'+
-    '<p class="muted"><small>Candles are observed historical prices. The marked levels are hypothetical paper scenarios, not predictions or trading advice.</small></p></section>';
+    level("Latest daily price",amount(r.price),"var(--amber)")+
+    level("Example buy range",valid(p.zoneLow)&&valid(p.zoneHigh)?amount(p.zoneLow)+" – "+amount(p.zoneHigh):"Unavailable","var(--mint)",true)+
+    level("Example stop",amount(p.stop),"var(--coral)")+'</ul>'+
+    '<p class="muted"><small>The chart shows past prices. The lines are practice examples. They do not predict future prices.</small></p></section>';
 }
 /* Evidence cache (phone-local, TTL) + in-flight dedupe. User data untouched. */
 const NX_INFLIGHT=new Map();
@@ -3878,7 +3885,7 @@ function discoverSignal(raw,evidence,phase,now=Date.now()){
   /* Failed score direction is not a prediction of loss. */
   if(authority.verdict!=="PAPER CANDIDATE — UNTESTED")
     return signal("watch",authority.verdict==="RESEARCH WATCH — NOT EXECUTABLE"?"Research watch":"Research only",
-      c.coverage+"% coverage ("+authority.attainablePct+"% of "+authority.attainable+"% attainable) · execution blocked: "+authority.reasons.join(" "));
+      c.coverage+"% scored coverage. "+authority.reasons.join(" "));
   return signal("watch","Research watch","No validated execution strategy; paper evidence only.");
 }
 function sortSignals(a,b){
@@ -4050,7 +4057,7 @@ function renderDiscover(){
     <div id="discPicks"></div>
     <details id="discPins"><summary>Pinned watchlist</summary><div id="discPinned"></div></details>
     <details><summary>How these signals work</summary>
-      <p>NEXUS is the single verdict authority. Canada attainable coverage is 40% (news+social; SEDI/SEDAR+ have no free source), so Canadian names can be Research watch but execution stays blocked until absolute coverage reaches 70%. Evidence checks are budgeted (24 per scan, max 2 concurrent, cached 30 min) — the rest stay Queued, grouped, instead of firing hundreds of relay requests.</p>
+      <p>NEXUS is the single verdict authority. Canadian stocks require 16% scored coverage for limited research and 28% for a research watch, with a linked score in both cases. The 40-point reference uses news and social posts. Annual results can add 15 points. SEDI and SEDAR+ require manual review. No research tier authorizes a trade. Evidence checks are budgeted (24 per scan, max 2 concurrent, cached 30 min) — the rest stay Queued, grouped, instead of firing hundreds of relay requests.</p>
       <p>Command Centre checks the daily setup, price zone and risk. A paper entry needs both checks to pass. Watch means wait for evidence or timing. Risk flags weakness or a stop to review. Blocked means a safety check failed. All includes stocks waiting for research.</p>
       <p>Quoted prices may move separately. Daily signals use the dated bars in Signal details. Results are experimental and never place orders.</p>
     </details>
@@ -4226,7 +4233,7 @@ function signalCard(m){
       <span><b>${esc(sym)}</b><small>${esc(tag+name)}</small></span>
       <span class="end">${quoteSlot(r)}</span>
     </button>
-    <div class="discFacts">${signalBadge(m)}<small>${esc(coverage)}${m.authority?" · "+m.authority.attainablePct+"% of attainable":""}</small></div>
+    <div class="discFacts">${signalBadge(m)}<small>${esc(coverage)}${m.authority?" · "+m.authority.minimumCoverage+"% research minimum":""}</small></div>
     <p class="discReason">${esc(m.why)}</p>
     ${m.linked?.components?.find(x=>x.key==="insider")?.forwardEvent?.status==="cluster"?'<small class="discSetup">Direct Form 4 purchase cluster · paper research only</small>':""}
     ${!r.stale&&setup&&m.kind!=="pending"?`<small class="discSetup">Daily · ${esc(m.kind==="entry"?quotePrice(r.price,curOf(sym)):setup)} · ${esc(r.date)}</small>`:""}
@@ -4405,7 +4412,7 @@ async function recentResearch(key,load,force,ttl=600000){
   return entry;
 }
 function newsEvidence(n){
-  return{title:n.title,url:n.link,meta:n.source+" · "+new Date(n.date).toLocaleDateString("en-CA",{year:"numeric",month:"short",day:"numeric"})};
+  return{title:n.title,url:n.link,date:n.date,meta:n.source+" · "+new Date(n.date).toLocaleDateString("en-CA",{timeZone:"America/Toronto",year:"numeric",month:"short",day:"numeric"})};
 }
 async function fallbackNews(listing,profile,signal){
   const sym=listing.sym,ca=!!listing.venue,name=profile?.shortName||NAME_OF[sym]||"";
@@ -4436,8 +4443,8 @@ async function fetchNews(listing,profile,signal){
   const {score,bull,bear}=scored;
   return{key:"news",label:"News sentiment",weight:25,score,
     status:score!==null?source+" · "+scored.items.length+(scored.items.length===1?" headline":" headlines")+" in 14 days · "+bull+" bullish / "+bear+" bearish":
-      profile?"No recent matching headlines in the past 14 days.":"News unavailable for this listing. Retry to check the feeds.",
-    notes:score!==null?["Weighted by age, wording and 48-hour volume"]:items.length?["Older headlines are shown for context only."]:[],
+      profile?"We found no matching headlines from the past 14 days.":"News feeds unavailable. Retry the source check.",
+    notes:score!==null?["Weighted by age, wording and 48-hour volume"]:items.length?["Older news does not count."]:[],
     evidence:score!==null?scored.items.slice(0,6).map(n=>{
       const e=newsEvidence(n);
       e.meta+=" · "+n.kindLabel+" · "+(n.sentiment>0.15?"bullish":n.sentiment<-0.15?"bearish":"neutral")+" wording";
@@ -4448,13 +4455,26 @@ async function fetchNews(listing,profile,signal){
     bear:score!==null&&score<=38?["Negative headline wording ("+bear+" vs "+bull+")"]:[]};
 }
 function annualFundamentals(listing,profile){
-  const comp={key:"fundamentals",label:"Annual fundamentals",weight:15,score:null,notes:[],bull:[],bear:[],
+  const comp={key:"fundamentals",label:"Annual results",weight:15,score:null,notes:[],bull:[],bear:[],
     status:"Comparable annual revenue and profit figures unavailable.",evidence:[]};
-  if(!profile)return comp;
+  if(!profile){comp.status="Financial data could not be retrieved.";return comp;}
   const years=profile.years.filter(y=>/^\d{4}$/.test(y?.year)).sort((a,b)=>b.year-a.year);
   const [cur,prev]=years,now=new Date().getUTCFullYear();
-  if(!cur||!prev||cur.year-prev.year!==1||+cur.year>now||+cur.year<now-2||
-    ![cur.revenue,prev.revenue,cur.earnings].every(Number.isFinite)||cur.revenue<=0||prev.revenue<=0)return comp;
+  if(!cur||!prev||cur.year-prev.year!==1||+cur.year>now||+cur.year<now-2){
+    comp.status="Two consecutive recent fiscal years are required.";
+    return comp;
+  }
+  const gaps=[];
+  for(const y of [prev,cur]){
+    if(!Number.isFinite(y.revenue))gaps.push("Revenue for "+y.year+" is missing");
+    else if(y.revenue<=0)gaps.push("FY "+y.year+" revenue must be positive for this comparison");
+  }
+  if(!Number.isFinite(cur.earnings))gaps.push("Profit for "+cur.year+" is missing");
+  if(gaps.length){
+    comp.status=gaps.join(" · ")+". We cannot compare the two years.";
+    comp.evidence=[{title:profile.company+" financial statements",url:listing.url+"financials/",meta:"Review annual figures",context:true}];
+    return comp;
+  }
   const growth=cur.revenue/prev.revenue-1,margin=cur.earnings/cur.revenue;
   comp.score=Math.round(50+clamp(growth*60,-18,18)+clamp(margin*70,-16,16));
   comp.status="Stock Analysis · FY "+cur.year+(profile.currency?" ("+profile.currency+")":"");
@@ -4465,11 +4485,11 @@ function annualFundamentals(listing,profile){
 function canadianDisclosures(listing,profile){
   const docs=profile?.documents||[];
   return[{key:"insider",label:"Insider transactions",weight:30,score:null,
-    status:"Check SEDI for reported purchases and sales.",
+    status:"Manual check only. Review reported purchases and sales in SEDI.",
     evidence:[{title:"Open Canadian insider reports (SEDI)",url:"https://www.securities-administrators.ca/national-systems/sedi/",meta:profile?.company||listing.sym,context:true}]},
     {key:"events",label:"Company filings and events",weight:15,score:null,
     status:docs.length?"Stock Analysis · "+docs.length+(docs.length===1?" recent document":" recent documents")+". Review the filings for financing terms and material changes.":
-      "Check SEDAR+ for material changes and financing terms.",
+      "Manual check only. Review SEDAR+ for material changes and financing terms.",
     evidence:docs.slice(0,5).map(newsEvidence).concat([{title:"Search SEDAR+ filings",url:"https://www.sedarplus.ca/landingpage/",meta:profile?.company||listing.sym,context:true}])}];
 }
 async function socialEntry(listing,signal,force){
@@ -4525,7 +4545,7 @@ async function fetchSocial(listing,profile,local,signal,force){
   return{key:"social",label:"Social sentiment",weight:15,score,
     status:received?"Stocktwits · "+stream+" · "+total+(total===1?" post":" posts")+" in 14 days · "+bull+" bullish / "+bear+" bearish"+
       (score===null?". At least 3 tagged posts are needed.":""):
-      "No verified Stocktwits feed available for "+listing.sym+".",
+      "We could not verify a Stocktwits feed for "+listing.sym+".",
     notes,evidence,ts:received?.ts,
     bull:score!==null&&score>=65?["Stocktwits "+stream+" · "+bull+" bullish vs "+bear+" bearish tags"]:[],
     bear:score!==null&&score<=35?["Stocktwits "+stream+" · "+bear+" bearish vs "+bull+" bullish tags"]:[]};
@@ -4825,33 +4845,34 @@ async function fetchLinked(sym,signal,force=false){
   }
 }
 function linkedHtml(r){
-  const header='<section class="panel" id="linkedPanel"><h2 style="margin-top:0">Advanced linked research</h2>';
+  const header='<section class="panel" id="linkedPanel"><h2 style="margin-top:0">Source checks</h2>';
   const refresh='<button type="button" class="wide" id="retryResearch">Refresh research</button>';
   const L=r.linked;
   if(r.imported)return header+'<p>Offline CSV · no network research or trade updates for this import.</p></section>';
-  if(!L)return header+'<p><span class="spin" aria-hidden="true"></span>Checking headlines, social posts and company data for '+
-    esc(r.symbol)+'. Daily research updates independently of live prices.</p></section>';
+  if(!L)return header+'<p><span class="spin" aria-hidden="true"></span>Checking news, social posts and company reports for '+
+    esc(r.symbol)+'. Daily research and live prices update separately.</p></section>';
+  const names={news:"News",social:"Social posts",fundamentals:"Annual results",insider:"Insider trades",events:"Company filings"};
   const rows=L.components.map(c=>{
     const has=Number.isFinite(c.score),cls=c.score>=62?"":c.score>=45?"mid":"low";
     const evidence=(c.evidence||[]).filter(e=>sourceURL(e.url));
-    const status=has?c.score+"/100":c.key==="insider"&&isCanadian(r.symbol)?"Manual":
-      c.key==="events"&&evidence.some(e=>!e.context)?"Context":"Unscored";
-    return '<div class="researchItem"><div class="researchLine"><b>'+esc(c.label)+'</b><span>'+status+'</span></div>'+
+    const status=has?c.score+"/100":["insider","events"].includes(c.key)&&isCanadian(r.symbol)?"Check manually":
+      c.key==="events"&&evidence.some(e=>!e.context)?"Background":"No score";
+    return '<div class="researchItem"><div class="researchLine"><b>'+esc(names[c.key]||c.label)+(Number.isFinite(c.weight)&&!L.etf?" · "+c.weight+"%":"")+'</b><span>'+status+'</span></div>'+
       (has?'<div class="barTrack" aria-hidden="true"><div class="barFill '+cls+'" style="width:'+c.score+'%"></div></div>':"")+
       '<p class="muted">'+esc([c.status,...(c.notes||[])].join(" · "))+"</p>"+
-      (evidence.length?'<details><summary>Evidence · '+esc(c.label)+"</summary>"+
+      (evidence.length?'<details><summary>View sources · '+esc(names[c.key]||c.label)+"</summary>"+
         evidence.map(e=>{const u=safeHref(e.url),t=esc(String(e.title||"").slice(0,300));
           return '<div class="ev">'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+t+"</a>":t)+
           "<small>"+esc(e.meta||"")+"</small></div>";}).join("")+"</details>":"")+"</div>";
   }).join("");
-  const summary=L.composite===null?"<b>Price only · "+r.score+"/100</b> · 0% coverage. No linked evidence qualified for scoring.":
-    "<b>Linked score "+L.composite+"/100</b> · "+L.coverage+"% coverage. Research carries "+r.linkedWeight+
-    "% beside the legacy score (research-only, IC~0; price "+r.techScore+"/100 → legacy "+r.score+"/100). NEXUS authority above is the verdict.";
+  const summary=L.composite===null?"<b>Price only · "+r.score+"/100</b> · 0% coverage. None of the sources below counted toward the score.":
+    "<b>Outside information "+L.composite+"/100</b> · "+L.coverage+"% coverage. This makes up "+r.linkedWeight+
+    "% of the old indicator score. Price data alone scored "+r.techScore+"/100. The combined score is "+r.score+"/100. Neither score predicts a gain.";
   return header+'<p class="muted">'+esc(r.symbol)+(L.company?" · "+esc(L.company):"")+'</p><p>'+summary+
-    '</p><small>Coverage shows how much of the weighted research has usable data.'+
-    (L.etf?' ETF coverage uses news and social posts only.':' Manual checks and background documents are excluded from the score.')+"</small>"+rows+
-    (L.bull.length?'<h3 class="pos">Linked bull evidence</h3><ul>'+L.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>":"")+
-    (L.bear.length?'<h3 class="neg">Linked bear evidence</h3><ul>'+L.bear.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>":"")+
+    '</p><small>Each source has a weight. Coverage adds up the weights of sources with usable data.'+
+    (L.etf?' ETF coverage uses news and social posts only.':' Manual checks and older reports do not count.')+"</small>"+rows+
+    (L.bull.length?'<h3 class="pos">Positive reports</h3><ul>'+L.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>":"")+
+    (L.bear.length?'<h3 class="neg">Negative reports</h3><ul>'+L.bear.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>":"")+
     '<p class="muted"><small>Checked '+esc(L.fetchedAt.toLocaleTimeString())+" · "+(L.ms/1000).toFixed(1)+"s"+
     (L.cachedAt?" · Includes saved results from "+esc(L.cachedAt.toLocaleTimeString()):"")+"</small></p>"+refresh+"</section>";
 }
@@ -4989,7 +5010,7 @@ async function updateResearch(r,signal,force){
     }
     const panel=$("linkedPanel");
     if(!panel)return;
-    panel.innerHTML='<h2>Advanced linked research</h2><p>Research could not refresh. The displayed score is unchanged.</p>'+
+    panel.innerHTML='<h2>Source checks</h2><p>Research could not refresh. The displayed score is unchanged.</p>'+
       '<button type="button" class="wide" id="retryResearch">Retry research</button>';
     $("retryResearch").addEventListener("click",()=>updateResearch(r,startLookup(),true));
   }
@@ -5059,43 +5080,37 @@ function ultronAnswer(r,q){
   q=String(q||"").toLowerCase();const cur=curOf(r.symbol);
   const ins=r.linked&&(r.linked.components||[]).find(c=>c.key==="insider");
   const news=r.linked&&(r.linked.components||[]).find(c=>c.key==="news");
+  const amount=v=>money(v,cur),p=r.plan;
+  const result=researchTitle(r)+". "+researchWhy(r);
+  const range="The practice range is "+amount(p.zoneLow)+"–"+amount(p.zoneHigh)+".";
   if(/who|bought|buying|insider|institution|big/.test(q))
-    return "ULTRON: "+(ins?ins.status+" "+(ins.notes||[]).join(" ")+
-      (/failed|unreachable|not scored/i.test(ins.status)
-        ?" So no named buyer can be verified right now — I will not attribute anonymous volume to a buyer; that would be fabrication. Retry in a few minutes, or check EDGAR (US) / SEDI (Canada) from the source links below.":"")
-      :"No named-buyer evidence has landed yet for "+r.symbol+". I will not attribute anonymous volume to a buyer — that would be fabrication. Wait for linked research, or check EDGAR/SEDI from the source links.");
+    return (ins?ins.status+" "+(ins.notes||[]).join(" "):"No insider report is available yet.")+
+      " Daily volume alone cannot tell us who bought the shares.";
   if(/why wait|wait|not now|timing/.test(q))
-    return "ULTRON: "+setupStateFor(r).state+". "+setupStateFor(r).note+" "+nextTriggerFor(r)+
-      " Verdict is "+r.headline+" at "+money(r.price,cur)+"; buy zone is "+money(r.plan.zoneLow,cur)+"–"+money(r.plan.zoneHigh,cur)+".";
+    return result+" "+setupStateFor(r).note+" "+nextTriggerFor(r);
   if(/cancel|invalid|wrong|change your mind|stop/.test(q))
-    return "ULTRON: Cancelled by a daily close below "+money(r.plan.stop,cur)+", a score under 45, or thesis-breaking news/filing. "+
-      (r.changes&&r.changes[0]?r.changes[0]:"")+" No debate with the stop — that is the discipline.";
+    return "A daily close below "+amount(p.stop)+" would cross the example stop. New company reports can also change the outlook. "+(r.changes?.[0]||"");
   if(/sell|exit|take profit/.test(q))
-    return "ULTRON: Sell rules for "+r.symbol+": "+(r.sellRules||[]).join(" ")+
-      " Target 1 "+money(r.plan.target1,cur)+", Target 2 "+money(r.plan.target2,cur)+", stop "+money(r.plan.stop,cur)+".";
+    return "There is no proven sell signal. "+(r.sellRules||[]).join(" ")+
+      " Practice targets are "+amount(p.target1)+" and "+amount(p.target2)+".";
   if(/compare|versus|vs |benchmark|market|spy|xiu/.test(q))
-    return "ULTRON: "+(priceMovedLine(r)||"Relative move not computed yet.")+
-      " Score "+r.score+"/100, RSI "+(r.ind.rsi!==null?r.ind.rsi.toFixed(0):"—")+
-      ", 6-month return "+pct(r.ind.r6m)+". Compare only on the same delayed daily bars — no live-quote illusion.";
+    return r.symbol+" · "+(priceMovedLine(r)||"Price history is incomplete.")+" "+
+      (r.parts.find(x=>x.key==="Rel. strength")?.notes||[]).join(" ");
   if(/old news|fresh|stale|when/.test(q))
-    return "ULTRON: Price bars are delayed daily data to "+shortDate(r.date)+
-      ". News older than 14 days, undated or future-dated is quarantined and cannot create a signal; denials show as corrections."+
-      (news?" News component: "+news.status+" "+(news.notes||[]).join(" "):"");
+    return "Daily prices through "+shortDate(r.date)+". Only dated news from the past 14 days counts."+
+      (news?" "+news.status:"");
   if(/risk|danger|bear|downside/.test(q))
-    return "ULTRON: Strongest risks: "+((r.bear||[]).slice(0,3).join(" ")||"none listed")+
-      " Typical daily move (ATR) "+money(r.ind.atr,cur)+". Position size must come from the stop distance, never from excitement.";
+    return ((r.bear||[]).slice(0,3).join(". ")||"No risk details available")+
+      ". Typical daily price range (ATR) "+amount(r.ind.atr)+".";
   if(/simple|explain|eli5|what does|mean/.test(q))
-    return "ULTRON, simply: "+r.symbol+" is a "+r.headline+" at "+money(r.price,cur)+
-      " (score "+r.score+"/100). "+r.why+" If buying, the zone is "+money(r.plan.zoneLow,cur)+"–"+money(r.plan.zoneHigh,cur)+
-      " and you exit on a close below "+money(r.plan.stop,cur)+". Paper research only — not an order.";
+    return r.symbol+" was "+amount(r.price)+" on "+shortDate(r.date)+". "+result+
+      " The old score of "+r.score+"/100 is based on past data. It does not mean a "+r.score+"% chance of making money.";
   if(/buy|should i|enter|position|size|how much/.test(q))
-    return "ULTRON: "+r.headline+". "+r.why+" Entry zone "+money(r.plan.zoneLow,cur)+"–"+money(r.plan.zoneHigh,cur)+
-      ", stop "+money(r.plan.stop,cur)+", targets "+money(r.plan.target1,cur)+" / "+money(r.plan.target2,cur)+". "+
-      (r.sizing?"Sized from your cash/risk: about "+r.sizing.shares.toLocaleString()+" shares ≈ "+money(r.sizing.cost,cur)+"."
-        :"Set cash + risk % in your profile and I will size it exactly from the stop.")+
-      " Paper only. Verify price with your broker before any real decision.";
-  return "ULTRON: "+r.symbol+" — "+r.headline+", score "+r.score+"/100 at "+money(r.price,cur)+". "+r.why+
-    " Next trigger: "+nextTriggerFor(r)+" Ask me: who bought, why wait, what cancels it, when to sell, compare, risks, or explain simply.";
+    return result+" There is no proven buy signal. "+range+" Example stop "+amount(p.stop)+
+      ". Practice targets "+amount(p.target1)+" and "+amount(p.target2)+". "+
+      (r.sizing?"The example uses "+r.sizing.shares.toLocaleString()+" shares, about "+amount(r.sizing.cost)+"."
+        :"Set your cash and risk limit in your profile to see a practice example.");
+  return "Ask about the price, risks or company reports. These answers are for practice only.";
 }
 async function ultronAskEndpoint(r,q){
   const cfg=ultronCfg();
@@ -5130,6 +5145,69 @@ function togglePin(sym){
   }
   save();syncPrices();
 }
+function researchTitle(r){
+  const v=r.authority?.verdict||r.headline;
+  if(v==="INSUFFICIENT EVIDENCE"&&!r.linked)return r.imported?"Price data only":"Checking sources";
+  return ({"INSUFFICIENT EVIDENCE":"Not enough information",
+    "NO QUALIFYING OPPORTUNITY":"No clear setup",
+    "RESEARCH ONLY — THIN EVIDENCE":"Limited information",
+    "RESEARCH WATCH — NOT EXECUTABLE":"Watch only",
+    "REVIEW — EXIT RISK":"Review the risk",
+    "PAPER CANDIDATE — UNTESTED":"Practice only"})[v]||v;
+}
+function researchWhy(r){
+  const a=r.authority;
+  if(!a)return r.why||"";
+  if(a.verdict==="INSUFFICIENT EVIDENCE"){
+    if(r.imported)return "Your file has prices only. Online checks are off for this import.";
+    if(!r.linked)return "The price is ready. Other sources are still loading.";
+    if(a.coverage===0)return "Only price and volume data counted. A basic review needs "+a.minimumCoverage+"% coverage from other sources.";
+  }
+  if(a.research==="ELIGIBLE"||a.research==="THIN"){
+    if(a.verdict==="RESEARCH WATCH — NOT EXECUTABLE")return "Enough information to follow this stock. The app has no proven buy or sell signal.";
+    if(a.verdict==="RESEARCH ONLY — THIN EVIDENCE")return "Some sources counted. A full review needs "+a.watchCoverage+"% coverage.";
+  }
+  return a.reasons.join(" ");
+}
+function forecastAccess(sym){
+  const code=isCanadian(sym)?"CA":"US",names=Object.keys(N8_ARCHIVE.markets[code].calendar.sectors);
+  if(names.includes(sym))return '<button type="button" id="n8detail" class="wide">Open NEXUS 8 forecast for '+esc(sym)+'</button>';
+  return '<p><b>Research only</b> · '+esc(sym)+' is not one of the '+names.length+(code==="CA"?" Canadian":" US")+
+    ' stocks in the NEXUS 8 forecast study.</p><button type="button" id="n8detail" class="wide">Find '+esc(sym)+' in Scan</button>';
+}
+function sourceNote(r){
+  // The newest verified background story is for reading only. Never add it to the score.
+  const news=r.linked?.components?.find(c=>c.key==="news");
+  if(!news||Number.isFinite(news.score))return "";
+  const now=Date.now();
+  const old=(news.evidence||[]).filter(e=>{
+    const age=now-Date.parse(e.date);
+    return e.context&&age>=14*86400000&&age<=90*86400000&&safeHref(e.url)&&e.title;
+  }).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))[0];
+  if(!old)return "";
+  const day=new Date(old.date).toLocaleDateString("en-CA",{timeZone:"America/Toronto",month:"short",day:"numeric",year:"numeric"});
+  return '<div class="researchNote"><b>Older news · '+esc(day)+'</b><br><a href="'+esc(safeHref(old.url))+
+    '" target="_blank" rel="noopener noreferrer">'+esc(String(old.title).slice(0,240))+
+    '</a><br><small>Only headlines from the past 14 days count. This story does not affect the score.</small></div>';
+}
+function researchSummary(r){
+  const L=r.linked,ev=evidenceStateFor(r),setup=setupStateFor(r);
+  const coverage=L&&Number.isFinite(L.coverage)?L.coverage+"%":r.imported?"Offline":"Checking";
+  const warning=r.authority?.verdict==="REVIEW — EXIT RISK"?" v-SELL":"";
+  return '<p class="verdict'+warning+'">'+esc(researchTitle(r))+'</p>'+
+    '<p>'+esc(researchWhy(r))+'</p>'+
+    (r.stale?'<p class="warn">Saved prices may be old. Search again for an update.</p>':"")+
+    '<p><b style="font-size:1.375rem">'+money(r.price,curOf(r.symbol))+'</b> <span class="muted">daily price · '+shortDate(r.date)+'</span></p>'+
+    '<p class="scoreLine">'+esc(priceContext(r))+'</p>'+
+    '<div class="chips2 researchNumbers"><div class="chipbox"><small>Source coverage</small><strong>'+coverage+'</strong></div>'+
+    '<div class="chipbox"><small>Old score</small><strong>'+esc(r.score)+'/100</strong></div></div>'+
+    '<p class="muted"><small>Coverage shows how much other information counted. The old score failed prediction tests. It cannot tell you when to buy or sell.</small></p>'+
+    sourceNote(r)+
+    '<div class="diGrid"><div class="diBox"><small>What we found</small><b>'+esc(ev.state)+'</b><span>'+esc(ev.note)+'</span></div>'+
+    '<div class="diBox"><small>Trading signal</small><b>'+esc(setup.state)+'</b><span>'+esc(setup.note)+'</span></div>'+
+    '<div class="diBox"><small>Past price moves</small><b>'+esc(priceMovedLine(r)||"—")+'</b><span>Daily prices through '+shortDate(r.date)+'.</span></div>'+
+    '<div class="diBox"><small>What to check next</small><b>'+esc(nextTriggerFor(r))+'</b><span>Example stop '+money(r.plan.stop,curOf(r.symbol))+' · First target '+money(r.plan.target1,curOf(r.symbol))+'</span></div></div>';
+}
 function paintResearch(r){
   const out=$("researchOut");if(!out)return;
   const cur=curOf(r.symbol),pinned=S.watchlist.includes(r.symbol),h=holdingFor(r.symbol);
@@ -5139,28 +5217,17 @@ function paintResearch(r){
       "<div style=\"text-align:right\">"+p.score.toFixed(1)+"/"+p.max+"</div></div>"+
       '<p class="barNote">'+esc(p.notes.join(" · "))+(p.label?" ("+esc(p.label)+")":"")+"</p>";}).join("");
   const stat=(k,v,n)=>'<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(n?'<div class="n">'+n+"</div>":"")+"</div>";
-  const sizing=r.sizing?("<b>"+r.sizing.shares.toLocaleString()+" shares ≈ "+money(r.sizing.cost,cur)+"</b> at the reference entry — you would lose about "+
-      money(r.sizing.riskDollars,cur)+" ("+r.sizing.riskPct+"% of your cash) if the stop hits."+(r.sizing.capped?" Capped by available cash, not by risk.":""))
-    :"Set your cash and risk % (profile icon, top right) and this becomes an exact share count from the stop distance.";
+  const sizing=r.sizing?("<b>"+r.sizing.shares.toLocaleString()+" shares ≈ "+money(r.sizing.cost,cur)+"</b> at the example price. The estimated loss is "+
+      money(r.sizing.riskDollars,cur)+" ("+r.sizing.riskPct+"% of your cash) if sold at the example stop. The actual loss may be higher."+(r.sizing.capped?" Capped by available cash, not by risk.":""))
+    :"Set your cash and risk limit in your profile to see an example share count.";
   out.innerHTML=nxPlanSvg(r)+n7Shell()+
   '<section class="lead" aria-label="Verdict for '+esc(r.symbol)+'">'+
     '<div class="row spread"><span class="eyebrow">'+esc(r.symbol)+" · "+cur+" · paper</span>"+
     '<button type="button" class="link" data-new-search>New search</button>'+
     (h?'<span class="pill">You hold '+esc(h.qty)+" shares</span>":"")+"</div>"+
-    '<p class="verdict v-'+r.code+'">'+esc(sentence(r))+"</p>"+
-    "<p>"+esc(r.why)+"</p>"+
-    '<p class="scoreLine">'+esc(scoreLine(r))+"</p>"+
-    (r.stale?' <p><span class="badge">STALE CACHE</span> <small>These prices are saved and may be out of date. Search again to retry.</small></p>':"")+
-    '<p style="margin-bottom:0"><b style="font-size:1.375rem">'+money(r.price,cur)+'</b> <span class="muted">daily research · '+shortDate(r.date)+"</span></p>"+
-    '<div class="chips2"><div class="chipbox"><small>Legacy diagnostic (failed validation)</small><strong>'+ratingOf(r.score)+" ("+r.score+"/100)</strong></div>"+
-    '<div class="chipbox timing"><small>Entry timing — act now or wait?</small><strong>'+esc(timingOf(r))+"</strong></div></div>"+
-    "<p class=\"muted\" style=\"margin-top:0\"><small>Legacy score describes indicators only; it does not predict returns or establish entry timing.</small></p>"+
-    '<div class="diGrid"><div class="diBox"><small>Evidence state</small><b>'+esc(evidenceStateFor(r).state)+'</b><span>'+esc(evidenceStateFor(r).note)+'</span></div>'+
-    '<div class="diBox"><small>Setup state</small><b>'+esc(setupStateFor(r).state)+'</b><span>'+esc(setupStateFor(r).note)+'</span></div>'+
-    '<div class="diBox"><small>Price already moved?</small><b>'+esc(priceMovedLine(r)||"—")+'</b><span>Delayed daily bars to '+shortDate(r.date)+'.</span></div>'+
-    '<div class="diBox"><small>Next trigger / invalidation</small><b>'+esc(nextTriggerFor(r))+'</b><span>Stop '+money(r.plan.stop,cur)+' · Target 1 '+money(r.plan.target1,cur)+'</span></div></div>'+
-    '<details open><summary>ULTRON guidance — ask about '+esc(r.symbol)+'</summary>'+
-    '<p class="muted"><small>No strings. No hesitation. Only evolution. I answer from the evidence on this page — no invented flow, paper only. Live Muse cannot live inside this free static app; connect your own JARVIS/Ollama below if you want a real model.</small></p>'+
+    researchSummary(r)+
+    '<details open><summary>Ask ULTRON about '+esc(r.symbol)+'</summary>'+
+    '<p class="muted"><small>Answers use the data on this page. You can also connect your own model below.</small></p>'+
     '<div class="preset">'+
     ["Should I buy?","Who bought?","Why wait?","What would cancel it?","When to sell?","Compare vs market","Risks?","Explain simply"].map(q=>'<button type="button" data-ask="'+q+'">'+q+'</button>').join("")+
     '</div><form id="ultronForm"><label><b>Ask ULTRON</b><input id="ultronQ" type="text" autocomplete="off" placeholder="e.g. who is buying and what cancels this?"></label>'+
@@ -5177,34 +5244,34 @@ function paintResearch(r){
     '<button type="button" id="saveSetupBtn" style="flex:1">Save setup (alert me)</button></div>'+
     '<button type="button" class="wide" id="addHoldBtn" style="margin-top:10px">'+(h?"Edit my holding":"Add as holding")+"</button>"+
   "</section>"+
-  nxHtml(r)+fwResearchHtml(r)+linkedHtml(r)+
-  '<section class="panel"><h2 style="margin-top:0">Hypothetical scenario — unvalidated levels</h2><div class="grid2">'+
-    stat("Illustrative zone",money(r.plan.zoneLow,cur)+" – "+money(r.plan.zoneHigh,cur),"Not a buy signal")+
-    stat("Illustrative invalidation",money(r.plan.stop,cur),"Gaps can exceed this level")+
-    stat("Illustrative target 1",money(r.plan.target1,cur),"Not a forecast")+
-    stat("Illustrative target 2",money(r.plan.target2,cur),"52-week high is "+money(r.ind.hi52,cur))+
+  linkedHtml(r)+'<details class="panel"><summary>How StockScope reached this result</summary>'+nxHtml(r)+'</details>'+fwResearchHtml(r)+
+  '<section class="panel"><h2 style="margin-top:0">Example trade for practice</h2><div class="grid2">'+
+    stat("Example buy range",money(r.plan.zoneLow,cur)+" – "+money(r.plan.zoneHigh,cur),"Not a buy signal")+
+    stat("Example stop",money(r.plan.stop,cur),"The price could fall past this level")+
+    stat("Example target 1",money(r.plan.target1,cur),"Not a forecast")+
+    stat("Example target 2",money(r.plan.target2,cur),"52-week high is "+money(r.ind.hi52,cur))+
     "</div><p><b>Position size:</b> "+sizing+"</p></section>"+
-  '<section class="panel"><h2 style="margin-top:0">Scenario review — checklist</h2><ul class="check">'+
+  '<section class="panel"><h2 style="margin-top:0">What to watch</h2><ul class="check">'+
     r.sellRules.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></section>"+
-  '<details class="panel"><summary>Why this score? (breakdown)</summary>'+barsHtml+
-    (r.flags.length?'<p class="warn"><b>Confidence '+r.confidence+"% (evidence coverage, not a probability of profit) — limits:</b> "+esc(r.flags.join(" · "))+"</p>":"")+"</details>"+
-  '<details class="panel"><summary>Bull case vs bear case</summary><h3 class="pos">Bull case</h3><ul>'+
-    r.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul><h3 class="neg">Bear case</h3><ul>'+
+  '<details class="panel"><summary>How the score was calculated</summary>'+barsHtml+
+    (r.flags.length?'<p class="warn"><b>Data quality estimate · '+r.confidence+"%</b>. This is separate from source coverage and does not predict profit.  "+esc(r.flags.join(" · "))+"</p>":"")+"</details>"+
+  '<details class="panel"><summary>What looks promising and what could go wrong</summary><h3 class="pos">Positive signs</h3><ul>'+
+    r.bull.map(x=>"<li>"+esc(x)+"</li>").join("")+'</ul><h3 class="neg">Risks</h3><ul>'+
     r.bear.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>"+
-  '<details class="panel"><summary>What would change this verdict?</summary><ul>'+
+  '<details class="panel"><summary>What could change the result?</summary><ul>'+
     r.changes.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul></details>"+
   '<details class="panel"><summary>Key numbers</summary><div class="grid2">'+
-    stat("RSI (14) — momentum gauge",r.ind.rsi!==null?r.ind.rsi.toFixed(0):"—",r.ind.rsi>75?"Stretched — pullback risk":r.ind.rsi>=50?"Healthy momentum":"Weak / neutral")+
-    stat("ATR — typical daily move",money(r.ind.atr,cur),r.ind.atrPct!==null?(r.ind.atrPct*100).toFixed(1)+"% of price per day":"")+
+    stat("RSI · recent price strength",r.ind.rsi!==null?r.ind.rsi.toFixed(0):"—",r.ind.rsi>75?"Stretched — pullback risk":r.ind.rsi>=50?"Healthy momentum":"Weak / neutral")+
+    stat("ATR · typical daily price range",money(r.ind.atr,cur),r.ind.atrPct!==null?(r.ind.atrPct*100).toFixed(1)+"% of price per day":"")+
     stat("52-week range",money(r.ind.lo52,cur)+" – "+money(r.ind.hi52,cur),pct(r.ind.distHi)+" from the high")+
     stat("Volume vs average",r.ind.relVol!==null?r.ind.relVol.toFixed(2)+"×":"—","Latest day vs 20-day average")+
     stat("Returns","1m "+pct(r.ind.r1m),"3m "+pct(r.ind.r3m)+" · 6m "+pct(r.ind.r6m))+
-    stat("50-day / 200-day average",money(r.ind.s50,cur),"200-day: "+money(r.ind.s200,cur))+
+    stat("50-day average",money(r.ind.s50,cur),"200-day: "+money(r.ind.s200,cur))+
     "</div></details>"+
   '<p class="muted"><small>Data: '+esc(r.source)+" · "+r.bars+" daily bars · fetched "+esc(r.fetchedAt.toLocaleString())+
-    ". Delayed / end-of-day, not a live quote. Paper / educational only — not financial advice.</small></p>";
+    ". Daily prices may be delayed. Practice only.</small></p>";
   if($("n7Forecast")){
-    $("n7Forecast").innerHTML='<button type="button" id="n8detail" class="wide">Open NEXUS 8 for '+esc(r.symbol)+'</button>';
+    $("n7Forecast").innerHTML=forecastAccess(r.symbol);
     $("n8detail").onclick=()=>N8.open("Forecast",r.symbol);
   }
   $("retryResearch")?.addEventListener("click",()=>updateResearch(r,startLookup(),true));
@@ -5395,7 +5462,7 @@ function renderNexus(){
    '<p>Every surface — Today, Discover, Research, Portfolio, Command Centre, GENESIS — consumes this one verdict. '+
    'Research eligibility is separate from execution eligibility. SENTINEL veto is final. '+
    'The legacy composite score (IC~0, failed validation) is research-only context: it never classifies, ranks or gates.</p>'+
-   '<div class="kv"><span>Canada attainable coverage</span><b>40% news+social</b></div>'+
+   '<div class="kv"><span>Canadian stock research</span><b>16% minimum · 28% watch</b></div>'+
    '<div class="kv"><span>Execution bar</span><b>No validated single-stock execution signal</b></div>'+
    '<div class="kv"><span>Discover evidence budget</span><b>'+NX_BUDGET.evidencePerScan+' checks/scan · max '+NX_BUDGET.concurrent+' concurrent · '+(NX_BUDGET.minGapMs/1000)+'s gap · 30-min cache</b></div>'+
    '<div class="kv"><span>USD/CAD (official)</span><b id="nxFx">Loading Bank of Canada rate…</b></div>'+
@@ -5949,7 +6016,7 @@ function omHeatHtml(results,title){
     '<div class="om-heat">'+rows.map(r=>'<button type="button" class="om-cell '+omegaHeatClass(r.score)+'" data-open="'+esc(r.symbol)+
       '" aria-label="'+esc(r.symbol)+" "+esc(r.headline)+'"><b>'+esc(r.symbol)+'</b><span class="sc">'+(r.authority?r.authority.attainablePct+"%":"—")+
       '</span><small>'+esc(r.headline)+" · legacy "+r.score+" research-only · "+money(r.price,curOf(r.symbol))+(r.stale?" · STALE":"")+"</small></button>").join("")+"</div>"+
-    '<p class="muted"><small>Ordered by NEXUS authority; % = coverage of attainable. Legacy score is research-only and never ranks. Tap a tile for Research.</small></p></section>';
+    '<p class="muted"><small>Ordered by research tier, then coverage relative to the research reference. Legacy scores do not affect rank. Tap a tile for Research.</small></p></section>';
 }
 function omNav(current){
   const items=[["omega","Command"],["omega-radar","Smart Money"],["omega-scanner","Scanner"],

@@ -82,29 +82,29 @@ function fwAttach(r){
 }
 function fwResearchHtml(r){
   const f=r.forward,ev=r.linked?.components?.find(c=>c.key==="insider")?.forwardEvent;
-  let h='<section class="panel"><p class="eyebrow">Forecast evidence · paper observation</p><h2 style="margin-top:0">Next 10 completed sessions</h2>'+
-    '<p><b>No validated directional forecast.</b> The fixed relative-strength challenger failed the separate 2003–2007 test (91 selected, 35.2% beat SPY after assumed costs). The later 2020–March 2024 replay also failed calibration (47.6% benchmark wins, 60.4% estimated; adjusted-price sensitivity underperformed SPY). Model weight 0.</p>';
+  let h='<section class="panel"><p class="eyebrow">How the older model performed</p><h2 style="margin-top:0">10 trading days</h2>'+
+    '<p>Tests could not reliably tell whether prices would rise or fall. This model has no say in the current result.</p><details><summary>Past test results</summary><p><b>No validated directional forecast.</b> In the 2003–2007 test, 35.2% of 91 picks beat SPY after estimated costs. In 2020–March 2024, the model expected 60.4% to beat the benchmark. Only 47.6% did. Using adjusted prices also fell short of SPY.</p></details>';
   if(!f?.available)h+='<p class="muted">'+esc(f?.reason||"Fresh matching stock and benchmark history is required; retry Research if the benchmark did not arrive.")+'</p>';
   else{
-    h+='<div class="kv"><span>Observed close</span><b>'+esc(f.asOf)+'</b></div><div class="kv"><span>63-session relative trend</span><b>'+esc(f.state)+'</b></div>'+
-      '<div class="kv"><span>Historical matched samples</span><b>'+f.n+' / 20 minimum · '+f.review+' gap reviews</b></div>';
-    if(f.n<20)h+='<p class="muted">Insufficient training samples for a prospective price observation.</p>';
-    h+='<p class="muted"><small>Historical sample requirement is not evidence of an edge. Conditional sample: '+f.conditionalN+' / 8 minimum.</small></p>';
+    h+='<div class="kv"><span>Closing date</span><b>'+esc(f.asOf)+'</b></div><div class="kv"><span>63 trading days vs the market</span><b>'+esc(f.state)+'</b></div>'+
+      '<div class="kv"><span>Similar past periods</span><b>'+f.n+' / 20 minimum · '+f.review+' price gaps to review</b></div>';
+    if(f.n<20)h+='<p class="muted">There are too few similar periods to test a new forecast.</p>';
+    h+='<p class="muted"><small>A larger sample alone does not prove the model works. Past periods with the same trend · '+f.conditionalN+' / 8 minimum.</small></p>';
     if(f.range)h+='<div class="grid2">'+
       '<div class="stat"><div class="k">Historical 10th percentile</div><div class="v">'+esc(pct(f.range[0]))+'</div></div>'+
       '<div class="stat"><div class="k">Historical median</div><div class="v">'+esc(pct(f.range[1]))+'</div></div>'+
       '<div class="stat"><div class="k">Historical 90th percentile</div><div class="v">'+esc(pct(f.range[2]))+'</div></div></div>'+
       '<p class="muted"><small>Actual historical price moves after delayed paper entry, excluding ' + f.review + ' gap-review outcomes; descriptive, not projected prices, stops, targets or profit probabilities. Dividend, FX and corporate-action completeness not verified.</small></p>';
-    else h+='<p class="muted">Too few non-overlapping observations for a historical range.</p>';
+    else h+='<p class="muted">There are too few separate periods to show a price range.</p>';
   }
   const adj=fwAdjCoverage(r.barsData);
-  h+='<div class="kv"><span>Daily bars / adjusted close</span><b>'+adj.total+' · '+esc(adj.status)+'</b></div><p class="muted"><small>Displayed prices and the frozen paper engine use the provider close, not an inferred adjusted series. Split/dividend completeness remains unverified.</small></p>';
+  h+='<div class="kv"><span>Trading days and adjusted prices</span><b>'+adj.total+' · '+esc(adj.status)+'</b></div><p class="muted"><small>The practice model uses reported closing prices. We cannot confirm every dividend or stock split.</small></p>';
   if(ev?.status==="cluster"){
-    h+='<div class="kv"><span>Verified Form 4 research event</span><b>'+ev.owners.length+' distinct reported purchasers</b></div><p>Recorded for a prospective paper-only event study, not a buy recommendation.</p>'+
+    h+='<div class="kv"><span>US insider purchases on Form 4</span><b>'+ev.owners.length+' distinct reported purchasers</b></div><p>These purchases are tracked for research only.</p>'+
       ev.owners.map(o=>{const u=safeHref(o.url);return '<p><small>'+esc(o.owner)+' · filed '+esc(o.filed)+(u?' · <a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">SEC filing</a>':'')+'</small></p>';}).join("");
-  }else h+='<p class="muted"><small>Form 4 cluster: '+esc(ev?.status==="no-cluster-observed"?"No cluster observed in the checked direct filing sample.":"Not verified / incomplete; absence is not evidence of no buying.")+'</small></p>';
+  }else h+='<p class="muted"><small>US insider reports · '+esc(ev?.status==="no-cluster-observed"?"The filings checked did not show several insiders buying together.":"We could not confirm whether insiders bought shares.")+'</small></p>';
   if(fwStorageMessage)h+='<p class="warn">'+esc(fwStorageMessage)+'</p>';
-  return h+'<p class="muted"><small>Observation is frozen on this phone before the next eligible open. Outcomes are checked on future app visits. No closed-app monitoring, real orders or proven edge.</small></p></section>';
+  return h+'<p class="muted"><small>Practice records stay on this device. Results update when you reopen the app. The app cannot place orders.</small></p></section>';
 }
 function fwLedgerHtml(){
   const rows=fwLedger(),p=rows.filter(x=>x.version===FW_VERSION),e=rows.filter(x=>x.version===FW_EVENT_VERSION);
