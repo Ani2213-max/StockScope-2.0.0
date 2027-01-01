@@ -195,8 +195,8 @@ function n7Detail(f,benchmark,forecasts,data) {
   const block=(k,v)=>'<div><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></div>';
   return n7PriceChart(f,forecasts,data)+
     '<div class="n7meta">'+esc(section)+' · '+f.n+' prior windows</div>'+
-    '<div class="n7stats">'+block("Chance of gain",n7Percent(f.net.p))+block("Chance to beat "+benchmark,n7Percent(f.excess.p))+
-      block("Mean net return",pct(f.net.mean,2))+block("Mean vs "+benchmark,n7PP(f.excess.mean))+'</div>'+
+    n7Muted("Stock probabilities are hidden. The model has not shown reliable odds for this stock.")+
+    '<div class="n7stats">'+block("Mean net return",pct(f.net.mean,2))+block("Mean vs "+benchmark,n7PP(f.excess.mean))+'</div>'+
     '<h3>Estimated return range</h3>'+n7Plot(f)+
     n7Muted("The dot marks the median. The vertical line marks zero. These are experimental estimates from past price moves. Losses can exceed the range.")+
     '<details><summary>What drives this estimate?</summary>'+

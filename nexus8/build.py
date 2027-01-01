@@ -10,6 +10,11 @@ def once(s,a,b):
 def main():
     src=(DOC/'index.html').read_text()
     if (ROOT/'StockScope-Safari.html').read_text()!=src:raise ValueError('Delivery paths disagree')
+    ul='/* ULTRON BEGIN */'
+    ue='/* ULTRON END */'
+    if src.count(ul)!=1 or src.count(ue)!=1:raise ValueError('ULTRON markers missing')
+    chat='\n'.join((N/f).read_text() for f in ['ultron.js','ultron-device.js','ultron-chat.js'])
+    src=src[:src.index(ul)]+ul+'\n'+chat+'\n'+src[src.index(ue):]
     begin='/* N8 MODULES BEGIN */'
     end='/* N8 MODULES END */'
     if len(sys.argv)==2:
@@ -21,7 +26,23 @@ def main():
         raise ValueError('Unsafe data payload')
     pieces=[(ROOT/'research'/('nexus7-'+name+'.js')).read_text() for name in ('sessions','factors','provider')]
     pieces.extend((N/f).read_text() for f in ('engine.js','ledger.js','safari-data.js'))
-    pieces.extend(['const N8_ARCHIVE='+payload+';',(N/'ui.js').read_text()])
+    if len(sys.argv)==2:
+        summary=json.loads(subprocess.check_output([sys.executable,str(N/'uncertainty.py'),sys.argv[1]]))
+    else:
+        summary=json.loads((N/'risk-intervals.json').read_text())
+    # Prevent mixing simulated ranges from a different set of portfolios or dates.
+    # JSON.stringify writes 1.0 as 1. Use the same numeric representation in both inputs.
+    normalized=json.loads(json.dumps(data['study']),parse_int=float)
+    for code,stats in summary.items():
+        v=normalized[code]
+        expected=hashlib.sha256(json.dumps([v["risks"],v["chart"]],sort_keys=True).encode()).hexdigest()
+        if stats['studySha256']!=expected:raise ValueError('Mismatched risk history for '+code)
+    if len(sys.argv)==2:
+        (N/'risk-intervals.json').write_text(json.dumps(summary,sort_keys=True,indent=2)+chr(10))
+    risk=json.dumps(summary,allow_nan=False,separators=(',',':'))
+    if '<' in risk:raise ValueError('Unsafe risk data')
+    pieces.extend(['const N8_ARCHIVE='+payload+';','const N8_RISK='+risk+';',
+                   (N/'calibration.js').read_text(),(N/'ui.js').read_text()])
     block=begin+'\n'+'\n'.join(pieces)+'\n'+end
     if src.count(begin)!=1 or src.count(end)!=1:raise ValueError('N8 script tags missing')
     src=src[:src.index(begin)]+block+src[src.index(end)+len(end):]
