@@ -51,6 +51,7 @@ const N8=(()=>{
     refreshTask=null;busy=false;note='';
   }
   function destroy(){
+    ultronReset();
     window.removeEventListener('scroll',queueMark);
     window.removeEventListener('resize',queueMark);
     cancelAnimationFrame(markFrame);markFrame=0;
@@ -63,12 +64,13 @@ const N8=(()=>{
     const target=$(id);if(!target)return;
     const L=window.LightweightCharts;
     if(!L){target.innerText="Chart unavailable. The prices are still shown.";return;}
-    const chart=L.createChart(target,{autoSize:true,layout:{background:{type:L.ColorType.Solid,color:'#101b18'},textColor:'#a9beb6',fontSize:11,attributionLogo:true},
-      rightPriceScale:{borderVisible:false,scaleMargins:{top:.1,bottom:.14}},grid:{vertLines:{visible:false},horzLines:{color:'#21332e'}},
+    const light=globalThis.document?.documentElement?.getAttribute?.('data-genesis-theme')==='light';
+    const chart=L.createChart(target,{autoSize:true,layout:{background:{type:L.ColorType.Solid,color:light?'#ffffff':'#101b18'},textColor:light?'#405c50':'#a9beb6',fontSize:11,attributionLogo:true},
+      rightPriceScale:{borderVisible:false,scaleMargins:{top:.1,bottom:.14}},grid:{vertLines:{visible:false},horzLines:{color:light?'#d7e1db':'#21332e'}},
       timeScale:{borderVisible:false,rightOffset:1,timeVisible:false,lockVisibleTimeRangeOnResize:true,fixLeftEdge:true},handleScroll:{vertTouchDrag:false},handleScale:{axisPressedMouseMove:true,pinch:true}});
     charts.set(id,chart);
     for(const [data,color,style,width] of lines){
-      const series=chart.addSeries(L.LineSeries,{color,lineStyle:style,lineWidth:width,lastValueVisible:false,priceLineVisible:false,
+      const series=chart.addSeries(L.LineSeries,{color:light?(style===2?'#6741bd':'#066042'):color,lineStyle:style,lineWidth:width,lastValueVisible:false,priceLineVisible:false,
         crosshairMarkerVisible:true,priceFormat:{type:'price',precision:2,minMove:.01}});
       series.setData(data);
     }
@@ -120,6 +122,14 @@ const N8=(()=>{
   }
   const guide=()=>connected?'<p>Refresh checks the entire study group and updates pending records. Only completed sessions before today are eligible.</p>':local?'<p>Using the local bridge. Refresh checks pending observations for this market.</p>':
     '<p>Display snapshot. Open StockScope in Safari at the official Pages address for market refreshes and paper tracking.</p>';
+  function forecastFor(symbol,h=state.h){
+    if(state.imported||symbol!==state.symbol||![5,10,21].includes(h)||!all(state.code).includes(symbol))return null;
+    const snap=getPanel(state.code),d=snap.data,p=A.markets[state.code].display[symbol];
+    const r=h===state.h&&active?.snap===snap?active.record:
+      snap.live?E.forecast(d,symbol,h):{...p[h],s:{rows:p.closes}};
+    const point=possible(r,symbol,h,d.days.at(-1),d.cal.sessions);
+    return point?{...point,h}:null;
+  }
   function forecast(){
     const {code,h,symbol,imported}=state;
     if(!symbol)return info('Search for a company or choose a stock above.');
@@ -208,11 +218,18 @@ const N8=(()=>{
   }
   function risk(){
     const {code,factor}=state,v=A.study[code],b=scope(code).benchmark,r=v.risks[factor];
+    const sample=N8_RISK[code],bands=sample.rows[factor],range=(pair,fn)=>pair.map(n=>fn(n)).join(' to ');
     return pane("Historical risk",`${sel("n8strategy","Research portfolio",Object.keys(v.risks).map(k=>[k,k]),factor)}
        <p>${v.firstEntry} to ${v.end} · ${scope(code).currency} · growth of 100</p>
        <div id="n8riskchart" class="nchart" role="img" aria-label="Relative growth vs local benchmark"></div>
        <div class="nlegend"><span class="ng">${esc(factor)}</span>${factor===b?'':'<span class="nv">'+esc(b)+'</span>'}</div>
        <div class="ngrid">${cell('Total',pct(r.total),'ng')+cell('Drawdown',pct(r.maxDD),'nr')+cell('Sharpe',fmt(r.sharpe))}</div>
+       <p>Estimated 95% ranges from repeated simulations</p>
+       <p>Sharpe ratio · ${range(bands.sharpe,fmt)}<br>Worst fall · ${range(bands.drawdown,pct)}</p>
+       ${Number.isFinite(bands.doubleCostTotal)?'<p>If trading costs doubled to 0.60% per round trip, the total return would have been '+pct(bands.doubleCostTotal)+'.</p>':''}
+       <details><summary>How the ranges were calculated</summary>
+         <p>We resampled ${sample.days} daily returns in blocks of ${sample.block} trading days, ${num(sample.draws)} times. The middle 95% of these simulations shows how much the result depends on the sequence of returns. Each simulation starts with the same amount. These ranges cannot account for how stocks were selected or for future events.</p>
+       </details>
        <p>Annualized volatility ${pct(r.volatility)} · Annualized growth ${pct(r.annual)}. Daily risk from QuantStats, zero risk-free rate. Chart samples every fifth close.</p>
        <details><summary>What C$1,000 would have tracked</summary>
        <p>Hypothetical ending value <b>C$${fmt(r.cad1000)}</b>. ${code==='US'?'Converted using reference USD/CAD marks of '+fmt(v.fx[0],4)+' and '+fmt(v.fx[1],4)+'. FX spread excluded.':''} Fractional units, no tax. No actual trades.</p>
@@ -236,13 +253,21 @@ const N8=(()=>{
       const allRows=await B.list();
       if(ticket!==stamp||!$('n8book'))return;
       const rows=allRows.filter(p=>p.calendarId===id&&p.h===h).sort((a,b)=>b.issuedAt-a.issuedAt);
-      const s=E.summary(rows);
+      const s=E.summary(rows),quality=N8Calibration.report(rows,id,h,scope(code).benchmark);
       $('n8book').innerHTML=pane('Forward paper ledger',`<div class="nline"><span class="ntag">${code} · ${h} sessions</span><small>${num(s.total)} saved</small></div>
        <div class="ngrid">${cell('Pending',s.total-s.n-s.review)+cell('Settled',s.n)+cell('Review',s.review)}</div>
        ${s.n?'<div class="ngrid">'+cell('Beat rate',pct(s.hit))+cell('Brier',fmt(s.brier,4))+cell('Avg excess',pct(s.excess))+'</div>':''}
+       <details id="n8Calibration"><summary>Did the forecasts beat the usual rate?</summary>
+       <p>${quality.n} matched results across ${quality.dates} forecast dates. ${quality.excluded} completed records were left out.</p>
+       ${quality.n?line('Brier error','Smaller is better',fmt(quality.model,5),'Usual rate '+fmt(quality.baseline,5))+
+         line('Brier skill','Above zero beats the usual rate',pct(quality.skill,2))+
+         line('Calibration slope','A well-scaled forecast is near 1',fmt(quality.slope,2))+
+         '<p>Effective dates by weight · '+fmt(quality.effectiveDates,1)+'. Several stocks can share a date and time periods can overlap. These results are not independent. A dash means the comparison cannot be measured.</p>':
+         '<p>No usable results yet. This check only uses past forecasts after their outcomes are known.</p>'}
+       <p>The comparison uses each stock’s historical rate of beating its benchmark, saved before entry. These figures describe your saved examples. They cannot establish a trading advantage.</p></details>
        <p>Only refreshed estimates saved before entry can settle. A new market refresh rechecks pending outcomes. Changes in dates, adjustment factors and missing prices are held for review.</p>
        <div class="nbtns">${refreshButton('ledger')}<button id="n8archive">NEXUS 7 history</button><button id="n8export" ${allRows.length?'':'disabled'}>Export all JSON</button></div>${guide()}`)+
-       (rows.length?rows.map(x=>pane(esc(x.symbol)+' · '+esc(x.status),`<p>Signal ${esc(x.asOf)} · ${x.h} sessions · probability of beating ${esc(x.benchmark)} ${pct(x.p)}</p>
+       (rows.length?rows.map(x=>pane(esc(x.symbol)+' · '+esc(x.status),`<p>Signal ${esc(x.asOf)} · ${x.h} sessions · compared with ${esc(x.benchmark)}</p>
        <p>Scheduled ${esc(x.expected[2])} to ${esc(x.expected.at(-1))}</p>${x.reason?info(esc(x.reason),true):''}
        ${x.status==='settled'?line('Net',pct(x.net),'Excess',pct(x.excess)):''}`)).join(''):
        info('No saved observations in this view. Refresh a market in Forecast and save a paper estimate. Historical simulations are kept separate.'));
@@ -324,6 +349,7 @@ const N8=(()=>{
   }
   function redraw(){
     if(!validHere())return;
+    ultronUpdateForecast();
     dispose('n8chart');active=null;
     const root=$('n8');
     try{
@@ -343,6 +369,7 @@ const N8=(()=>{
   }
   // A single selection owns both sections. Edits clear stale forecasts immediately.
   function syncStock(symbol,imported=false){
+    ultronReset();
     cancelRefresh();revision++;
     if(symbol){
       const code=isCanadian(symbol)?'CA':'US';
@@ -449,5 +476,5 @@ const N8=(()=>{
     root.addEventListener('input',e=>{if(e.target.id==='n8search'){state.query=e.target.value;state.limit=30;scanRows();}});
     navigate(arg||{},true);
   }
-  return Object.freeze({render,open,navigate,syncStock,destroy});
+  return Object.freeze({render,open,navigate,syncStock,destroy,forecastFor,refreshTheme:redraw});
 })();
