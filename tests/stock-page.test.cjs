@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const html=read('docs/index.html'),engine=require('../nexus8/engine.js');
 const archive=JSON.parse(html.split('const N8_ARCHIVE=')[1].split(';\n')[0]);
 const ui=read('nexus8/ui.js');
-const entry='return Object.freeze({render,open,navigate,syncStock,destroy});';
+const entry='return Object.freeze({render,open,navigate,syncStock,destroy,forecastFor,refreshTheme:redraw});';
 function fixture(){
   // Expose private helpers in the VM only. Run the real view with a chart spy.
   const series=[],calls=[];

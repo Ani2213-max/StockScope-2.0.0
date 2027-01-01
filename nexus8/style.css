@@ -148,3 +148,35 @@ body.n8-on #stockPage .lead,body.n8-on #stockPage .panel{color:var(--ink)}
   #n8 .nsingle .ntag{letter-spacing:.03em}
   #n8 .nbtns button{padding-inline:6px;font-size:.79rem}
 }
+
+/* Stock page, including lightweight charts and the research chat */
+html[data-genesis-theme="light"] body.n8-on{--ink:#12201a;--bg:#f4f7f5;--muted:#405c50;--mint:#066042;--line:#cdded4;--panel:#fff;--panel2:#eaf1ed;--amber:#874f00;--coral:#b62327;color-scheme:light}
+html[data-genesis-theme="light"] body.n8-on nav#tabs{background:#fff!important}
+html[data-genesis-theme="light"] #stockPage,html[data-genesis-theme="light"] :is(#n8,#n8tools){--iris:#6741bd;--dim:#506558}
+html[data-genesis-theme="light"] #stockPage .stockJumps{background:#f4f7f5fa}
+html[data-genesis-theme="light"] :is(#n8,#n8tools) :is(button,select,input,.nbar,.npick,.ninfo){background-color:var(--panel2);border-color:var(--line);color:var(--ink)}
+html[data-genesis-theme="light"] :is(#n8,#n8tools) .npick button[aria-pressed=true],html[data-genesis-theme="light"] :is(#n8,#n8tools) .ntable .selected{background:#cde8db;color:#084d37}
+html[data-genesis-theme="light"] :is(#n8,#n8tools) .nhero{background:linear-gradient(145deg,#e6f4ee,#fff 50%)}
+html[data-genesis-theme="light"] :is(#n8,#n8tools) summary{color:var(--ink)}
+html[data-genesis-theme="light"] :is(#n8,#n8tools) .ninfo.nw{background:#fff1dc;color:#744100}
+html[data-genesis-theme="light"] :is(#n8,#n8tools) .nbtns .nmain,html[data-genesis-theme="light"] #stockPage .primary{background:var(--mint);color:#fff}
+html[data-genesis-theme="light"] :is(#n8,#n8tools) .nbtns .nmain:disabled{background:#e5ece9;color:#486054}
+html[data-genesis-theme="light"] body.n8-on #status:not(:empty){background:#e5eee8}
+html[data-genesis-theme="light"] body.n8-on #status.err{background:#ffe6e6}
+#ultronChat{margin:16px 0;padding:10px 0 12px;border-block:1px solid var(--line);overflow-wrap:anywhere}
+#ultronChat summary{font-size:1rem;min-height:44px;padding:10px 0;color:var(--mint)}
+#ultronChat p{font-size:.89rem;font-weight:400;line-height:1.5;margin:9px 0;white-space:pre-line}
+#ultronChat .uModes{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:12px;background:var(--panel2)}
+#ultronChat .uModes button{background:transparent;color:var(--muted);font-weight:650;font-size:.82rem;border:0;padding:4px;flex:auto;min-height:44px}
+#ultronChat .uModes button[aria-pressed=true]{color:var(--mint);background:var(--panel);box-shadow:0 1px 3px #0001}
+#ultronChat .preset{gap:6px;flex-wrap:wrap;margin:14px 0}
+#ultronChat .preset button{font-size:.8rem;min-height:44px;white-space:normal;text-align:left}
+#ultronChat input{width:100%;min-width:0;font-size:1rem}
+#ultronChat .row{flex-wrap:wrap}
+#ultronChat #ultronSend{flex:auto}
+#ultronChat #ultronNotice{color:var(--muted)}
+#ultronChat .uReply{background:var(--panel2);padding:14px;margin:12px 0 0;border-radius:12px}
+#ultronChat .uReply b{font-size:.98rem;line-height:1.45}
+#ultronChat .uReply small{display:block;margin-top:12px;color:var(--mint);font-weight:650;font-size:.8rem}
+#ultronChat a{color:var(--mint);text-decoration:underline;display:block;font-size:.86rem;padding-block:6px}
+#ultronChat #uLocal,#ultronChat #uRemote{background:var(--panel2);border-radius:12px;padding:9px 12px}
