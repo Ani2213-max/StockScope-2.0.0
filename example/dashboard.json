@@ -1,0 +1,49 @@
+{
+  "payload": {
+    "realm": "synthetic-f03ee2db1ea49d",
+    "test": true,
+    "policy": "1b9c2643034abe1c197acca15be66309293326cc8dfca4532843fbe4ec885fc7",
+    "format": "StockScope/10",
+    "sandbox": true,
+    "asof": 1748894700,
+    "head": "0b16341b720a5f7e7b757babc84d624409fd9a74a0119919c9c18955f19b1aa8",
+    "readiness": 0,
+    "verdict": "PROMOTE NOTHING",
+    "counts": {
+      "ideas": 2,
+      "reserved": 4,
+      "tried": 2,
+      "attempts": 9,
+      "failed_versions": 1,
+      "denied": 1,
+      "prior": {
+        "attempts": 0,
+        "evidence": "fresh synthetic programme",
+        "ideas": 0,
+        "variants": 0
+      },
+      "capacity": 12
+    },
+    "experiments": [
+      {
+        "id": "TEST-US",
+        "market": "US",
+        "stage": "AWAIT PAPER APPROVAL",
+        "variants": 2,
+        "family": "zone-synthetic",
+        "locked": "PAPER ONLY",
+        "paper_sessions": 0
+      },
+      {
+        "id": "TEST-CA",
+        "market": "CA",
+        "stage": "STOP",
+        "variants": 2,
+        "family": "zone-synthetic",
+        "locked": "NOT RELEASED",
+        "paper_sessions": 0
+      }
+    ]
+  },
+  "signature": "3aaf3342e05f986472f701bede736054ba816c75a02c3b70f0cfbc7f8cf6d4881171ed1b1b971db5ded79f3ffd67e7dc0d368fe055c28b4694fb3a9d48a2530c"
+}

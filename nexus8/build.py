@@ -55,18 +55,27 @@ def main():
     if '<' in summary9:raise ValueError('Unsafe replay')
     pieces.extend((nine/f).read_text() for f in ('model.js','tracker.js','research.js','review.js'))
     pieces.append('const N9_REPORT='+summary9+';')
+    fixture=ROOT/'example'
+    example=json.loads((fixture/'dashboard.json').read_text())
+    if example['payload']['sandbox'] is not True or example['payload']['test'] is not True:
+        raise ValueError('Only the synthetic demonstration may be bundled')
+    panel_data=json.dumps(dict(report=example,key=(fixture/'registry-public.txt').read_text().strip()),
+                          allow_nan=False,ensure_ascii=True,separators=(',',':'))
+    if '<' in panel_data:raise ValueError('Unsafe display example')
+    pieces.append('const N10_SAMPLE='+panel_data+';')
+    pieces.append((ROOT/'nexus10/panel.js').read_text())
     pieces.extend(['const N8_ARCHIVE='+payload+';','const N8_RISK='+risk+';',
                    (N/'calibration.js').read_text(),(N/'ui.js').read_text()])
     block=begin+'\n'+'\n'.join(pieces)+'\n'+end
     if src.count(begin)!=1 or src.count(end)!=1:raise ValueError('N8 script tags missing')
     src=src[:src.index(begin)]+block+src[src.index(end)+len(end):]
     a='/* N8 STYLE BEGIN */';b='/* N8 STYLE END */'
-    src=src[:src.index(a)]+a+'\n'+(N/'style.css').read_text()+'\n'+src[src.index(b):]
+    src=src[:src.index(a)]+a+'\n'+(N/'style.css').read_text()+(ROOT/'nexus10/panel.css').read_text()+'\n'+src[src.index(b):]
     for dest in (DOC/'index.html',ROOT/'StockScope-Safari.html'):dest.write_bytes(src.encode())
     sw=DOC/'sw.js'
     sig=hashlib.sha256(src.encode()+(DOC/'manifest.webmanifest').read_bytes()+(DOC/'icons/icon.svg').read_bytes()).hexdigest()
-    text,count=re.subn(r'const CACHE = PREFIX \+ "[^"]+";', 'const CACHE = PREFIX + "nexus-9.0-'+sig[:16]+'";',sw.read_text())
+    text,count=re.subn(r'const CACHE = PREFIX \+ "[^"]+";', 'const CACHE = PREFIX + "nexus-10.0-'+sig[:16]+'";',sw.read_text())
     if count!=1:raise ValueError('Service worker cache declaration missing')
     sw.write_bytes(text.encode())
-    print('NEXUS 9 Safari',len(src.encode()),hashlib.sha256(src.encode()).hexdigest())
+    print('NEXUS 10 Safari',len(src.encode()),hashlib.sha256(src.encode()).hexdigest())
 if __name__=='__main__':main()

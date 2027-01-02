@@ -1,8 +1,12 @@
-# StockScope Safari · NEXUS 8 engine in NEXUS 9
+# StockScope Safari · NEXUS 8 engine in NEXUS 10
 
 See [NEXUS 9](../nexus9/README.md) for current price tests, release details and browser instructions.
 
 The production [Safari PWA](https://ani2213-max.github.io/StockScope-2.0.0/) is served from the repository's docs directory. The same single file is available as StockScope-Safari.html. Keep the manifest identity and existing settings namespace on upgrades. The prior model and paper log remain available for review and export. New recordings use their own IndexedDB store.
+
+## Factory
+
+Select Factory at the top of the stock page to check a signed status report or try a fictional example. Obtain the public key independently from the registry owner. No real experiment is loaded by default. The site does not run the private registry, locked tests or paper operation. Keep those services and their files off the public site.
 
 ## Usage
 

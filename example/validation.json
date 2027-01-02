@@ -1,0 +1,1109 @@
+{
+  "stage": "AWAIT PAPER APPROVAL",
+  "version": "ddb0fc09dfcc248006383a24577d133c565d20b9515f40ab6407ecb04cc2e6a6",
+  "counts": {
+    "ideas": 1,
+    "reserved": 2,
+    "tried": 2,
+    "attempts": 9,
+    "failed_versions": 0,
+    "denied": 0,
+    "prior": {
+      "attempts": 0,
+      "evidence": "fresh synthetic programme",
+      "ideas": 0,
+      "variants": 0
+    },
+    "capacity": 12
+  },
+  "freeze": "9b948b2fec2b1c1e98b01abd2ea9813df0583cb89967764c662f97071dd3ca49",
+  "recipe": {
+    "capital": 10000,
+    "costs": {
+      "borrow_bps": 0,
+      "commission_bps": 1,
+      "fees_bps": 1,
+      "slip_bps": 2
+    },
+    "embargo": 2,
+    "gates": {
+      "block": 1,
+      "margin": 0.0001,
+      "max_dd": 0.15,
+      "max_share": 0.8,
+      "max_tail": 0.05,
+      "min_coverage": 0.98,
+      "min_days": 10,
+      "min_symbols": 2,
+      "min_trades": 10
+    },
+    "market": "US",
+    "max_adv": 0.01,
+    "mode": "demand_retest",
+    "primary": "paired_net_per_session",
+    "risk_fraction": 0.02,
+    "rules": {
+      "control": "same votes without zone",
+      "entry": "next session open",
+      "exit": "same session close",
+      "feature": "five signed votes at close plus 5 minutes",
+      "fx": "local currency only, no pooled return",
+      "placebo": "seeded zone rotation within same day, liquidity and regime",
+      "size": "equal fixed slots from initial capital capped by observed capacity and ADV",
+      "stop": "none",
+      "stress": "double all costs",
+      "target": "none",
+      "test": "one-sided paired block sign, fixed programme Bonferroni"
+    },
+    "seed": 722,
+    "selection": "best_eligible_then_list_order",
+    "variants": [
+      3,
+      5
+    ]
+  },
+  "build": {
+    "engine": "1ec801b4d8d00dada560456ef0d5246a62fcb1338b48b52c8df84c35623973c0",
+    "plans": [
+      {
+        "costs": {
+          "borrow_bps": 0,
+          "commission_bps": 1,
+          "fees_bps": 1,
+          "slip_bps": 2
+        },
+        "mode": "demand_retest",
+        "rules": {
+          "control": "same votes without zone",
+          "entry": "next session open",
+          "exit": "same session close",
+          "feature": "five signed votes at close plus 5 minutes",
+          "fx": "local currency only, no pooled return",
+          "placebo": "seeded zone rotation within same day, liquidity and regime",
+          "size": "equal fixed slots from initial capital capped by observed capacity and ADV",
+          "stop": "none",
+          "stress": "double all costs",
+          "target": "none",
+          "test": "one-sided paired block sign, fixed programme Bonferroni"
+        },
+        "seed": 722,
+        "threshold": 3
+      },
+      {
+        "costs": {
+          "borrow_bps": 0,
+          "commission_bps": 1,
+          "fees_bps": 1,
+          "slip_bps": 2
+        },
+        "mode": "demand_retest",
+        "rules": {
+          "control": "same votes without zone",
+          "entry": "next session open",
+          "exit": "same session close",
+          "feature": "five signed votes at close plus 5 minutes",
+          "fx": "local currency only, no pooled return",
+          "placebo": "seeded zone rotation within same day, liquidity and regime",
+          "size": "equal fixed slots from initial capital capped by observed capacity and ADV",
+          "stop": "none",
+          "stress": "double all costs",
+          "target": "none",
+          "test": "one-sided paired block sign, fixed programme Bonferroni"
+        },
+        "seed": 722,
+        "threshold": 5
+      }
+    ],
+    "recipe": "774ba487b4f07f2f804103cc04108b59b71caa94dc9dc3753ba8a0b0feac5ff8"
+  },
+  "reports": [
+    {
+      "metrics": {
+        "base_rate": 0.25,
+        "benchmark": "SPY",
+        "benchmark_return": 0.0,
+        "comparisons": {
+          "control": {
+            "avg_loss": -28.98,
+            "avg_win": 45.96,
+            "benchmark_excess": -0.049176,
+            "by_liquidity": {
+              "liquid": {
+                "expectancy": -10.245,
+                "n": 48,
+                "pnl": -491.76
+              }
+            },
+            "by_regime": {
+              "normal": {
+                "expectancy": -9.745625,
+                "n": 24,
+                "pnl": -233.895
+              },
+              "volatile": {
+                "expectancy": -10.744375,
+                "n": 24,
+                "pnl": -257.865
+              }
+            },
+            "concentration": {
+              "day": 0.08395253323300726,
+              "regime": 0.5037151993980437,
+              "security": 0.2518858164033108
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 23.97,
+              "fees": 23.97,
+              "slippage": 71.91,
+              "spread": 71.91
+            },
+            "daily": [
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825
+            ],
+            "drawdown": 0.049175999999999886,
+            "drawdown_sessions": 12,
+            "expectancy": -10.245,
+            "expectancy_r": -0.2049,
+            "losses": 36,
+            "median": -28.4825,
+            "net_return": -0.049176,
+            "open_drawdown_sessions": 12,
+            "partial_fills": 0,
+            "payoff": 1.5859213250517599,
+            "profit_factor": 0.52864044168392,
+            "sessions": 12,
+            "signals": 48,
+            "stress_return": -0.068352,
+            "symbols": 4,
+            "tail_loss": 0.0042977499999999995,
+            "total_cost": 191.76,
+            "trades": 48,
+            "turnover": 23.97,
+            "win_rate": 0.25,
+            "wins": 12,
+            "worst": -29.4775
+          },
+          "placebo": {
+            "avg_loss": -28.98,
+            "avg_win": null,
+            "benchmark_excess": -0.034776,
+            "by_liquidity": {
+              "liquid": {
+                "expectancy": -28.98,
+                "n": 12,
+                "pnl": -347.76
+              }
+            },
+            "by_regime": {
+              "normal": {
+                "expectancy": -28.4825,
+                "n": 6,
+                "pnl": -170.895
+              },
+              "volatile": {
+                "expectancy": -29.477500000000003,
+                "n": 6,
+                "pnl": -176.865
+              }
+            },
+            "concentration": {
+              "day": 0.08476391764435243,
+              "regime": 0.5085835058661146,
+              "security": 0.5
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 5.97,
+              "fees": 5.97,
+              "slippage": 17.91,
+              "spread": 17.91
+            },
+            "daily": [
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825
+            ],
+            "drawdown": 0.03477600000000014,
+            "drawdown_sessions": 12,
+            "expectancy": -28.98,
+            "expectancy_r": -0.5796,
+            "losses": 12,
+            "median": -28.98,
+            "net_return": -0.034776,
+            "open_drawdown_sessions": 12,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": 0.0,
+            "sessions": 12,
+            "signals": 12,
+            "stress_return": -0.039552,
+            "symbols": 4,
+            "tail_loss": 0.00294775,
+            "total_cost": 47.76,
+            "trades": 12,
+            "turnover": 5.97,
+            "win_rate": 0.0,
+            "wins": 0,
+            "worst": -29.4775
+          },
+          "strategy": {
+            "avg_loss": null,
+            "avg_win": 45.96,
+            "benchmark_excess": 0.05515200000000001,
+            "by_liquidity": {
+              "liquid": {
+                "expectancy": 45.96,
+                "n": 12,
+                "pnl": 551.52
+              }
+            },
+            "by_regime": {
+              "normal": {
+                "expectancy": 46.465,
+                "n": 6,
+                "pnl": 278.79
+              },
+              "volatile": {
+                "expectancy": 45.455000000000005,
+                "n": 6,
+                "pnl": 272.73
+              }
+            },
+            "concentration": {
+              "day": 0.084248984624311,
+              "regime": 0.505493907745866,
+              "security": 0.252746953872933
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 6.0600000000000005,
+              "fees": 6.0600000000000005,
+              "slippage": 18.18,
+              "spread": 18.18
+            },
+            "daily": [
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": 45.96,
+            "expectancy_r": 0.9192,
+            "losses": 0,
+            "median": 45.96,
+            "net_return": 0.05515200000000001,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 12,
+            "stress_return": 0.050304,
+            "symbols": 4,
+            "tail_loss": 0,
+            "total_cost": 48.480000000000004,
+            "trades": 12,
+            "turnover": 6.06,
+            "win_rate": 1.0,
+            "wins": 12,
+            "worst": 45.455
+          }
+        },
+        "coverage": 1.0,
+        "currency": "USD",
+        "data_sha": "1a60df7c25a98181f79145671d7ee9516eec3b4cbf6a046e4aa2f6be53b9c565",
+        "failures": [],
+        "market": "US",
+        "opportunities": 48,
+        "paired": {
+          "adjusted_p": 0.01171875,
+          "blocks": 12,
+          "comparisons": 48,
+          "drawdown_ci": [
+            0,
+            0
+          ],
+          "margin": 0.0001,
+          "mean_delta": 0.008694,
+          "mean_delta_ci": [
+            0.008619375,
+            0.008768625
+          ],
+          "p": 0.000244140625,
+          "positive_blocks": 12,
+          "unused_tail": 0
+        },
+        "passed": true,
+        "quality": {
+          "filled": 48
+        },
+        "trade_log_sha": "909fcd66bccc22ff288055ea0214f0eb27f5d4dcf3e54e4a44fd78316f658909",
+        "variant": 3
+      },
+      "partition": "training"
+    },
+    {
+      "metrics": {
+        "base_rate": 0.25,
+        "benchmark": "SPY",
+        "benchmark_return": 0.0,
+        "comparisons": {
+          "control": {
+            "avg_loss": -28.98,
+            "avg_win": 45.96,
+            "benchmark_excess": -0.049176,
+            "by_liquidity": {
+              "liquid": {
+                "expectancy": -10.245,
+                "n": 48,
+                "pnl": -491.76
+              }
+            },
+            "by_regime": {
+              "normal": {
+                "expectancy": -9.745625,
+                "n": 24,
+                "pnl": -233.895
+              },
+              "volatile": {
+                "expectancy": -10.744375,
+                "n": 24,
+                "pnl": -257.865
+              }
+            },
+            "concentration": {
+              "day": 0.08395253323300726,
+              "regime": 0.5037151993980437,
+              "security": 0.2518858164033108
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 23.97,
+              "fees": 23.97,
+              "slippage": 71.91,
+              "spread": 71.91
+            },
+            "daily": [
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825,
+              -0.0042977499999999995,
+              -0.00389825
+            ],
+            "drawdown": 0.049175999999999886,
+            "drawdown_sessions": 12,
+            "expectancy": -10.245,
+            "expectancy_r": -0.2049,
+            "losses": 36,
+            "median": -28.4825,
+            "net_return": -0.049176,
+            "open_drawdown_sessions": 12,
+            "partial_fills": 0,
+            "payoff": 1.5859213250517599,
+            "profit_factor": 0.52864044168392,
+            "sessions": 12,
+            "signals": 48,
+            "stress_return": -0.068352,
+            "symbols": 4,
+            "tail_loss": 0.0042977499999999995,
+            "total_cost": 191.76,
+            "trades": 48,
+            "turnover": 23.97,
+            "win_rate": 0.25,
+            "wins": 12,
+            "worst": -29.4775
+          },
+          "placebo": {
+            "avg_loss": -28.98,
+            "avg_win": null,
+            "benchmark_excess": -0.034776,
+            "by_liquidity": {
+              "liquid": {
+                "expectancy": -28.98,
+                "n": 12,
+                "pnl": -347.76
+              }
+            },
+            "by_regime": {
+              "normal": {
+                "expectancy": -28.4825,
+                "n": 6,
+                "pnl": -170.895
+              },
+              "volatile": {
+                "expectancy": -29.477500000000003,
+                "n": 6,
+                "pnl": -176.865
+              }
+            },
+            "concentration": {
+              "day": 0.08476391764435243,
+              "regime": 0.5085835058661146,
+              "security": 0.4152360823556475
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 5.97,
+              "fees": 5.97,
+              "slippage": 17.91,
+              "spread": 17.91
+            },
+            "daily": [
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825,
+              -0.00294775,
+              -0.00284825
+            ],
+            "drawdown": 0.03477600000000014,
+            "drawdown_sessions": 12,
+            "expectancy": -28.98,
+            "expectancy_r": -0.5796,
+            "losses": 12,
+            "median": -28.98,
+            "net_return": -0.034776,
+            "open_drawdown_sessions": 12,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": 0.0,
+            "sessions": 12,
+            "signals": 12,
+            "stress_return": -0.039552,
+            "symbols": 3,
+            "tail_loss": 0.00294775,
+            "total_cost": 47.76,
+            "trades": 12,
+            "turnover": 5.97,
+            "win_rate": 0.0,
+            "wins": 0,
+            "worst": -29.4775
+          },
+          "strategy": {
+            "avg_loss": null,
+            "avg_win": 45.96,
+            "benchmark_excess": 0.05515200000000001,
+            "by_liquidity": {
+              "liquid": {
+                "expectancy": 45.96,
+                "n": 12,
+                "pnl": 551.52
+              }
+            },
+            "by_regime": {
+              "normal": {
+                "expectancy": 46.465,
+                "n": 6,
+                "pnl": 278.79
+              },
+              "volatile": {
+                "expectancy": 45.455000000000005,
+                "n": 6,
+                "pnl": 272.73
+              }
+            },
+            "concentration": {
+              "day": 0.084248984624311,
+              "regime": 0.505493907745866,
+              "security": 0.252746953872933
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 6.0600000000000005,
+              "fees": 6.0600000000000005,
+              "slippage": 18.18,
+              "spread": 18.18
+            },
+            "daily": [
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005,
+              0.0045455,
+              0.0046465000000000005
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": 45.96,
+            "expectancy_r": 0.9192,
+            "losses": 0,
+            "median": 45.96,
+            "net_return": 0.05515200000000001,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 12,
+            "stress_return": 0.050304,
+            "symbols": 4,
+            "tail_loss": 0,
+            "total_cost": 48.480000000000004,
+            "trades": 12,
+            "turnover": 6.06,
+            "win_rate": 1.0,
+            "wins": 12,
+            "worst": 45.455
+          }
+        },
+        "coverage": 1.0,
+        "currency": "USD",
+        "data_sha": "f7533a06e4154f5a55603f100494b474cf0f8346f683713ef9e7fc5a4c445246",
+        "failures": [],
+        "market": "US",
+        "opportunities": 48,
+        "paired": {
+          "adjusted_p": 0.01171875,
+          "blocks": 12,
+          "comparisons": 48,
+          "drawdown_ci": [
+            0,
+            0
+          ],
+          "margin": 0.0001,
+          "mean_delta": 0.008694,
+          "mean_delta_ci": [
+            0.008619375,
+            0.008768625
+          ],
+          "p": 0.000244140625,
+          "positive_blocks": 12,
+          "unused_tail": 0
+        },
+        "passed": true,
+        "quality": {
+          "filled": 48
+        },
+        "trade_log_sha": "78d03c5a8e4d29394576374b21c5784e425fc03e06836dc52ef2da99bcdaa274",
+        "variant": 3
+      },
+      "partition": "validation"
+    },
+    {
+      "metrics": {
+        "base_rate": null,
+        "benchmark": "SPY",
+        "benchmark_return": 0.0,
+        "comparisons": {
+          "control": {
+            "avg_loss": null,
+            "avg_win": null,
+            "benchmark_excess": 0.0,
+            "by_liquidity": {},
+            "by_regime": {},
+            "concentration": {
+              "day": null,
+              "regime": null,
+              "security": null
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 0,
+              "fees": 0,
+              "slippage": 0,
+              "spread": 0
+            },
+            "daily": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": null,
+            "expectancy_r": null,
+            "losses": 0,
+            "median": null,
+            "net_return": 0,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 0,
+            "stress_return": 0,
+            "symbols": 0,
+            "tail_loss": 0,
+            "total_cost": 0,
+            "trades": 0,
+            "turnover": 0.0,
+            "win_rate": null,
+            "wins": 0,
+            "worst": null
+          },
+          "placebo": {
+            "avg_loss": null,
+            "avg_win": null,
+            "benchmark_excess": 0.0,
+            "by_liquidity": {},
+            "by_regime": {},
+            "concentration": {
+              "day": null,
+              "regime": null,
+              "security": null
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 0,
+              "fees": 0,
+              "slippage": 0,
+              "spread": 0
+            },
+            "daily": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": null,
+            "expectancy_r": null,
+            "losses": 0,
+            "median": null,
+            "net_return": 0,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 0,
+            "stress_return": 0,
+            "symbols": 0,
+            "tail_loss": 0,
+            "total_cost": 0,
+            "trades": 0,
+            "turnover": 0.0,
+            "win_rate": null,
+            "wins": 0,
+            "worst": null
+          },
+          "strategy": {
+            "avg_loss": null,
+            "avg_win": null,
+            "benchmark_excess": 0.0,
+            "by_liquidity": {},
+            "by_regime": {},
+            "concentration": {
+              "day": null,
+              "regime": null,
+              "security": null
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 0,
+              "fees": 0,
+              "slippage": 0,
+              "spread": 0
+            },
+            "daily": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": null,
+            "expectancy_r": null,
+            "losses": 0,
+            "median": null,
+            "net_return": 0,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 0,
+            "stress_return": 0,
+            "symbols": 0,
+            "tail_loss": 0,
+            "total_cost": 0,
+            "trades": 0,
+            "turnover": 0.0,
+            "win_rate": null,
+            "wins": 0,
+            "worst": null
+          }
+        },
+        "coverage": 1.0,
+        "currency": "USD",
+        "data_sha": "1a60df7c25a98181f79145671d7ee9516eec3b4cbf6a046e4aa2f6be53b9c565",
+        "failures": [
+          "sample",
+          "concentration",
+          "cost stress",
+          "control or uncertainty"
+        ],
+        "market": "US",
+        "opportunities": 48,
+        "paired": {
+          "adjusted_p": 1.0,
+          "blocks": 12,
+          "comparisons": 48,
+          "drawdown_ci": [
+            0,
+            0
+          ],
+          "margin": 0.0001,
+          "mean_delta": 0.0,
+          "mean_delta_ci": [
+            0.0,
+            0.0
+          ],
+          "p": 1.0,
+          "positive_blocks": 0,
+          "unused_tail": 0
+        },
+        "passed": false,
+        "quality": {
+          "no_signal": 48
+        },
+        "trade_log_sha": "9db3f7e52aea42106ae15e24ca27a54cfb1223dea031bf2352c69bdf6d7afda6",
+        "variant": 5
+      },
+      "partition": "training"
+    },
+    {
+      "metrics": {
+        "base_rate": null,
+        "benchmark": "SPY",
+        "benchmark_return": 0.0,
+        "comparisons": {
+          "control": {
+            "avg_loss": null,
+            "avg_win": null,
+            "benchmark_excess": 0.0,
+            "by_liquidity": {},
+            "by_regime": {},
+            "concentration": {
+              "day": null,
+              "regime": null,
+              "security": null
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 0,
+              "fees": 0,
+              "slippage": 0,
+              "spread": 0
+            },
+            "daily": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": null,
+            "expectancy_r": null,
+            "losses": 0,
+            "median": null,
+            "net_return": 0,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 0,
+            "stress_return": 0,
+            "symbols": 0,
+            "tail_loss": 0,
+            "total_cost": 0,
+            "trades": 0,
+            "turnover": 0.0,
+            "win_rate": null,
+            "wins": 0,
+            "worst": null
+          },
+          "placebo": {
+            "avg_loss": null,
+            "avg_win": null,
+            "benchmark_excess": 0.0,
+            "by_liquidity": {},
+            "by_regime": {},
+            "concentration": {
+              "day": null,
+              "regime": null,
+              "security": null
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 0,
+              "fees": 0,
+              "slippage": 0,
+              "spread": 0
+            },
+            "daily": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": null,
+            "expectancy_r": null,
+            "losses": 0,
+            "median": null,
+            "net_return": 0,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 0,
+            "stress_return": 0,
+            "symbols": 0,
+            "tail_loss": 0,
+            "total_cost": 0,
+            "trades": 0,
+            "turnover": 0.0,
+            "win_rate": null,
+            "wins": 0,
+            "worst": null
+          },
+          "strategy": {
+            "avg_loss": null,
+            "avg_win": null,
+            "benchmark_excess": 0.0,
+            "by_liquidity": {},
+            "by_regime": {},
+            "concentration": {
+              "day": null,
+              "regime": null,
+              "security": null
+            },
+            "costs": {
+              "borrow": 0,
+              "commission": 0,
+              "fees": 0,
+              "slippage": 0,
+              "spread": 0
+            },
+            "daily": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "drawdown": 0,
+            "drawdown_sessions": 0,
+            "expectancy": null,
+            "expectancy_r": null,
+            "losses": 0,
+            "median": null,
+            "net_return": 0,
+            "open_drawdown_sessions": 0,
+            "partial_fills": 0,
+            "payoff": null,
+            "profit_factor": null,
+            "sessions": 12,
+            "signals": 0,
+            "stress_return": 0,
+            "symbols": 0,
+            "tail_loss": 0,
+            "total_cost": 0,
+            "trades": 0,
+            "turnover": 0.0,
+            "win_rate": null,
+            "wins": 0,
+            "worst": null
+          }
+        },
+        "coverage": 1.0,
+        "currency": "USD",
+        "data_sha": "f7533a06e4154f5a55603f100494b474cf0f8346f683713ef9e7fc5a4c445246",
+        "failures": [
+          "sample",
+          "concentration",
+          "cost stress",
+          "control or uncertainty"
+        ],
+        "market": "US",
+        "opportunities": 48,
+        "paired": {
+          "adjusted_p": 1.0,
+          "blocks": 12,
+          "comparisons": 48,
+          "drawdown_ci": [
+            0,
+            0
+          ],
+          "margin": 0.0001,
+          "mean_delta": 0.0,
+          "mean_delta_ci": [
+            0.0,
+            0.0
+          ],
+          "p": 1.0,
+          "positive_blocks": 0,
+          "unused_tail": 0
+        },
+        "passed": false,
+        "quality": {
+          "no_signal": 48
+        },
+        "trade_log_sha": "7fe69e0dc08de198f458caeef12f41f1b2f18ea0c863f3919c4e40af00651b41",
+        "variant": 5
+      },
+      "partition": "validation"
+    }
+  ],
+  "selected": 3,
+  "audit": {
+    "corporate_actions": true,
+    "costs": true,
+    "evidence": "synthetic audit",
+    "fills": true,
+    "freeze": "9b948b2fec2b1c1e98b01abd2ea9813df0583cb89967764c662f97071dd3ca49",
+    "independence": true,
+    "leakage": true,
+    "lookahead": true,
+    "recipe": true,
+    "replay": true,
+    "survival": true,
+    "timestamps": true,
+    "trials": true
+  },
+  "manifests": {
+    "locked": {
+      "basis": "be334b8caf3d634b60433fd5cec9b5aeee2ca43b3b51dbacdc916c4b5a5eae21",
+      "market": "US",
+      "membership": "999ac25d8f2fa8bc2d8098756d3b4004c5348eae7515a02c62b3aa01012d8eef",
+      "n": 12,
+      "sha": "caef0eecdbd0ae377d50235c3286580efbe13a84390c3be0b53b1860f6c25da2",
+      "source": "09e1d2e58458a6114e1c4fa991e3ff04f18a65b46e809137a0286ea92e8de638",
+      "window": [
+        1743537900,
+        1744920000
+      ]
+    },
+    "training": {
+      "basis": "be334b8caf3d634b60433fd5cec9b5aeee2ca43b3b51dbacdc916c4b5a5eae21",
+      "market": "US",
+      "membership": "038d2c3b09213ef337f4c9c389221b40a9f842569d742c73c45506ef2edd4a08",
+      "n": 12,
+      "sha": "1a60df7c25a98181f79145671d7ee9516eec3b4cbf6a046e4aa2f6be53b9c565",
+      "source": "6fbfff84ed4fc39c979af6815bf54fe37a974a00ad4365ece386884a3f3c772a",
+      "window": [
+        1735851900,
+        1737579600
+      ]
+    },
+    "validation": {
+      "basis": "be334b8caf3d634b60433fd5cec9b5aeee2ca43b3b51dbacdc916c4b5a5eae21",
+      "market": "US",
+      "membership": "9e6b6fbe7b8ec1313552a4931633949b79c2f31927db06f6b2c04e6f6c0644bf",
+      "n": 12,
+      "sha": "f7533a06e4154f5a55603f100494b474cf0f8346f683713ef9e7fc5a4c445246",
+      "source": "0f1b70e3f87e5df594bc489ff5f0501dbf9e3e1bc86957ceda1adb9d99b360a9",
+      "window": [
+        1738616700,
+        1740085200
+      ]
+    }
+  },
+  "allocation": "WINDOW-1",
+  "locked_verdict": "PAPER ONLY"
+}

@@ -65,7 +65,7 @@ const N9Review=(()=>{
         audit.querySelector('button').onclick=()=>{
           const a=document.createElement('a');
           a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
-          a.download='StockScope-NEXUS9-price-tests.json';a.click();
+          a.download='StockScope-NEXUS10-price-tests.json';a.click();
           setTimeout(()=>URL.revokeObjectURL(a.href),10000);
         };
       }

@@ -334,7 +334,7 @@ const N8=(()=>{
   }
   async function download(){
     const list=await B.list(),file=new Blob([JSON.stringify(list,null,2)],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='StockScope-NEXUS9-ledger.json';a.click();
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='StockScope-NEXUS10-ledger.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   }
   function showNote(){
@@ -439,6 +439,7 @@ const N8=(()=>{
   function render(arg){
     document.body.classList.add('n8-on');
     mountStockPage();
+    N10.mount();
     window.addEventListener('scroll',queueMark,{passive:true});
     window.addEventListener('resize',queueMark);
     const root=$('stockPage');

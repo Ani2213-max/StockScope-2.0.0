@@ -1,4 +1,4 @@
-/* NEXUS 9 release, scoped to the paper workspace */
+/* NEXUS 10 release, scoped to the paper workspace */
 body.n8-on #genesisBanner{display:none}
 body.n8-on{--ink:#eef5f2;--bg:#0a100f;--muted:#a6b9b3;--mint:#55e1ae;--line:#263732;--panel:#101b18;--amber:#ffc66f;--panel2:#172521;--coral:#ff938c;background:var(--bg)!important;color:var(--ink)!important;color-scheme:dark}
 body.n8-on nav#tabs{background:#0d1714!important}
@@ -181,7 +181,7 @@ html[data-genesis-theme="light"] body.n8-on #status.err{background:#ffe6e6}
 #ultronChat a{color:var(--mint);text-decoration:underline;display:block;font-size:.86rem;padding-block:6px}
 #ultronChat #uLocal,#ultronChat #uRemote{background:var(--panel2);border-radius:12px;padding:9px 12px}
 
-/* NEXUS 9 uses the same theme as the active stock. */
+/* NEXUS 10 uses the same theme as the active stock. */
 #n9Context{border-top:1px solid var(--line);margin:15px 0;padding:14px 0 2px;font-size:.94rem;overflow-wrap:anywhere}
 #n9Context h3{margin:0 0 12px;font-size:1.08rem}
 #n9Context p{margin:9px 0;line-height:1.5}

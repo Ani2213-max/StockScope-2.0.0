@@ -57,7 +57,7 @@ if __name__=='__main__':
     args=[x for x in sys.argv[1:] if x!='--open']
     server=ThreadingHTTPServer(('127.0.0.1',int(args[0]) if args else 8878),Local)
     url='http://127.0.0.1:'+str(server.server_address[1])+'/'
-    print('StockScope NEXUS 8   '+url+'   Ctrl+C to stop',flush=True)
+    print('StockScope NEXUS 10   '+url+'   Ctrl+C to stop',flush=True)
     if '--open' in sys.argv:webbrowser.open(url)
     try:server.serve_forever()
     except KeyboardInterrupt:pass

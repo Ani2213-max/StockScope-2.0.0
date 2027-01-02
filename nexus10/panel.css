@@ -1,0 +1,25 @@
+/* Factory status fits the existing app and only displays user-verified snapshots. */
+#n10Jump{padding:6px 13px;border-radius:20px;min-height:40px;font-size:.84rem;background:var(--panel2);color:var(--mint);border:1px solid var(--line);text-transform:none;letter-spacing:0}
+#n10Factory{border:1px solid var(--line);border-radius:18px;background:var(--panel);margin:14px 0;overflow-wrap:anywhere;scroll-margin-top:84px}
+#n10Factory summary{cursor:pointer;font-weight:650;padding:16px;color:var(--ink)}
+#n10Factory summary span{float:right;color:var(--mint);font-size:.78rem}
+#n10Factory .sfInner{padding:0 16px 18px}
+#n10Factory p,#n10Factory small{color:var(--muted);font-size:.89rem;line-height:1.5;margin:8px 0 14px}
+#n10Factory .sfKicker{letter-spacing:.12em;font-weight:700;font-size:.73rem;color:var(--mint);margin:6px 0}
+#n10Factory h3{font-size:1.6rem;letter-spacing:-.04em;margin:0}
+#n10Factory h4{margin:20px 0 12px}
+#n10Factory .sfBoard{padding:14px;background:var(--panel2);border-radius:12px;scroll-margin-top:64px}
+#n10Factory [data-example]{width:100%;padding:10px 8px;margin:12px 0 0;font-size:.88rem;line-height:1.35}
+#n10Factory [hidden]{display:none!important}
+#n10Factory .sfBoard p:last-child{margin-bottom:0}
+#n10Factory button,#n10Factory input{max-width:100%;font:inherit;min-height:44px}
+#n10Factory input{display:block;box-sizing:border-box;margin:6px 0 14px;width:100%;font-size:16px}
+#n10Factory .sfTabs,#n10Factory .sfGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#n10Factory .sfTabs button{padding:7px 2px;font-size:.8rem;font-weight:650;border-radius:10px}
+#n10Factory .sfTabs button[aria-pressed=true]{background:#a7efcc;color:#10261c;border-color:transparent}
+#n10Factory .sfExplain{min-height:60px}
+#n10Factory .sfStudy{display:grid;gap:4px;padding-top:12px;border-top:1px solid var(--line);margin:10px 0}
+#n10Factory .sfGrid strong{font-size:1.3rem}
+#n10Factory .sfGrid small{display:block;font-size:.75rem;margin:0 0 5px}
+#n10Factory .sfImport summary{padding-inline:0}
+@media(max-width:375px){#n10Factory .sfTabs,#n10Factory .sfGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}

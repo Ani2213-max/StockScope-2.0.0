@@ -24,10 +24,10 @@ function fixture(n=520,adjust=false){
   });
   return {now,snap:E.fresh(market,items,'NVDA',now)};
 }
-test('NEXUS 9 app, report, model and PWA agree. There is still one stock page',()=>{
+test('NEXUS 10 app, report, model and PWA agree. There is still one stock page',()=>{
   a.equal(html,read('StockScope-Safari.html'));
-  a.match(html,/<title>StockScope · NEXUS 9/);
-  a.match(JSON.parse(read('docs/manifest.webmanifest')).name,/NEXUS 9/);
+  a.match(html,/<title>StockScope · NEXUS 10/);
+  a.match(JSON.parse(read('docs/manifest.webmanifest')).name,/NEXUS 10/);
   for(const name of ['model','tracker','review','research'])a.ok(html.includes(read('nexus9/'+name+'.js').trim()));
   a.equal(html.split('id="stockPage"').length,2);
   const report=JSON.parse(html.split('const N9_REPORT=')[1].split(';\n')[0]);
