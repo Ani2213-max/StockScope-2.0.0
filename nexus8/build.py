@@ -41,6 +41,20 @@ def main():
         (N/'risk-intervals.json').write_text(json.dumps(summary,sort_keys=True,indent=2)+chr(10))
     risk=json.dumps(summary,allow_nan=False,separators=(',',':'))
     if '<' in risk:raise ValueError('Unsafe risk data')
+    nine=ROOT/'nexus9'
+    report=json.loads((nine/'validation.json').read_text())
+    if report['modelSha']!=hashlib.sha256((nine/'model.js').read_bytes()).hexdigest():
+        raise ValueError('Price model changed. Replay before embedding scores.')
+    if len(report['cells'])!=6 or {(r['code'],r['h']) for r in report['cells']}!={(x,h) for x in ['US','CA'] for h in [5,10,21]}:
+        raise ValueError('Missing price comparisons')
+    for cell in report['cells']:
+        original=next(x for x in data['paired'] if x['code']==cell['code'] and x['h']==cell['h'])
+        if any(cell[k]!=original[k] for k in ['attempted','review']) or cell['settled']['n']!=original['settled']:
+            raise ValueError('Price replay does not match the outcome panel')
+    summary9=json.dumps(report,allow_nan=False,separators=(',',':'))
+    if '<' in summary9:raise ValueError('Unsafe replay')
+    pieces.extend((nine/f).read_text() for f in ('model.js','tracker.js','research.js','review.js'))
+    pieces.append('const N9_REPORT='+summary9+';')
     pieces.extend(['const N8_ARCHIVE='+payload+';','const N8_RISK='+risk+';',
                    (N/'calibration.js').read_text(),(N/'ui.js').read_text()])
     block=begin+'\n'+'\n'.join(pieces)+'\n'+end
@@ -51,8 +65,8 @@ def main():
     for dest in (DOC/'index.html',ROOT/'StockScope-Safari.html'):dest.write_bytes(src.encode())
     sw=DOC/'sw.js'
     sig=hashlib.sha256(src.encode()+(DOC/'manifest.webmanifest').read_bytes()+(DOC/'icons/icon.svg').read_bytes()).hexdigest()
-    text,count=re.subn(r'const CACHE = PREFIX \+ "[^"]+";', 'const CACHE = PREFIX + "nexus-8.0-'+sig[:16]+'";',sw.read_text())
+    text,count=re.subn(r'const CACHE = PREFIX \+ "[^"]+";', 'const CACHE = PREFIX + "nexus-9.0-'+sig[:16]+'";',sw.read_text())
     if count!=1:raise ValueError('Service worker cache declaration missing')
     sw.write_bytes(text.encode())
-    print('NEXUS 8 Safari',len(src.encode()),hashlib.sha256(src.encode()).hexdigest())
+    print('NEXUS 9 Safari',len(src.encode()),hashlib.sha256(src.encode()).hexdigest())
 if __name__=='__main__':main()

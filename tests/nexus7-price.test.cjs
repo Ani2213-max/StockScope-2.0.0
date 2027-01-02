@@ -77,7 +77,7 @@ test("real engine outputs feed the two Safari pages with the same sampled median
   }
   assert.equal(read("StockScope-Safari.html"),html);
   assert(html.includes(read("research/nexus7-ui.js").trim()));
-  assert(read("docs/sw.js").includes("nexus-8.0-"));
+  assert(read("docs/sw.js").includes("nexus-9.0-"));
 });
 test("touch and keyboard inspection snap to observations and modeled horizons, including on a scaled chart",()=>{
   const {data,forecasts}=example(), h=draw(forecasts[1],forecasts,data);
