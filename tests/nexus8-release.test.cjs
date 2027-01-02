@@ -13,7 +13,7 @@ test('Safari and download use identical modules, application identity and user s
  a.equal(JSON.parse(read('docs/manifest.webmanifest')).id,'./');
  a.match(app,/localStorage\.getItem\("ss_"\+k\)/);
  a.ok(app.includes('stockscope.nexus7')&&app.includes('stockscope.nexus8.paper'));
- a.match(read('docs/sw.js'),/nexus-8\.0-[0-9a-f]{16}/);
+ a.match(read('docs/sw.js'),/nexus-9\.0-[0-9a-f]{16}/);
  a.ok(app.includes('N8.open("Scan","",mkt)'));
 });
 test('the web snapshot can never issue. It has no raw research history',()=>{

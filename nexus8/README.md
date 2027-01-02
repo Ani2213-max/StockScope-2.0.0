@@ -1,6 +1,8 @@
-# NEXUS 8 for StockScope Safari
+# StockScope Safari · NEXUS 8 engine in NEXUS 9
 
-The production [Safari PWA](https://ani2213-max.github.io/StockScope-2.0.0/?nexus=8#forecast) is served from the repository's docs directory. The same single file is available as StockScope-Safari.html. Keep the manifest identity and existing settings namespace on upgrades. The prior model and paper log remain available for review and export. New recordings use their own IndexedDB store.
+See [NEXUS 9](../nexus9/README.md) for current price tests, release details and browser instructions.
+
+The production [Safari PWA](https://ani2213-max.github.io/StockScope-2.0.0/) is served from the repository's docs directory. The same single file is available as StockScope-Safari.html. Keep the manifest identity and existing settings namespace on upgrades. The prior model and paper log remain available for review and export. New recordings use their own IndexedDB store.
 
 ## Usage
 
@@ -47,7 +49,7 @@ Reconcile the six matched comparisons and adjustment sensitivity before updating
 
 Open Research and choose Ask ULTRON. Stock data answers are calculations or summaries using this listing's dated data. They can combine questions and use the last example for a follow-up. All examples assume the listing's currency and whole shares before fees and taxes. The current chat clears when you switch listings.
 
-Device AI adds an optional local explanation using SmolLM2-360M-Instruct Q4_K_M. Download it once on Wi-Fi. Up to 288 MB is requested from Hugging Face and jsDelivr, including the browser-specific wllama 4.1.0 runtime. The app checks file lengths and SHA-256 digests before loading the assets. The browser stores 12 MiB chunks in a separate IndexedDB database. Browser storage can be evicted. Remove download clears this model cache. Neither the service worker nor stock search initiates this download. The browser may need substantial memory and time to generate a response. The model can still give a poor explanation. Check the source numbers.
+Device AI runs a local SmolLM2 model. Small uses up to 123 MB and Standard uses up to 288 MB. The app checks each model part, supports resuming an interrupted download and keeps the optional download separate from the paper books. See the NEXUS 9 guide for the file option, browser limits and host names.
 
 My model supports an explicitly selected Ollama or compatible chat server. The server receives the typed question, stock context and at most one earlier exchange in that mode. Do not put private details in your questions. Only the server address and model name are remembered. The page clears legacy saved keys and uses a session-only key. Disconnect or reload to forget that key. API keys accessible to a live page should have limited permissions. A phone's localhost points to the phone itself. Imported CSV research disables both AI modes.
 

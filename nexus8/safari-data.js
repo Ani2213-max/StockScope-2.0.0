@@ -32,7 +32,13 @@ const N8Safari=(()=>{
     need(symbols.length>1&&symbols.length<=25&&symbols.every(s=>/^[A-Z0-9.-]{1,16}$/.test(s)),"Invalid research universe");
     return batch(symbols,3,async symbol=>{
       const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range=5y&interval=1d";
-      const payload=await read(RELAYS.fortress.wrap(url),signal,2000000);
+      let payload;
+      try{payload=await read(RELAYS.fortress.wrap(url),signal,2000000);}
+      catch(error){
+        // Retry transport failures through the same relay. Never retry an identity mismatch.
+        if(signal?.aborted||!(error instanceof TypeError||/^Provider HTTP (408|5\d\d)$/.test(error.message)))throw error;
+        payload=await read(RELAYS.fortress.wrap(url.replace('query1.','query2.')),signal,2000000);
+      }
       const r=payload?.chart?.result?.[0];
       need(!payload?.chart?.error&&r?.meta?.symbol===symbol&&Array.isArray(r.timestamp)&&r.timestamp.length<=1800,
         "Unexpected response for "+symbol);

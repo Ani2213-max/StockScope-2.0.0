@@ -106,7 +106,7 @@ const N8=(()=>{
     const score=(k)=>fmt(m[k]?.brier,5);
     const best=Math.min(m.half.brier,m.expanding.brier),check=A.checks.find(x=>x.code===code&&x.h===h);
     const [lo,hi]=check.interval;
-    return pane('Does it beat a simple forecast?',`<p>Historical error · ${h} sessions · ${num(row.common)} matched outcomes. A smaller Brier score is better.</p>
+    return pane('Did stocks beat the market?',`<p>Historical error · ${h} sessions · ${num(row.common)} matched outcomes. A smaller Brier score is better.</p>
       <div class="ngrid">${cell('NEXUS 7',score('original'))}${cell('Paired',score('n7'),'nv') +cell('Base rate',score('expanding'))}</div>
       ${info((m.n7.brier<best?'Lower historical error here. Future improvement is unverified.':'A simple baseline did at least as well.')+' Paper research only.',true)}
       <p>Change vs NEXUS 7 · ${fmt(check.brierDifference,5)}. The 95% block bootstrap interval runs from ${fmt(lo,5)} to ${fmt(hi,5)}. ${lo>0?'Higher error in this replay.':hi<0?'Lower error in this replay.':'The direction is uncertain.'}</p>
@@ -125,7 +125,7 @@ const N8=(()=>{
   function forecastFor(symbol,h=state.h){
     if(state.imported||symbol!==state.symbol||![5,10,21].includes(h)||!all(state.code).includes(symbol))return null;
     const snap=getPanel(state.code),d=snap.data,p=A.markets[state.code].display[symbol];
-    const r=h===state.h&&active?.snap===snap?active.record:
+    const r=h===state.h&&active?.snap===snap&&active.f.symbol===symbol?active.record:
       snap.live?E.forecast(d,symbol,h):{...p[h],s:{rows:p.closes}};
     const point=possible(r,symbol,h,d.days.at(-1),d.cal.sessions);
     return point?{...point,h}:null;
@@ -158,14 +158,17 @@ const N8=(()=>{
       <div id="n8chart" class="nchart" role="img" aria-label="${esc(symbol)}. Close ${last} on ${start}. Possible price ${value} on ${end}."></div>
       <div class="nlegend"><span class="ng">Past prices</span><span class="nv">Possible price</span></div>
       <p>This is one possibility based on past prices. It can be wrong.</p>
+      <div id="n9Age" class="ninfo nw" hidden></div>
+      ${typeof N9Review==='undefined'?'':N9Review.guide(code,h)}
       <div class="nbtns">${refreshButton()}<button type="button" class="nmain" id="n8record" ${can&&!busy?'':'disabled'}>Save to ledger</button></div>
-      ${can?'':'<p class="nm">'+(canRefresh?'Refresh to check the latest completed trading days before saving.':'Open the original site to refresh.')+'</p>'}`,'nhero');
+      ${can?'':'<p class="nm">'+(canRefresh?'Refresh to check completed days and save an eligible price test here.':'Open the original site to refresh.')+'</p>'}`,'nhero');
   }
   function testDetails(){
     const {h,code,symbol}=state,c=scope(code);
-    if(!active)return compare();
+    const tests=N9Review.historical(code,h)+'<section id="n9Audit" class="npane"></section>';
+    if(!active)return tests+compare();
     const {record,f}=active,{dates,weights}=record;
-    return pane('How this estimate works',`<p>${esc(symbol)} · ${h} trading days. The trial waits one session, then runs from the ${dates[1]} open to the ${dates.at(-1)} close. The possible price uses the middle move from ${record.range.n} past periods in this stock.</p>
+    return tests+pane('How this estimate works',`<p>${esc(symbol)} · ${h} trading days. The trial waits one session, then runs from the ${dates[1]} open to the ${dates.at(-1)} close. The possible price uses the middle move from ${record.range.n} past periods in this stock.</p>
       <p>Paper returns include a modeled 0.30% round trip. The benchmark is gross.</p>
       <details><summary>What matched and what was excluded</summary>
         ${line('Relative strength','63 sessions vs '+esc(c.benchmark),pct(f.rs))}
@@ -275,7 +278,7 @@ const N8=(()=>{
   }
   async function refresh(type='market'){
     if(busy||!canRefresh)return;
-    const {code,symbol}=state,scanOnly=type==='scan';
+    const {code,symbol,h,imported}=state,scanOnly=type==='scan';
     // Ledger refreshes can still check the study when a research-only listing is on screen.
     const focus=all(code).includes(symbol)?symbol:all(code)[0];
     const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),110000);
@@ -303,6 +306,12 @@ const N8=(()=>{
         if(snap.data.days.at(-1)<A.markets[code].asof)throw Error("Older than embedded snapshot.");
         panels[code]=snap;
         note=code+' checked. Prices through '+snap.data.days.at(-1)+'.';
+        try{
+          const eligible=symbol===focus&&!imported&&state.h===h&&!state.imported;
+          const record=eligible?E.forecast(snap.data,symbol,h):null;
+          const outcome=await N9Tracker.refresh(snap,record,Date.now());
+          if(current()&&outcome)note+=' '+outcome;
+        }catch{if(current())note+=' Price test unavailable.';}
         try{await B.settle(snap,Date.now());}catch(e){if(current())note+=' Ledger unavailable.';}
       }else{
         if(data.code!==code||data.day<scans[code].day||!data.rows?.length||!data.board)throw Error('Outdated or incomplete scan.');
@@ -325,7 +334,7 @@ const N8=(()=>{
   }
   async function download(){
     const list=await B.list(),file=new Blob([JSON.stringify(list,null,2)],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='StockScope-NEXUS8-ledger.json';a.click();
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='StockScope-NEXUS9-ledger.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   }
   function showNote(){
@@ -344,6 +353,7 @@ const N8=(()=>{
       if(page==='Risk')plotRisk();
       if(page==='Scan')scanRows();
       if(page==='Ledger')book(++stamp);
+      if(page==='Tests')N9Review.update(scope(state.code).id,state.symbol,state.h,forecastFor(state.symbol));
       showNote();
     }catch(e){box.innerHTML=info(esc(e.message),true);}
   }
@@ -357,7 +367,11 @@ const N8=(()=>{
       root.innerHTML=`<div class="nh"><h2>Forecast</h2>${pick("market",[["US","US"],["CA","Canada"]],code)}</div>
         ${tools()}<div class="ninfo" id="n8progress" data-progress role="status" hidden></div>
         ${forecast()}`;
-      if(active)historyGraph(active.record);
+      if(active){
+        historyGraph(active.record);
+        if(ultronSession?.r?.symbol===symbol)N9Review.dates(ultronSession.r);
+        N9Review.update(scope(code).id,symbol,state.h,forecastFor(symbol));
+      }
     }catch(e){
       active=null;root.innerHTML=tools()+info("Forecast unavailable. "+esc(e.message),true);
     }
