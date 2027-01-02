@@ -21,7 +21,7 @@ test("Both delivery paths embed the exact engine, application logic and style. N
  const app=read("docs/index.html");assert.equal(read("StockScope-Safari.html"),app);
  for (const file of ["research/nexus7.js","research/nexus7.css","research/nexus7-book.js","research/nexus7-ui.js","research/forecast-v1.js"])
    assert(app.includes(read(file).trim()),file);
- assert(!app.includes("window._errors"));assert.match(read("docs/sw.js"),/nexus-8\.0/);
+ assert(!app.includes("window._errors"));assert.match(read("docs/sw.js"),/nexus-9\.0/);
  assert.equal(hash(read("research/forecast-v1.js")),"0f51128eb22c42e69a558ed7f57bd9cbf6a36ba1576bcc247cac55e4a1c7e99d");
 });
 test("Exact frozen model, protocol and raw hashes match historical evidence",()=>{

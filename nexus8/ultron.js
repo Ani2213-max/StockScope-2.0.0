@@ -69,13 +69,30 @@ function ultronResearch(r,question,previous=null){
   const requested=q.match(/\b(\d+)[ -]?(?:trading )?(?:d|days?)\b/);
   const forecast=/\b(forecasts?|predict\w*|estimate\w*|possible|prediction|price in|in the next|project\w*|future|next week|tomorrow|price target|will it|could it|where (?:can|will|could)|going to)\b/.test(q)||
     (requested&&fromLast('forecast'))||/^(?:5|10|21)[ -]?d(?:ays?)?\??$/.test(q);
+  if(!scenario&&typeof N9Research!=='undefined'){
+    const brief=N9Research.facts(r);
+    if(/\b(regime|market (?:trend|conditions?)|trend|strength|weakness)\b/.test(q))add('condition',brief.trend+' '+brief.entry);
+    if(/\b(earnings|next report|quarterly results|results date)\b/.test(q)){
+      add('calendar',brief.earnings);
+      if(brief.results)link({url:brief.results.href,title:brief.results.title});
+    }
+    if(/\b(insider|insiders)\b/.test(q)&&brief.insider&&!/\b(sell|sold|sales?)\b/.test(q)){
+      add('report','Purchase reported on '+brief.insider.date+' by '+brief.insider.source+'.');
+      link({url:brief.insider.href,title:brief.insider.title});
+    }
+    if(brief.unchecked&&/\binsiders?\b/.test(q))add('unverified','A filing was found, but the trade could not be confirmed.');
+    if((forecast||fromLast('forecast'))&&/\b(change\w*|different|revised|updated|why)\b/.test(q)){
+      const p=!r.imported&&N8.forecastFor(symbol,requested?Number(requested[1]):undefined);
+      if(p)add('revision',N9Review.change(symbol,p));
+    }
+  }
   if(scenario)add('scenario',scenario.text);
   if(forecast&&!scenario){
     const h=requested?Number(requested[1]):/tomorrow/.test(q)?1:/next week/.test(q)?5:undefined;
     const point=!r.imported&&typeof N8!=='undefined'&&N8.forecastFor?.(symbol,h);
     if(point?.amount){
       add('forecast','One possible price for '+symbol+' is '+cash(point.amount)+' on '+shortDate(point.end)+
-        '. The '+point.h+'-day estimate uses the '+shortDate(point.asof)+' close of '+cash(point.close)+'. It can be wrong.');
+        '. The '+point.h+'-day estimate uses the '+shortDate(point.asof)+' close of '+cash(point.close)+'. It can be wrong.'+(r.date>point.asof?' Research has a newer price. Refresh market to check the estimate.':''));
     }else add('forecast',r.imported?'This imported file has no online estimate.':
       h!=null&&![5,10,21].includes(h)?'There is no '+h+'-day estimate. StockScope checks 5, 10 and 21 trading days.':
       'No '+(h?h+'-day ':'')+'estimate is available for '+symbol+'. '+quote);
